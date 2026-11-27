@@ -298,7 +298,14 @@
   const plantOn = () => isAuto();
   const PART_NAME = { either: 'either foot', left: 'the left foot', right: 'the right foot', all: 'the whole avatar' };
   const FOOT = { L: 'the left foot', R: 'the right foot' };
-  function readWords() { V.P.part = $('s-part').value; V.P.extreme = $('s-extreme').value; V.P.measure = $('s-measure').value; V.P.plantPart = $('a-part').value; $('a-measure').textContent = V.P.measure; }
+  function readWords() {
+    V.P.part = $('s-part').value; V.P.extreme = $('s-extreme').value; V.P.measure = $('s-measure').value; V.P.plantPart = $('a-part').value;
+    const ap = V.P.plantPart, joint = V.P.measure === 'joint';
+    const poss = ap === 'either' ? "that foot's" : 'its';
+    const touch = joint ? poss + ' joint sits at its rest height' : poss + ' geometry touches the floor';
+    const other = ap === 'left' ? ' The right foot is not looked at.' : ap === 'right' ? ' The left foot is not looked at.' : '';
+    $('auto-text').textContent = 'comes within 3 cm of its lowest in the clip, the pelvis is moved so ' + touch + '; between those moments the pelvis height blends from one to the next.' + other + ' The motion is changed; the lift does not apply.';
+  }
   // which foot is the measured one at this instant (after a clearance() call)
   function footNow() {
     const L = V.last; if (V.P.part === 'left') return 'L'; if (V.P.part === 'right') return 'R'; if (V.P.part === 'all') return null;
