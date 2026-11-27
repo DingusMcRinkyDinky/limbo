@@ -10,8 +10,24 @@ from . import __version__
 from . import quat as Q
 
 
-def _sniff(path: Path) -> str:
+def _read_file(path: Path) -> bytes:
+    """Read a file, transparently unpacking a gzip or a zip that holds one file."""
+    import gzip
+    import io
+    import zipfile
     data = path.read_bytes()
+    if data[:2] == b"\x1f\x8b":
+        return gzip.decompress(data)
+    if zipfile.is_zipfile(io.BytesIO(data)):
+        with zipfile.ZipFile(io.BytesIO(data)) as zf:
+            names = [n for n in zf.namelist() if not n.endswith("/")]
+            if len(names) == 1:
+                return zf.read(names[0])
+    return data
+
+
+def _sniff(path: Path) -> str:
+    data = _read_file(path)
     from . import rwx, seq_binary, seq_text, sl_anim, sl_bvh
 
     ext = path.suffix.lower()
@@ -37,7 +53,7 @@ def _fmt_vec(v) -> str:
 def inspect_anim(path: Path, verbose: bool) -> None:
     from .sl_anim import read_anim
 
-    clip, info = read_anim(path.read_bytes(), name=path.stem)
+    clip, info = read_anim(_read_file(path), name=path.stem)
     print(f"Second Life .anim  {path.name}  ({info.size} bytes)")
     print(f"  version {info.version}.{info.sub_version}  base priority {clip.base_priority}  hand pose {clip.hand_pose}")
     print(f"  duration {clip.duration:.3f} s  loop={clip.loop} in={clip.loop_in:.3f} out={clip.loop_out:.3f}  "
@@ -95,7 +111,8 @@ def inspect_seq_text(path: Path, verbose: bool) -> None:
     from .aw_names import to_classic
     from .seq_text import read_text_seq, validate
 
-    anim = read_text_seq(path)
+    from .seq_text import parse_text_seq
+    anim = parse_text_seq(_read_file(path).decode("utf-8-sig", errors="replace"))
     print(f"Active Worlds text .seq (AWSQ)  {path.name}")
     print(f"  version {anim.version}  limbs {len(anim.limbs)}  duration {anim.duration_ms} ms")
     for c in anim.comments:
@@ -120,7 +137,7 @@ def inspect_seq_binary(path: Path, verbose: bool) -> None:
     from .aw_names import to_classic
     from .seq_binary import read_binary_seq
 
-    seq = read_binary_seq(path.read_bytes())
+    seq = read_binary_seq(_read_file(path))
     print(f"Active Worlds binary .seq (LifeForms)  {path.name}")
     print(f"  magic {seq.magic:#x}  total frames {seq.total_frames} (30 fps -> {(seq.total_frames - 1) / 30:.3f} s)  "
           f"model {seq.model_name!r}  root {seq.root_name!r}")
@@ -140,7 +157,8 @@ def inspect_rwx(path: Path, verbose: bool) -> None:
     from .aw_names import TAG_TO_CLASSIC
     from .rwx import read_rwx, transform_point
 
-    model = read_rwx(path)
+    from .rwx import parse_rwx
+    model = parse_rwx(_read_file(path).decode("latin-1"))
     print(f"RenderWare .rwx  {path.name}")
     print(f"  clumps {len(model.clumps()) - 1}  vertices {model.vertex_count()}  faces {model.face_count()}  protos {len(model.protos)}")
     bb = model.bbox()
@@ -209,10 +227,11 @@ def _load_clip(path: Path):
 
     kind = _sniff(path)
     if kind == "anim":
-        clip, _ = read_anim(path.read_bytes(), name=path.stem)
+        clip, _ = read_anim(_read_file(path), name=path.stem)
         return clip, []
     if kind == "bvh":
-        clip, unmapped = bvh_to_clip(read_bvh(path), name=path.stem)
+        from .sl_bvh import parse_bvh
+        clip, unmapped = bvh_to_clip(parse_bvh(_read_file(path).decode("utf-8-sig", errors="replace")), name=path.stem)
         return clip, unmapped
     raise ValueError(f"{path.name}: not a .anim or .bvh file ({kind})")
 
@@ -221,10 +240,11 @@ def _load_avatar(path: str | None):
     if not path:
         return None
     from .rwx import read_rwx
+    from .rwx import parse_rwx
     p = Path(path)
     if _sniff(p) != "rwx":
         raise ValueError(f"{p.name}: only .rwx avatars are supported for now")
-    return read_rwx(p)
+    return parse_rwx(_read_file(p).decode("latin-1"))
 
 
 def _limbs_for(args, avatar):
@@ -364,11 +384,12 @@ def _convert_seq_to_sl(src: Path, args, avatar, out_dir: Path):
     from .sl_bvh import write_bvh
     from . import aw_names, ground
 
+    from .seq_text import parse_text_seq
     kind = _sniff(src)
     if kind == "seq_text":
-        anim = read_text_seq(src)
+        anim = parse_text_seq(_read_file(src).decode("utf-8-sig", errors="replace"))
     elif kind == "seq_binary":
-        anim = binary_to_text(read_binary_seq(src.read_bytes()))
+        anim = binary_to_text(read_binary_seq(_read_file(src)))
     else:
         raise ValueError(f"{src.name}: DirectX-text .seq input is not supported yet")
     limbs = [aw_names.to_classic(lb.name) or lb.name for lb in anim.limbs]

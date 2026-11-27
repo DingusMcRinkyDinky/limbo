@@ -46,6 +46,11 @@ def _bytes(data) -> bytes:
 
 
 def _unzip_single(data: bytes, suffixes: tuple[str, ...]) -> tuple[str | None, bytes]:
+    """Unpack a zip with one file, or a gzip (old AW object paths serve .zip files that
+    are really gzip). Returns (inner name or None, bytes)."""
+    if data[:2] == b"\x1f\x8b":
+        import gzip
+        return None, gzip.decompress(data)
     if not zipfile.is_zipfile(io.BytesIO(data)):
         return None, data
     with zipfile.ZipFile(io.BytesIO(data)) as zf:

@@ -1,0 +1,15 @@
+[
+  {"file": "helmut01.seq", "label": "helmut01 – Helmut's walk"},
+  {"file": "helmut02.seq", "label": "helmut02 – Helmut's wait"},
+  {"file": "dredd01.seq",  "label": "dredd01 – Dredd's walk"},
+  {"file": "dredd02.seq",  "label": "dredd02 – Dredd's wait"},
+  {"file": "hotep01.seq",  "label": "hotep01 – Hotep's walk"},
+  {"file": "hotep02.seq",  "label": "hotep02 – Hotep's wait"},
+  {"file": "harold1.seq",  "label": "harold1 – Harold's walk"},
+  {"file": "hawait.seq",   "label": "hawait – Harold's wait"},
+  {"file": "swalk.seq",    "label": "swalk – tourist walk"},
+  {"file": "gray02.seq",   "label": "gray02 – tourist wait"},
+  {"file": "shanub01.seq", "label": "shanub01 – MsTourist's walk"},
+  {"file": "shanub02.seq", "label": "shanub02 – MsTourist's wait"},
+  {"file": "qfly2.seq",    "label": "qfly2 – fly"}
+]

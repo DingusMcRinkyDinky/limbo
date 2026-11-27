@@ -340,16 +340,16 @@
     label.addEventListener('drop', e => { e.preventDefault(); label.classList.remove('over'); if (e.dataTransfer.files[0]) handler(e.dataTransfer.files[0]); });
     input.addEventListener('change', () => { if (input.files[0]) handler(input.files[0]); input.value = ''; });
   }
-  async function loadSource(file) {
+  async function loadSource(file, bytes) {
     try {
       const w = await python(); status('Reading ' + file.name + '…');
-      const info = toJs(w.load_source(file.name, pyodide.toPy(await readFile(file))));
+      const info = toJs(w.load_source(file.name, pyodide.toPy(bytes || await readFile(file))));
       S.source = info; S.direction = info.side === 'sl' ? 'sl2aw' : 'aw';
       $('source-file').hidden = false; $('source-name').textContent = info.name;
       const badge = $('source-badge'); badge.textContent = info.side === 'sl' ? 'Second Life' : 'Active Worlds'; badge.className = 'badge ' + info.side;
       $('source-meta').textContent = info.side === 'sl'
         ? `${(info.duration_ms / 1000).toFixed(2)} s, ${info.joints} joints, ${info.moving} moving${info.loop ? ', looped' : ''}${info.unmapped && info.unmapped.length ? `, ${info.unmapped.length} unknown joints ignored` : ''}`
-        : `${(info.duration_ms / 1000).toFixed(2)} s, ${info.limbs.length} limbs${info.unknown_limbs.length ? ', unknown: ' + info.unknown_limbs.join(', ') : ''}`;
+        : `${(info.duration_ms / 1000).toFixed(2)} s, ${info.limbs.length} limbs${info.unknown_limbs.length ? `, ${info.unknown_limbs.length} outside the standard set (ignored, as Active Worlds does)` : ''}`;
       $('step-source').classList.add('done'); $('fit-convert').hidden = info.side !== 'sl'; $('convert').disabled = false;
       $('save-hint').textContent = info.side === 'sl' ? 'Sliders are baked into the file. Saving to Second Life undoes the avatar fit.' : 'Sliders are baked into the file. Saving to Second Life converts this sequence for the default skeleton.';
       status('');
@@ -368,10 +368,26 @@
   async function loadBundledAvatars() {
     try {
       const list = await (await fetch('avatars/index.json')).json();
+      S.bundledAvatars = list;
       for (const a of list) { const opt = document.createElement('option'); opt.value = 'bundled:' + a.file; opt.textContent = a.label; $('avatar-select').appendChild(opt); }
       if (list.length) { $('avatar-select').value = 'bundled:' + list[0].file; }
     } catch (e) { /* no bundled avatars */ }
   }
+  async function loadBundledSeqs() {
+    try {
+      const list = await (await fetch('seqs/index.json')).json();
+      for (const q of list) { const opt = document.createElement('option'); opt.value = q.file; opt.textContent = q.label; $('seq-select').appendChild(opt); }
+    } catch (e) { /* no bundled sequences */ }
+  }
+  async function loadBundledSeq(file) {
+    try {
+      status('Loading ' + file + '…');
+      const r = await fetch('seqs/' + file);
+      if (!r.ok) throw new Error(file + ' is not bundled');
+      await loadSource({ name: file }, new Uint8Array(await r.arrayBuffer()));
+    } catch (e) { status(e.message, true); }
+  }
+  $('seq-select').addEventListener('change', e => { if (e.target.value) loadBundledSeq(e.target.value); e.target.value = ''; });
   async function ensureAvatar() {
     const v = $('avatar-select').value;
     if (!v) { S.avatarId = ''; return ''; }
@@ -436,4 +452,11 @@
   loadBundledAvatars().then(() => { $('avatar-meta').textContent = $('avatar-select').value ? 'Loads with the first animation.' : 'A stick figure of the Second Life skeleton stands in for the avatar.'; });
   const embedded = JSON.parse($('data').textContent || 'null');
   if (embedded) { S.direction = 'embedded'; show(embedded); $('cap-aw').textContent = embedded.avatar ? 'Active Worlds result on the avatar' : 'Active Worlds result on a stick figure'; }
+  else {
+    // demo on open: the first bundled avatar doing its own official walk
+    loadBundledSeqs().then(() => {
+      const first = S.bundledAvatars && S.bundledAvatars[0];
+      if (first && first.walk) loadBundledSeq(first.walk + '.seq');
+    });
+  }
 })();

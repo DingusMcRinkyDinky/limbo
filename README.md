@@ -21,8 +21,9 @@ no network is used at all. The local server exists only because browsers refuse 
 load WebAssembly from a bare `file://` page. The same folder can be put on any
 static web host for others to use.
 
-In the app: drop a `.anim`, `.bvh` or `.seq`, pick an avatar (Helmut is bundled,
-or add your own `.rwx`), adjust the fit, and save as Active Worlds `.seq` (text,
+In the app: drop a `.anim`, `.bvh` or `.seq`, or pick one of the free Active
+Worlds sequences, choose an avatar (six classic ones from the official set are
+bundled, or add your own `.rwx`), adjust the fit, and save as Active Worlds `.seq` (text,
 binary or DirectX) or as Second Life `.anim` or `.bvh`. A `.seq` loaded on the
 Active Worlds side can be saved to Second Life, which undoes the avatar fit.
 

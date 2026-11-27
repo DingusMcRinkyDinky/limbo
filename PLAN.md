@@ -268,8 +268,19 @@ through Pyodide (WebAssembly), three.js renders, nothing leaves the machine.
 Plex Sans), `tools/build_app.py` packs the package, `limbo serve` opens it on
 127.0.0.1. Both directions work: SL → AW with avatar fitting, AW `.seq` → SL
 `.anim`/`.bvh` (`retarget_reverse`, `write_bvh`). Verified headless with all
-non-localhost requests blocked. Pending: `.x` and `.cob` avatars, DirectX-text
-`.seq` input, embedding CLI previews in the same page, more bundled avatars.
+non-localhost requests blocked. The app opens with Helmut doing his official
+walk; six classic avatars and 13 free sequences from objects.activeworlds.com are
+bundled (`app/avatars`, `app/seqs`; `.zip` files there are often plain gzip, which
+the loaders accept). Pending: `.x`/`.cob` avatars, DirectX-text `.seq` input,
+embedding CLI previews in the same page.
+
+Findings from the official material (2026-11-27): the modern "`.x`" avatars in
+avatars.dat are distributed as Assimp binary dumps (`.assbin`, sample kept in
+`samples/sile_maletourist.assbin.zip`, not committed), so "`.x` support" means an
+assbin reader; the 1996 LifeForms sequences carry 44 joints (lumbar/thorax/cervical
+segments that AW ignores); Helmut's own walk `helmut01` sinks 6 cm below our floor
+model, which makes it a good in-world calibration case for the floor reference
+(bounding-box bottom vs origin) and the translation unit.
 
 ## Verification so far (2026-11-27)
 

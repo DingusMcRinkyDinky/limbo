@@ -1,0 +1,1687 @@
+modelbegin
+transformbegin
+identity
+jointtransformbegin
+identityjoint
+clumpbegin
+color 0.000000 0.000000 0.000000
+surface 0.000000 0.000000 0.000000
+opacity 1.000000
+lightsampling facet
+geometrysampling solid
+texturemodes lit
+materialmodes null
+texture null
+
+addhint editable
+
+
+transformbegin
+transform 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 0.000000 -0.001813 -0.077993 -0.005333 1.000000
+
+jointtransformbegin
+identityjoint
+clumpbegin
+color 0.000000 0.000000 0.000000
+surface 0.000000 0.000000 0.000000
+opacity 1.000000
+lightsampling facet
+geometrysampling solid
+texturemodes lit
+materialmodes null
+texture null
+
+tag 1
+addhint editable
+
+vertex   0.0162 -0.0012  0.0000
+vertex   0.0086 -0.0012 -0.0115
+vertex  -0.0083 -0.0012 -0.0117
+vertex  -0.0162 -0.0012  0.0000
+vertex  -0.0083 -0.0012  0.0117
+vertex   0.0086 -0.0012  0.0117
+vertex   0.0002 -0.0011 -0.0115
+vertex   0.0135  0.0188  0.0001
+vertex   0.0071  0.0188  0.0097
+vertex  -0.0068  0.0188  0.0097
+vertex  -0.0134  0.0188  0.0001
+vertex  -0.0068  0.0188 -0.0097
+vertex   0.0071  0.0188 -0.0095
+
+color 0.281250 0.046875 0.281250
+surface 0.560000 0.300000 0.100000
+lightsampling vertex
+quad 6 5 4 1
+quad 1 4 7 2
+triangle 7 4 3
+quad 10 5 6 9
+quad 8 9 6 1
+quad 13 8 1 2
+quad 3 12 13 7
+triangle 7 13 2
+quad 11 12 3 4
+quad 10 11 4 5
+quad 10 9 8 11
+quad 11 8 13 12
+transformbegin
+transform 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 -1.934346 0.000000 0.019067 0.000454 0.000000
+
+jointtransformbegin
+identityjoint
+clumpbegin
+color 0.000000 0.000000 0.000000
+surface 0.000000 0.000000 0.000000
+opacity 1.000000
+lightsampling facet
+geometrysampling solid
+texturemodes lit
+materialmodes null
+texture null
+
+tag 2
+addhint editable
+
+vertex   0.0038  0.0405 -0.0007
+vertex   0.0016  0.0407  0.0030
+vertex  -0.0012  0.0407  0.0030
+vertex  -0.0035  0.0405 -0.0007
+vertex  -0.0012  0.0404 -0.0036
+vertex   0.0016  0.0404 -0.0036
+vertex  -0.0030 -0.0095  0.0032
+vertex   0.0029 -0.0095  0.0032
+vertex   0.0056 -0.0095 -0.0003
+vertex   0.0029 -0.0095 -0.0039
+vertex  -0.0030 -0.0095 -0.0040
+vertex  -0.0057 -0.0095 -0.0003
+vertex  -0.0056  0.0347 -0.0075
+vertex  -0.0136  0.0350  0.0001
+vertex  -0.0056  0.0354  0.0105
+vertex   0.0058  0.0354  0.0105
+vertex   0.0138  0.0350  0.0001
+vertex   0.0058  0.0347 -0.0073
+vertex  -0.0134 -0.0001 -0.0003
+vertex  -0.0068 -0.0001 -0.0101
+vertex   0.0071 -0.0001 -0.0100
+vertex   0.0135 -0.0001 -0.0003
+vertex   0.0071 -0.0001  0.0093
+vertex  -0.0068 -0.0001  0.0093
+
+color 0.406250 0.296875 0.187500
+surface 0.560000 0.300000 0.100000
+lightsampling vertex
+quad 3 2 1 4
+quad 4 1 6 5
+triangle 1 17 6
+triangle 6 17 18
+quad 13 5 6 18
+triangle 14 4 5
+triangle 14 5 13
+quad 15 3 4 14
+quad 15 16 2 3
+quad 2 16 17 1
+quad 8 7 12 9
+quad 9 12 11 10
+quad 19 20 11 12
+quad 24 19 12 7
+quad 24 7 8 23
+quad 22 23 8 9
+quad 21 22 9 10
+quad 11 20 21 10
+triangle 19 14 20
+triangle 20 14 13
+quad 20 13 18 21
+triangle 21 18 22
+triangle 22 18 17
+quad 17 16 23 22
+quad 15 24 23 16
+quad 14 19 24 15
+transformbegin
+transform 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 -1.934346 -0.000025 0.040670 0.001531 0.000000
+
+jointtransformbegin
+identityjoint
+clumpbegin
+color 0.000000 0.000000 0.000000
+surface 0.000000 0.000000 0.000000
+opacity 1.000000
+lightsampling facet
+geometrysampling solid
+texturemodes lit
+materialmodes null
+texture null
+
+tag 3
+addhint editable
+
+vertex  -0.0009 -0.0020 -0.0009
+vertex   0.0002 -0.0021 -0.0016
+vertex   0.0012 -0.0020 -0.0009
+vertex   0.0013 -0.0020  0.0003
+vertex   0.0008 -0.0020  0.0012
+vertex   0.0001 -0.0019  0.0017
+vertex  -0.0006 -0.0020  0.0012
+vertex  -0.0011 -0.0020  0.0002
+vertex  -0.0003  0.0079  0.0006
+vertex  -0.0005  0.0079  0.0002
+vertex  -0.0004  0.0079 -0.0003
+vertex   0.0001  0.0079 -0.0006
+vertex   0.0005  0.0079 -0.0003
+vertex   0.0006  0.0079  0.0002
+vertex   0.0003  0.0079  0.0006
+vertex   0.0000  0.0079  0.0008
+vertex   0.0015  0.0015  0.0023
+vertex  -0.0000  0.0015  0.0033
+vertex  -0.0016  0.0015  0.0023
+vertex  -0.0026  0.0015  0.0003
+vertex  -0.0022  0.0015 -0.0020
+vertex   0.0003  0.0015 -0.0033
+vertex   0.0023  0.0015 -0.0020
+vertex   0.0026  0.0015  0.0006
+vertex   0.0003  0.0048 -0.0033
+vertex  -0.0021  0.0048 -0.0020
+vertex  -0.0026  0.0048  0.0003
+vertex  -0.0016  0.0048  0.0022
+vertex  -0.0000  0.0048  0.0032
+vertex   0.0015  0.0048  0.0022
+vertex   0.0026  0.0048  0.0006
+vertex   0.0023  0.0048 -0.0020
+
+color 0.375000 0.234375 0.125000
+surface 0.560000 0.300000 0.100000
+lightsampling vertex
+quad 5 6 7 4
+quad 4 7 8 3
+quad 3 8 1 2
+quad 1 21 22 2
+quad 3 2 22 23
+quad 23 24 4 3
+quad 24 17 5 4
+quad 18 6 5 17
+quad 19 7 6 18
+quad 19 20 8 7
+quad 20 21 1 8
+quad 16 15 14 9
+quad 9 14 13 10
+quad 10 13 12 11
+quad 16 29 30 15
+quad 9 28 29 16
+quad 9 10 27 28
+quad 10 11 26 27
+quad 26 11 12 25
+quad 12 13 32 25
+quad 13 14 31 32
+quad 14 15 30 31
+quad 21 26 25 22
+quad 27 26 21 20
+quad 28 27 20 19
+quad 28 19 18 29
+quad 29 18 17 30
+quad 31 30 17 24
+quad 32 31 24 23
+quad 22 25 32 23
+transformbegin
+transform 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 -1.934346 0.000031 0.004876 -0.000138 0.000000
+
+jointtransformbegin
+identityjoint
+clumpbegin
+color 0.000000 0.000000 0.000000
+surface 0.000000 0.000000 0.000000
+opacity 1.000000
+lightsampling facet
+geometrysampling solid
+texturemodes lit
+materialmodes null
+texture null
+
+tag 4
+addhint editable
+
+vertex   0.0022  0.0247  0.0059
+vertex  -0.0024  0.0247  0.0057
+vertex   0.0076  0.0040  0.0037
+vertex   0.0050  0.0037 -0.0035
+vertex   0.0005  0.0037 -0.0059
+vertex  -0.0050  0.0038 -0.0035
+vertex  -0.0077  0.0040  0.0024
+vertex  -0.0000 -0.0000  0.0068
+vertex   0.0020  0.0002  0.0082
+vertex   0.0039  0.0016  0.0082
+vertex   0.0066  0.0036  0.0081
+vertex   0.0075  0.0095  0.0078
+vertex   0.0068  0.0158  0.0076
+vertex   0.0049  0.0210  0.0074
+vertex   0.0027  0.0233  0.0073
+vertex   0.0011  0.0238  0.0073
+vertex  -0.0001  0.0240  0.0073
+vertex  -0.0011  0.0238  0.0073
+vertex  -0.0031  0.0230  0.0073
+vertex  -0.0050  0.0211  0.0074
+vertex  -0.0069  0.0159  0.0076
+vertex  -0.0076  0.0098  0.0078
+vertex  -0.0068  0.0037  0.0081
+vertex  -0.0043  0.0016  0.0081
+vertex  -0.0021  0.0002  0.0082
+vertex   0.0015  0.0014  0.0100
+vertex   0.0030  0.0026  0.0100
+vertex   0.0051  0.0045  0.0099
+vertex   0.0058  0.0097  0.0097
+vertex   0.0053  0.0151  0.0095
+vertex   0.0038  0.0197  0.0093
+vertex   0.0020  0.0217  0.0092
+vertex   0.0008  0.0222  0.0092
+vertex  -0.0001  0.0223  0.0092
+vertex  -0.0009  0.0222  0.0092
+vertex  -0.0024  0.0215  0.0092
+vertex  -0.0039  0.0198  0.0093
+vertex  -0.0054  0.0153  0.0095
+vertex  -0.0060  0.0099  0.0097
+vertex  -0.0053  0.0046  0.0099
+vertex  -0.0034  0.0027  0.0100
+vertex  -0.0017  0.0015  0.0100
+vertex  -0.0003  0.0123  0.0122
+vertex  -0.0007  0.0124  0.0122
+vertex  -0.0011  0.0125  0.0122
+vertex  -0.0013  0.0128  0.0122
+vertex  -0.0012  0.0131  0.0122
+vertex  -0.0009  0.0134  0.0122
+vertex  -0.0006  0.0136  0.0122
+vertex  -0.0002  0.0136  0.0122
+vertex  -0.0001  0.0136  0.0122
+vertex   0.0001  0.0136  0.0122
+vertex   0.0003  0.0136  0.0122
+vertex   0.0007  0.0134  0.0122
+vertex   0.0010  0.0131  0.0122
+vertex   0.0011  0.0127  0.0122
+vertex   0.0009  0.0124  0.0122
+vertex   0.0004  0.0124  0.0122
+vertex   0.0002  0.0123  0.0122
+vertex  -0.0022  0.0126  0.0108
+vertex  -0.0018  0.0120  0.0109
+vertex  -0.0012  0.0118  0.0109
+vertex  -0.0006  0.0116  0.0109
+vertex   0.0004  0.0116  0.0109
+vertex   0.0009  0.0117  0.0109
+vertex   0.0016  0.0119  0.0109
+vertex   0.0020  0.0126  0.0108
+vertex   0.0019  0.0134  0.0108
+vertex   0.0014  0.0142  0.0108
+vertex   0.0007  0.0145  0.0108
+vertex   0.0002  0.0146  0.0108
+vertex  -0.0001  0.0146  0.0108
+vertex  -0.0004  0.0146  0.0108
+vertex  -0.0010  0.0145  0.0108
+vertex  -0.0016  0.0142  0.0108
+vertex  -0.0021  0.0135  0.0108
+vertex  -0.0082  0.0099  0.0055
+vertex  -0.0075  0.0160  0.0052
+vertex  -0.0056  0.0211  0.0050
+vertex  -0.0000  0.0249  0.0049
+vertex   0.0056  0.0211  0.0050
+vertex   0.0075  0.0159  0.0052
+vertex   0.0082  0.0098  0.0055
+vertex  -0.0078  0.0042  0.0025
+vertex  -0.0050  0.0040 -0.0035
+vertex   0.0005  0.0039 -0.0059
+vertex   0.0077  0.0043  0.0037
+vertex   0.0050  0.0040 -0.0036
+vertex  -0.0018  0.0250  0.0049
+vertex  -0.0026  0.0247  0.0049
+vertex   0.0015  0.0251  0.0049
+vertex   0.0026  0.0247  0.0049
+vertex  -0.0072  0.0044  0.0057
+vertex   0.0072  0.0044  0.0057
+vertex   0.0002 -0.0000 -0.0032
+vertex   0.0023 -0.0000 -0.0019
+vertex   0.0026 -0.0000  0.0007
+vertex   0.0014 -0.0000  0.0024
+vertex  -0.0000 -0.0000  0.0033
+vertex  -0.0016 -0.0000  0.0023
+vertex  -0.0026 -0.0000  0.0004
+vertex  -0.0022 -0.0000 -0.0019
+
+color 0.406250 0.296875 0.187500
+surface 0.560000 0.300000 0.100000
+lightsampling vertex
+triangle 91 1 92
+triangle 90 2 89
+quad 82 13 12 83
+quad 81 14 13 82
+triangle 92 1 15
+triangle 92 15 81
+triangle 81 15 14
+triangle 16 15 1
+triangle 17 16 1
+quad 17 1 91 80
+triangle 18 17 2
+quad 2 17 80 89
+triangle 19 18 2
+quad 2 90 79 19
+triangle 19 79 20
+quad 20 79 78 21
+quad 21 78 77 22
+triangle 8 9 25
+quad 27 26 9 10
+quad 28 27 10 11
+quad 12 29 28 11
+quad 13 30 29 12
+quad 14 31 30 13
+quad 15 32 31 14
+quad 16 33 32 15
+quad 34 33 16 17
+quad 35 34 17 18
+quad 36 35 18 19
+quad 20 37 36 19
+quad 37 20 21 38
+quad 38 21 22 39
+quad 39 22 23 40
+quad 40 23 24 41
+quad 42 41 24 25
+quad 26 42 25 9
+quad 58 59 64 65
+quad 57 58 65 66
+triangle 67 56 57
+triangle 67 57 66
+triangle 46 60 45
+triangle 45 60 61
+quad 44 45 61 62
+quad 43 44 62 63
+quad 59 43 63 64
+quad 68 55 56 67
+triangle 68 69 54
+triangle 68 54 55
+quad 53 54 69 70
+quad 51 52 71 72
+quad 52 53 70 71
+quad 50 51 72 73
+quad 49 50 73 74
+quad 48 49 74 75
+quad 47 76 60 46
+triangle 75 76 48
+triangle 48 76 47
+triangle 39 40 60
+triangle 60 40 61
+quad 47 46 45 48
+quad 48 45 44 49
+quad 49 44 43 50
+quad 50 43 52 51
+quad 52 43 59 53
+quad 53 59 58 54
+quad 54 58 57 55
+triangle 55 57 56
+quad 40 41 62 61
+quad 41 42 63 62
+quad 63 42 26 64
+quad 65 64 26 27
+quad 66 65 27 28
+triangle 67 66 28
+triangle 67 28 29
+quad 68 67 29 30
+triangle 69 68 31
+triangle 31 68 30
+quad 70 69 31 32
+quad 71 70 32 33
+quad 34 72 71 33
+quad 35 73 72 34
+quad 36 74 73 35
+quad 36 37 75 74
+triangle 37 38 76
+triangle 37 76 75
+quad 38 39 60 76
+triangle 83 12 94
+triangle 87 94 3
+triangle 94 12 11
+triangle 3 94 11
+triangle 88 87 4
+triangle 4 87 3
+quad 5 86 88 4
+quad 6 85 86 5
+triangle 22 77 93
+triangle 93 84 7
+triangle 22 93 23
+triangle 93 7 23
+quad 84 85 6 7
+quad 77 78 79 93
+quad 93 79 90 89
+quad 93 89 80 91
+quad 93 91 92 81
+quad 93 81 82 94
+triangle 94 82 83
+quad 93 94 87 84
+quad 84 87 88 85
+triangle 85 88 86
+quad 98 99 100 97
+quad 97 100 101 96
+quad 96 101 102 95
+quad 95 5 4 96
+triangle 4 3 96
+triangle 96 3 97
+quad 11 10 98 3
+triangle 3 98 97
+triangle 10 9 8
+triangle 10 8 99
+triangle 10 99 98
+triangle 25 24 8
+triangle 8 24 99
+triangle 99 24 100
+quad 24 23 7 100
+triangle 100 7 101
+triangle 7 6 102
+triangle 7 102 101
+quad 102 6 5 95
+transformbegin
+transform 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 -1.934346 -0.000209 0.013816 -0.002794 0.000000
+
+jointtransformbegin
+identityjoint
+clumpbegin
+color 0.000000 0.000000 0.000000
+surface 0.000000 0.000000 0.000000
+opacity 1.000000
+lightsampling facet
+geometrysampling solid
+texturemodes lit
+materialmodes null
+texture null
+
+addhint editable
+
+vertex  -0.0001  0.0138  0.0039
+vertex  -0.0062  0.0121  0.0039
+vertex   0.0058  0.0121  0.0039
+vertex   0.0028  0.0119 -0.0022
+vertex  -0.0031  0.0119 -0.0022
+vertex  -0.0106  0.0076  0.0041
+vertex   0.0102  0.0076  0.0041
+vertex   0.0050  0.0072 -0.0066
+vertex  -0.0054  0.0072 -0.0066
+vertex  -0.0054 -0.0142 -0.0091
+vertex   0.0055 -0.0142 -0.0091
+vertex  -0.0095 -0.0135  0.0087
+vertex   0.0096 -0.0135  0.0087
+vertex   0.0082  0.0078  0.0082
+vertex  -0.0086  0.0078  0.0082
+vertex   0.0038  0.0123  0.0080
+vertex   0.0018  0.0128  0.0080
+vertex  -0.0021  0.0128  0.0080
+vertex  -0.0042  0.0123  0.0080
+vertex  -0.0105 -0.0136  0.0061
+vertex  -0.0099 -0.0135  0.0076
+vertex   0.0100 -0.0135  0.0076
+vertex   0.0106 -0.0136  0.0061
+vertex   0.0101 -0.0101  0.0067
+vertex  -0.0101 -0.0101  0.0067
+vertex   0.0108 -0.0136  0.0055
+vertex  -0.0107 -0.0136  0.0055
+vertex  -0.0106 -0.0136  0.0039
+vertex  -0.0109 -0.0110  0.0049
+vertex   0.0109 -0.0110  0.0049
+vertex   0.0106 -0.0136  0.0039
+vertex   0.0110 -0.0099  0.0046
+vertex  -0.0110 -0.0099  0.0046
+vertex  -0.0102 -0.0137  0.0031
+vertex  -0.0096 -0.0137  0.0015
+vertex   0.0097 -0.0137  0.0015
+vertex   0.0103 -0.0137  0.0031
+vertex   0.0099 -0.0099  0.0021
+vertex  -0.0099 -0.0099  0.0021
+vertex  -0.0093 -0.0138  0.0008
+vertex  -0.0087 -0.0138 -0.0008
+vertex   0.0087 -0.0138 -0.0008
+vertex   0.0094 -0.0138  0.0008
+vertex   0.0088 -0.0098 -0.0001
+vertex  -0.0088 -0.0098 -0.0001
+vertex  -0.0079 -0.0139 -0.0027
+vertex  -0.0073 -0.0140 -0.0043
+vertex   0.0074 -0.0140 -0.0043
+vertex   0.0080 -0.0139 -0.0027
+vertex   0.0073 -0.0102 -0.0036
+vertex  -0.0073 -0.0102 -0.0036
+vertex  -0.0068 -0.0140 -0.0057
+vertex  -0.0061 -0.0141 -0.0073
+vertex   0.0062 -0.0141 -0.0073
+vertex   0.0068 -0.0140 -0.0057
+vertex   0.0060 -0.0104 -0.0067
+vertex  -0.0060 -0.0104 -0.0067
+vertex  -0.0016 -0.0137  0.0015
+vertex  -0.0026 -0.0136  0.0039
+vertex   0.0008 -0.0098 -0.0001
+vertex   0.0002 -0.0098 -0.0001
+
+color 0.187500 0.062500 0.031250
+surface 0.560000 0.300000 0.100000
+lightsampling vertex
+triangle 1 3 4
+triangle 1 4 5
+triangle 1 5 2
+quad 3 7 8 4
+quad 9 5 4 8
+quad 2 5 9 6
+quad 10 9 8 11
+quad 54 53 10 11
+quad 13 12 21 22
+quad 17 16 3 1
+quad 16 14 7 3
+triangle 1 18 17
+quad 19 18 1 2
+quad 15 19 2 6
+quad 15 12 18 19
+quad 18 12 16 17
+quad 16 12 13 14
+quad 25 20 23 24
+quad 21 25 24 22
+triangle 59 28 34
+quad 31 59 34 37
+quad 24 14 13 22
+quad 7 14 24 30
+quad 30 24 23 26
+quad 15 25 21 12
+quad 15 6 29 25
+quad 25 29 27 20
+quad 23 20 27 26
+triangle 36 58 35
+quad 36 35 40 43
+quad 29 33 26 27
+quad 26 33 32 30
+quad 33 28 59 31
+triangle 33 31 32
+quad 34 39 38 37
+quad 39 35 58 36
+triangle 39 36 38
+quad 42 41 46 49
+quad 40 45 61 60
+quad 40 60 44 43
+quad 45 41 60 61
+quad 60 41 42 44
+quad 6 9 51 45
+triangle 51 9 57
+quad 57 9 10 53
+quad 51 57 52 47
+quad 45 51 46 41
+quad 6 45 39 33
+triangle 6 33 29
+quad 39 45 40 35
+quad 33 39 34 28
+quad 50 44 42 49
+quad 8 7 44 50
+triangle 8 50 56
+triangle 8 56 54
+triangle 8 54 11
+quad 56 50 48 55
+quad 44 7 32 38
+triangle 32 7 30
+quad 38 32 31 37
+quad 44 38 36 43
+quad 46 51 50 49
+quad 51 47 48 50
+quad 48 47 52 55
+quad 52 57 56 55
+quad 57 53 54 56
+transformbegin
+transform 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 -1.934346 0.000564 -0.007521 0.013790 0.000000
+
+jointtransformbegin
+identityjoint
+clumpbegin
+color 0.000000 0.000000 0.000000
+surface 0.000000 0.000000 0.000000
+opacity 1.000000
+lightsampling facet
+geometrysampling solid
+texturemodes lit
+materialmodes null
+texture null
+
+addhint editable
+
+vertex  -0.0009  0.0015  0.0000
+vertex   0.0011  0.0014  0.0000
+vertex   0.0022 -0.0007 -0.0001
+vertex  -0.0023 -0.0007 -0.0001
+vertex  -0.0034  0.0003 -0.0005
+vertex  -0.0023 -0.0006 -0.0006
+vertex   0.0022 -0.0006 -0.0006
+vertex   0.0034  0.0001 -0.0005
+vertex   0.0011  0.0015 -0.0004
+vertex  -0.0009  0.0015 -0.0004
+vertex   0.0034  0.0000 -0.0002
+vertex  -0.0034  0.0002 -0.0002
+vertex  -0.0033  0.0003 -0.0000
+vertex  -0.0029 -0.0001 -0.0000
+vertex   0.0031 -0.0001 -0.0000
+vertex   0.0030  0.0003 -0.0000
+vertex  -0.0029 -0.0001 -0.0003
+vertex   0.0031 -0.0001 -0.0003
+vertex  -0.0033  0.0003 -0.0002
+vertex   0.0030  0.0003 -0.0002
+
+color 0.500000 0.265625 0.187500
+surface 0.560000 0.300000 0.100000
+lightsampling vertex
+quad 4 3 15 14
+triangle 4 14 17
+triangle 17 12 5
+quad 4 17 5 6
+quad 4 6 7 3
+quad 9 2 16 20
+quad 9 20 11 8
+quad 10 1 2 9
+quad 7 6 5 8
+quad 8 5 10 9
+quad 13 16 2 1
+quad 3 7 18 15
+quad 18 7 8 11
+triangle 5 12 19
+triangle 19 13 1
+quad 5 19 1 10
+quad 13 19 20 16
+quad 17 18 11 12
+quad 12 11 20 19
+quad 17 14 15 18
+transformbegin
+transform 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 -1.934346 -0.000510 0.009675 0.000315 0.000000
+
+jointtransformbegin
+identityjoint
+clumpbegin
+color 0.000000 0.000000 0.000000
+surface 0.000000 0.000000 0.000000
+opacity 1.000000
+lightsampling facet
+geometrysampling solid
+texturemodes lit
+materialmodes null
+texture null
+
+addhint editable
+
+vertex   0.0008  0.0007 -0.0007
+vertex   0.0021  0.0020 -0.0009
+vertex   0.0052  0.0020 -0.0009
+vertex   0.0067  0.0004 -0.0006
+vertex   0.0052 -0.0011 -0.0003
+vertex   0.0021 -0.0011 -0.0003
+vertex   0.0007  0.0002 -0.0006
+vertex  -0.0007  0.0002 -0.0006
+vertex  -0.0021 -0.0011 -0.0003
+vertex  -0.0052 -0.0011 -0.0003
+vertex  -0.0067  0.0004 -0.0006
+vertex  -0.0052  0.0020 -0.0009
+vertex  -0.0021  0.0020 -0.0009
+vertex  -0.0008  0.0007 -0.0007
+
+surface 0.560000 0.300000 0.100000
+lightsampling vertex
+quad 11 1 14 13
+triangle 11 13 12
+quad 10 9 8 11
+quad 8 4 1 11
+quad 1 4 3 2
+quad 6 5 4 7
+triangle 8 7 4
+quad 7 8 11 4
+clumpend
+jointtransformend
+transformend
+transformbegin
+transform 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 -1.934346 -0.000234 -0.005476 -0.002109 0.000000
+
+jointtransformbegin
+identityjoint
+clumpbegin
+color 0.000000 0.000000 0.000000
+surface 0.000000 0.000000 0.000000
+opacity 1.000000
+lightsampling facet
+geometrysampling solid
+texturemodes lit
+materialmodes null
+texture null
+
+addhint editable
+
+vertex  -0.0001 -0.0016 -0.0006
+vertex  -0.0001 -0.0014  0.0003
+vertex  -0.0002 -0.0008  0.0020
+vertex  -0.0001  0.0025  0.0014
+vertex   0.0033  0.0021  0.0010
+vertex  -0.0033  0.0019  0.0007
+vertex   0.0023  0.0011 -0.0001
+vertex  -0.0023  0.0009 -0.0002
+vertex   0.0014  0.0003 -0.0009
+vertex  -0.0000 -0.0009 -0.0023
+vertex  -0.0014  0.0002 -0.0010
+vertex  -0.0002  0.0023  0.0022
+vertex   0.0040  0.0019  0.0017
+vertex   0.0028  0.0006  0.0003
+vertex   0.0017 -0.0002 -0.0006
+vertex  -0.0000 -0.0018 -0.0023
+vertex  -0.0018 -0.0003 -0.0007
+vertex  -0.0028  0.0005  0.0001
+vertex  -0.0040  0.0017  0.0014
+
+color 0.187500 0.062500 0.031250
+surface 0.560000 0.300000 0.100000
+lightsampling vertex
+quad 9 15 16 10
+quad 7 14 15 9
+quad 5 13 14 7
+quad 13 5 4 12
+quad 17 11 10 16
+quad 18 8 11 17
+quad 12 4 6 19
+quad 19 6 8 18
+quad 5 7 9 4
+quad 4 9 10 11
+quad 4 11 8 6
+triangle 12 3 13
+quad 14 13 3 2
+quad 15 14 2 1
+triangle 15 1 16
+triangle 16 1 17
+quad 1 2 18 17
+quad 2 3 19 18
+triangle 19 3 12
+clumpend
+jointtransformend
+transformend
+clumpend
+jointtransformend
+transformend
+clumpend
+jointtransformend
+transformend
+clumpend
+jointtransformend
+transformend
+clumpend
+jointtransformend
+transformend
+transformbegin
+transform 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 -1.934346 -0.000210 0.012200 -0.001027 0.000000
+
+jointtransformbegin
+identityjoint
+clumpbegin
+color 0.000000 0.000000 0.000000
+surface 0.000000 0.000000 0.000000
+opacity 1.000000
+lightsampling facet
+geometrysampling solid
+texturemodes lit
+materialmodes null
+texture null
+
+addhint editable
+
+vertex   0.0076  0.0049  0.0127
+vertex   0.0151  0.0045  0.0015
+vertex   0.0076  0.0041 -0.0095
+vertex  -0.0069  0.0041 -0.0093
+vertex  -0.0142  0.0045  0.0017
+vertex  -0.0069  0.0049  0.0127
+vertex   0.0076  0.0217  0.0131
+vertex   0.0151  0.0212  0.0013
+vertex   0.0076  0.0216 -0.0079
+vertex  -0.0069  0.0216 -0.0077
+vertex  -0.0142  0.0212  0.0015
+vertex  -0.0069  0.0217  0.0131
+vertex   0.0076  0.0292  0.0105
+vertex   0.0151  0.0288  0.0000
+vertex   0.0076  0.0282 -0.0049
+vertex  -0.0069  0.0282 -0.0046
+vertex  -0.0142  0.0288  0.0002
+vertex  -0.0069  0.0292  0.0105
+vertex   0.0022  0.0295 -0.0030
+vertex   0.0041  0.0302 -0.0009
+vertex  -0.0032  0.0302 -0.0008
+vertex  -0.0014  0.0295 -0.0029
+vertex  -0.0088 -0.0364 -0.0138
+vertex   0.0086 -0.0364 -0.0141
+vertex   0.0175 -0.0364 -0.0001
+vertex   0.0086 -0.0364  0.0141
+vertex  -0.0088 -0.0364  0.0141
+vertex  -0.0175 -0.0364  0.0001
+vertex   0.0040  0.0300  0.0060
+vertex  -0.0032  0.0300  0.0060
+vertex  -0.0032  0.0292  0.0105
+vertex   0.0040  0.0292  0.0105
+vertex  -0.0032  0.0217  0.0131
+vertex   0.0040  0.0217  0.0131
+vertex   0.0040  0.0049  0.0127
+vertex  -0.0032  0.0049  0.0127
+vertex  -0.0047 -0.0364  0.0141
+vertex   0.0046 -0.0364  0.0141
+vertex  -0.0048 -0.0364 -0.0017
+vertex   0.0047 -0.0364 -0.0019
+vertex  -0.0033  0.0288 -0.0007
+vertex   0.0041  0.0287 -0.0008
+
+color 0.656250 0.390625 0.187500
+surface 0.560000 0.300000 0.100000
+lightsampling vertex
+quad 8 7 1 2
+quad 3 9 8 2
+quad 4 10 9 3
+quad 5 11 10 4
+quad 12 11 5 6
+quad 13 7 8 14
+triangle 9 15 8
+triangle 8 15 14
+quad 10 16 15 9
+triangle 11 17 10
+triangle 10 17 16
+triangle 17 11 12
+triangle 17 12 18
+quad 32 34 7 13
+triangle 29 32 13
+quad 29 13 14 20
+triangle 20 14 19
+triangle 19 14 15
+quad 22 19 15 16
+triangle 17 21 22
+triangle 17 22 16
+quad 23 4 3 24
+quad 3 2 25 24
+quad 2 1 26 25
+quad 35 38 26 1
+quad 6 5 28 27
+quad 5 4 23 28
+quad 18 30 21 17
+quad 26 38 40 25
+quad 25 40 23 24
+quad 37 27 28 39
+triangle 39 28 23
+triangle 40 39 23
+quad 34 35 1 7
+triangle 31 30 18
+quad 18 12 33 31
+quad 12 6 36 33
+quad 6 27 37 36
+quad 21 20 19 22
+triangle 21 41 20
+triangle 20 41 42
+quad 21 30 31 41
+quad 29 20 42 32
+quad 41 31 33 36
+quad 41 36 37 39
+quad 41 39 40 42
+quad 32 42 35 34
+quad 35 42 40 38
+clumpend
+jointtransformend
+transformend
+transformbegin
+transform 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 -1.934346 -0.014664 0.036786 0.001507 0.000000
+
+jointtransformbegin
+identityjoint
+clumpbegin
+color 0.000000 0.000000 0.000000
+surface 0.000000 0.000000 0.000000
+opacity 1.000000
+lightsampling facet
+geometrysampling solid
+texturemodes lit
+materialmodes null
+texture null
+
+tag 6
+addhint editable
+
+vertex   0.0087  0.0021  0.0002
+vertex   0.0086 -0.0000  0.0025
+vertex   0.0086 -0.0023  0.0004
+vertex   0.0086 -0.0001 -0.0018
+vertex  -0.0072 -0.0321  0.0029
+vertex  -0.0035 -0.0321  0.0000
+vertex  -0.0072 -0.0321 -0.0029
+vertex  -0.0109 -0.0320  0.0000
+vertex  -0.0060  0.0034  0.0001
+vertex  -0.0049  0.0006  0.0060
+vertex  -0.0002 -0.0052  0.0005
+vertex  -0.0049  0.0002 -0.0054
+vertex   0.0000  0.0002 -0.0034
+vertex   0.0002  0.0042  0.0001
+vertex   0.0000  0.0005  0.0040
+vertex  -0.0000 -0.0043  0.0004
+
+color 0.406250 0.296875 0.187500
+surface 0.560000 0.300000 0.100000
+lightsampling vertex
+quad 1 2 3 4
+quad 14 1 4 13
+quad 3 16 13 4
+quad 2 15 16 3
+quad 15 2 1 14
+quad 6 5 8 7
+triangle 10 9 8
+triangle 10 8 5
+quad 11 10 5 6
+triangle 12 11 7
+triangle 7 11 6
+triangle 9 12 8
+triangle 8 12 7
+triangle 9 14 13
+triangle 9 13 12
+triangle 10 15 14
+triangle 10 14 9
+triangle 15 10 11
+triangle 15 11 16
+triangle 16 11 13
+triangle 13 11 12
+transformbegin
+transform 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 -1.934346 -0.007282 -0.031949 -0.000041 0.000000
+
+jointtransformbegin
+identityjoint
+clumpbegin
+color 0.000000 0.000000 0.000000
+surface 0.000000 0.000000 0.000000
+opacity 1.000000
+lightsampling facet
+geometrysampling solid
+texturemodes lit
+materialmodes null
+texture null
+
+tag 7
+addhint editable
+
+vertex  -0.0017 -0.0232  0.0000
+vertex   0.0000 -0.0232  0.0023
+vertex   0.0017 -0.0232  0.0000
+vertex   0.0000 -0.0232 -0.0023
+vertex   0.0004  0.0033  0.0001
+vertex   0.0007  0.0033 -0.0008
+vertex   0.0010  0.0033  0.0001
+vertex   0.0007  0.0033  0.0011
+vertex   0.0000 -0.0001 -0.0028
+vertex  -0.0037 -0.0001  0.0000
+vertex   0.0000 -0.0001  0.0028
+vertex   0.0037 -0.0001  0.0000
+
+color 0.406250 0.296875 0.187500
+surface 0.560000 0.300000 0.100000
+lightsampling vertex
+triangle 11 8 5
+triangle 11 5 10
+triangle 7 8 11
+triangle 7 11 12
+triangle 6 7 9
+triangle 9 7 12
+triangle 10 5 6
+triangle 10 6 9
+quad 3 2 1 4
+quad 8 7 6 5
+triangle 10 9 1
+triangle 1 9 4
+triangle 11 10 1
+triangle 11 1 2
+triangle 12 11 2
+triangle 12 2 3
+triangle 9 12 4
+triangle 4 12 3
+transformbegin
+transform 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 -1.934346 -0.000033 -0.022968 -0.000275 0.000000
+
+jointtransformbegin
+identityjoint
+clumpbegin
+color 0.000000 0.000000 0.000000
+surface 0.000000 0.000000 0.000000
+opacity 1.000000
+lightsampling facet
+geometrysampling solid
+texturemodes lit
+materialmodes null
+texture null
+
+tag 8
+addhint editable
+
+vertex   0.0021 -0.0135 -0.0029
+vertex   0.0021 -0.0135 -0.0028
+vertex   0.0004 -0.0135 -0.0016
+vertex   0.0005 -0.0172  0.0008
+vertex   0.0024 -0.0172  0.0019
+vertex   0.0012 -0.0000 -0.0021
+vertex   0.0015 -0.0002  0.0028
+vertex  -0.0007 -0.0001  0.0017
+vertex  -0.0008 -0.0000 -0.0009
+vertex   0.0012 -0.0000 -0.0020
+vertex   0.0016 -0.0067 -0.0038
+vertex   0.0021 -0.0070  0.0043
+vertex  -0.0023 -0.0069  0.0026
+vertex  -0.0024 -0.0067 -0.0018
+vertex   0.0016 -0.0067 -0.0036
+
+color 0.406250 0.296875 0.187500
+surface 0.560000 0.300000 0.100000
+lightsampling vertex
+triangle 5 2 1
+triangle 2 5 4
+triangle 2 4 3
+quad 1 11 12 5
+triangle 4 5 13
+triangle 13 5 12
+triangle 14 3 4
+triangle 14 4 13
+triangle 2 3 15
+triangle 15 3 14
+quad 15 11 1 2
+quad 7 10 9 8
+triangle 7 6 10
+quad 11 6 7 12
+quad 13 12 7 8
+quad 9 14 13 8
+quad 15 14 9 10
+quad 11 15 10 6
+clumpend
+jointtransformend
+transformend
+clumpend
+jointtransformend
+transformend
+clumpend
+jointtransformend
+transformend
+transformbegin
+transform 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 -1.934346 0.014016 0.037078 0.001507 0.000000
+
+jointtransformbegin
+identityjoint
+clumpbegin
+color 0.000000 0.000000 0.000000
+surface 0.000000 0.000000 0.000000
+opacity 1.000000
+lightsampling facet
+geometrysampling solid
+texturemodes lit
+materialmodes null
+texture null
+
+tag 11
+addhint editable
+
+vertex  -0.0073  0.0020  0.0002
+vertex  -0.0072 -0.0000  0.0025
+vertex  -0.0071 -0.0024  0.0004
+vertex  -0.0072 -0.0002 -0.0018
+vertex   0.0082 -0.0324  0.0029
+vertex   0.0045 -0.0324  0.0000
+vertex   0.0082 -0.0324 -0.0029
+vertex   0.0119 -0.0323  0.0000
+vertex   0.0069  0.0031  0.0001
+vertex   0.0059  0.0004  0.0060
+vertex   0.0011 -0.0055  0.0005
+vertex   0.0059 -0.0000 -0.0054
+vertex   0.0008 -0.0000 -0.0034
+vertex   0.0007  0.0040  0.0001
+vertex   0.0008  0.0002  0.0040
+vertex   0.0010 -0.0046  0.0004
+
+color 0.406250 0.296875 0.187500
+surface 0.560000 0.300000 0.100000
+lightsampling vertex
+quad 1 4 3 2
+quad 13 4 1 14
+quad 4 13 16 3
+quad 3 16 15 2
+quad 14 1 2 15
+quad 7 8 5 6
+triangle 9 10 8
+triangle 8 10 5
+quad 10 11 6 5
+triangle 11 12 7
+triangle 11 7 6
+triangle 12 9 8
+triangle 12 8 7
+triangle 12 13 14
+triangle 12 14 9
+triangle 9 14 15
+triangle 9 15 10
+triangle 16 11 15
+triangle 15 11 10
+triangle 13 12 16
+triangle 16 12 11
+transformbegin
+transform 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 -1.934346 0.008226 -0.032241 -0.000726 0.000000
+
+jointtransformbegin
+identityjoint
+clumpbegin
+color 0.000000 0.000000 0.000000
+surface 0.000000 0.000000 0.000000
+opacity 1.000000
+lightsampling facet
+geometrysampling solid
+texturemodes lit
+materialmodes null
+texture null
+
+tag 12
+addhint editable
+
+vertex   0.0017 -0.0232  0.0007
+vertex   0.0000 -0.0232  0.0030
+vertex  -0.0017 -0.0232  0.0007
+vertex   0.0000 -0.0232 -0.0016
+vertex  -0.0004  0.0033  0.0008
+vertex  -0.0007  0.0033 -0.0001
+vertex  -0.0010  0.0033  0.0008
+vertex  -0.0007  0.0033  0.0018
+vertex   0.0000 -0.0001 -0.0021
+vertex   0.0037 -0.0001  0.0007
+vertex   0.0000 -0.0001  0.0035
+vertex  -0.0037 -0.0001  0.0007
+
+color 0.406250 0.296875 0.187500
+surface 0.560000 0.300000 0.100000
+lightsampling vertex
+triangle 10 5 8
+triangle 10 8 11
+triangle 8 7 12
+triangle 8 12 11
+triangle 7 6 9
+triangle 7 9 12
+triangle 9 6 5
+triangle 9 5 10
+quad 4 1 2 3
+quad 6 7 8 5
+triangle 9 10 1
+triangle 9 1 4
+triangle 10 11 1
+triangle 1 11 2
+triangle 11 12 2
+triangle 2 12 3
+triangle 12 9 4
+triangle 12 4 3
+transformbegin
+transform 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 -1.934346 -0.000503 -0.022968 0.000662 0.000000
+
+jointtransformbegin
+identityjoint
+clumpbegin
+color 0.000000 0.000000 0.000000
+surface 0.000000 0.000000 0.000000
+opacity 1.000000
+lightsampling facet
+geometrysampling solid
+texturemodes lit
+materialmodes null
+texture null
+
+tag 13
+addhint editable
+
+vertex  -0.0016 -0.0135 -0.0031
+vertex  -0.0016 -0.0135 -0.0030
+vertex   0.0000 -0.0135 -0.0019
+vertex   0.0000 -0.0172  0.0005
+vertex  -0.0019 -0.0172  0.0016
+vertex  -0.0007 -0.0000 -0.0024
+vertex  -0.0010 -0.0002  0.0026
+vertex   0.0013 -0.0001  0.0015
+vertex   0.0013 -0.0000 -0.0011
+vertex  -0.0007 -0.0000 -0.0023
+vertex  -0.0010 -0.0067 -0.0041
+vertex  -0.0016 -0.0070  0.0041
+vertex   0.0028 -0.0069  0.0023
+vertex   0.0029 -0.0067 -0.0020
+vertex  -0.0011 -0.0067 -0.0039
+
+color 0.406250 0.296875 0.187500
+surface 0.560000 0.300000 0.100000
+lightsampling vertex
+triangle 3 5 2
+triangle 2 5 1
+triangle 3 4 5
+quad 5 12 11 1
+triangle 5 4 12
+triangle 12 4 13
+triangle 13 4 3
+triangle 13 3 14
+triangle 3 2 14
+triangle 14 2 15
+quad 2 1 11 15
+quad 10 7 8 9
+triangle 10 6 7
+quad 12 7 6 11
+quad 12 13 8 7
+quad 8 13 14 9
+quad 14 15 10 9
+quad 6 10 15 11
+clumpend
+jointtransformend
+transformend
+clumpend
+jointtransformend
+transformend
+clumpend
+jointtransformend
+transformend
+clumpend
+jointtransformend
+transformend
+transformbegin
+transform 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 -1.934346 -0.005725 -0.001388 0.000134 0.000000
+
+jointtransformbegin
+identityjoint
+clumpbegin
+color 0.000000 0.000000 0.000000
+surface 0.000000 0.000000 0.000000
+opacity 1.000000
+lightsampling facet
+geometrysampling solid
+texturemodes lit
+materialmodes null
+texture null
+
+tag 15
+addhint editable
+
+vertex  -0.0029 -0.0267  0.0115
+vertex   0.0048 -0.0267  0.0000
+vertex  -0.0029 -0.0267 -0.0115
+vertex  -0.0106 -0.0267  0.0000
+vertex  -0.0022  0.0087 -0.0036
+vertex   0.0002  0.0087  0.0000
+vertex  -0.0022  0.0087  0.0036
+vertex  -0.0046  0.0087  0.0000
+vertex  -0.0029  0.0001 -0.0115
+vertex  -0.0106  0.0001  0.0000
+vertex  -0.0029  0.0001  0.0115
+vertex   0.0055  0.0001  0.0000
+
+color 0.281250 0.046875 0.281250
+surface 0.560000 0.300000 0.100000
+lightsampling vertex
+quad 1 4 3 2
+quad 10 8 5 9
+quad 11 7 8 10
+quad 7 11 12 6
+quad 6 12 9 5
+quad 7 6 5 8
+quad 10 9 3 4
+quad 11 10 4 1
+quad 12 11 1 2
+quad 9 12 2 3
+transformbegin
+transform 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 -1.934346 -0.002890 -0.042109 -0.000012 0.000000
+
+jointtransformbegin
+identityjoint
+clumpbegin
+color 0.000000 0.000000 0.000000
+surface 0.000000 0.000000 0.000000
+opacity 1.000000
+lightsampling facet
+geometrysampling solid
+texturemodes lit
+materialmodes null
+texture null
+
+addhint editable
+
+vertex   0.0062  0.0153  0.0000
+vertex  -0.0000  0.0153 -0.0068
+vertex  -0.0062  0.0153  0.0000
+vertex  -0.0000  0.0153  0.0068
+vertex  -0.0024 -0.0027  0.0000
+vertex  -0.0000 -0.0027 -0.0028
+vertex   0.0024 -0.0027  0.0000
+vertex  -0.0000 -0.0027  0.0028
+vertex   0.0000  0.0034  0.0068
+vertex  -0.0062  0.0034  0.0000
+vertex   0.0000  0.0034 -0.0068
+vertex   0.0062  0.0034  0.0000
+
+color 0.406250 0.296875 0.187500
+surface 0.560000 0.300000 0.100000
+lightsampling vertex
+quad 4 1 2 3
+quad 5 10 11 6
+quad 12 7 6 11
+quad 9 8 7 12
+quad 8 9 10 5
+quad 8 5 6 7
+quad 4 3 10 9
+quad 3 2 11 10
+quad 2 1 12 11
+quad 1 4 9 12
+transformbegin
+transform 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 -1.934346 0.000001 0.003362 0.000000 0.000000
+
+jointtransformbegin
+identityjoint
+clumpbegin
+color 0.000000 0.000000 0.000000
+surface 0.000000 0.000000 0.000000
+opacity 1.000000
+lightsampling facet
+geometrysampling solid
+texturemodes lit
+materialmodes null
+texture null
+
+tag 16
+addhint editable
+
+vertex   0.0011 -0.0478 -0.0000
+vertex   0.0000 -0.0478  0.0026
+vertex  -0.0011 -0.0478 -0.0000
+vertex   0.0000 -0.0478 -0.0027
+vertex   0.0000 -0.0432  0.0058
+vertex  -0.0042 -0.0432  0.0001
+vertex   0.0000 -0.0432 -0.0055
+vertex   0.0042 -0.0432  0.0001
+vertex   0.0000  0.0001 -0.0068
+vertex   0.0062  0.0001  0.0000
+vertex   0.0000  0.0001  0.0068
+vertex  -0.0062  0.0001  0.0000
+
+color 0.406250 0.296875 0.187500
+surface 0.560000 0.300000 0.100000
+lightsampling vertex
+quad 2 3 4 1
+triangle 5 2 8
+triangle 8 2 1
+triangle 2 5 6
+triangle 2 6 3
+triangle 3 6 4
+triangle 4 6 7
+triangle 8 1 4
+triangle 8 4 7
+quad 11 12 6 5
+quad 12 9 7 6
+quad 9 10 8 7
+quad 10 11 5 8
+quad 12 11 10 9
+transformbegin
+transform 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 -1.934346 0.000117 -0.043218 0.000329 0.000000
+
+jointtransformbegin
+identityjoint
+clumpbegin
+color 0.000000 0.000000 0.000000
+surface 0.000000 0.000000 0.000000
+opacity 1.000000
+lightsampling facet
+geometrysampling solid
+texturemodes lit
+materialmodes null
+texture null
+
+tag 17
+addhint editable
+
+vertex   0.0000 -0.0001  0.0057
+vertex  -0.0044 -0.0001  0.0028
+vertex  -0.0044 -0.0001 -0.0030
+vertex   0.0000 -0.0001 -0.0059
+vertex   0.0044 -0.0001 -0.0030
+vertex   0.0044 -0.0001  0.0028
+vertex   0.0000 -0.0085  0.0245
+vertex   0.0067 -0.0085  0.0165
+vertex   0.0067 -0.0085  0.0006
+vertex   0.0000 -0.0085 -0.0072
+vertex  -0.0067 -0.0085  0.0006
+vertex  -0.0067 -0.0085  0.0165
+vertex   0.0000 -0.0052  0.0233
+vertex   0.0069 -0.0052  0.0156
+vertex   0.0069 -0.0052  0.0000
+vertex   0.0000 -0.0052 -0.0077
+vertex  -0.0069 -0.0052  0.0000
+vertex  -0.0069 -0.0052  0.0156
+
+color 0.406250 0.296875 0.187500
+surface 0.560000 0.300000 0.100000
+lightsampling vertex
+quad 1 6 5 2
+quad 2 5 4 3
+quad 13 14 6 1
+quad 5 6 14 15
+triangle 16 4 5
+triangle 16 5 15
+triangle 17 3 4
+triangle 17 4 16
+quad 2 3 17 18
+quad 18 13 1 2
+quad 8 7 12 9
+quad 9 12 11 10
+quad 13 7 8 14
+quad 15 14 8 9
+quad 10 16 15 9
+quad 11 17 16 10
+quad 18 17 11 12
+quad 18 12 7 13
+clumpend
+jointtransformend
+transformend
+clumpend
+jointtransformend
+transformend
+clumpend
+jointtransformend
+transformend
+clumpend
+jointtransformend
+transformend
+transformbegin
+transform 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 -1.934346 0.006239 -0.001388 0.000134 0.000000
+
+jointtransformbegin
+identityjoint
+clumpbegin
+color 0.000000 0.000000 0.000000
+surface 0.000000 0.000000 0.000000
+opacity 1.000000
+lightsampling facet
+geometrysampling solid
+texturemodes lit
+materialmodes null
+texture null
+
+tag 19
+addhint editable
+
+vertex   0.0022 -0.0267  0.0115
+vertex   0.0099 -0.0267  0.0000
+vertex   0.0022 -0.0267 -0.0115
+vertex  -0.0054 -0.0267  0.0000
+vertex   0.0015  0.0084 -0.0036
+vertex   0.0039  0.0084  0.0000
+vertex   0.0015  0.0084  0.0036
+vertex  -0.0009  0.0084  0.0000
+vertex   0.0022  0.0001 -0.0115
+vertex  -0.0064  0.0001  0.0000
+vertex   0.0022  0.0001  0.0115
+vertex   0.0099  0.0001  0.0000
+
+color 0.281250 0.046875 0.281250
+surface 0.560000 0.300000 0.100000
+lightsampling vertex
+quad 1 4 3 2
+quad 10 8 5 9
+quad 11 7 8 10
+quad 7 11 12 6
+quad 6 12 9 5
+quad 7 6 5 8
+quad 10 9 3 4
+quad 11 10 4 1
+quad 12 11 1 2
+quad 9 12 2 3
+transformbegin
+transform 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 -1.934346 0.002227 -0.042109 -0.000012 0.000000
+
+jointtransformbegin
+identityjoint
+clumpbegin
+color 0.000000 0.000000 0.000000
+surface 0.000000 0.000000 0.000000
+opacity 1.000000
+lightsampling facet
+geometrysampling solid
+texturemodes lit
+materialmodes null
+texture null
+
+addhint editable
+
+vertex   0.0062  0.0153  0.0000
+vertex  -0.0000  0.0153 -0.0068
+vertex  -0.0062  0.0153  0.0000
+vertex  -0.0000  0.0153  0.0068
+vertex  -0.0019 -0.0027  0.0000
+vertex  -0.0000 -0.0027 -0.0028
+vertex   0.0019 -0.0027  0.0000
+vertex  -0.0000 -0.0027  0.0028
+vertex   0.0000  0.0034  0.0068
+vertex  -0.0062  0.0034  0.0000
+vertex   0.0000  0.0034 -0.0068
+vertex   0.0062  0.0034  0.0000
+
+color 0.406250 0.296875 0.187500
+surface 0.560000 0.300000 0.100000
+lightsampling vertex
+quad 4 1 2 3
+triangle 5 10 6
+triangle 6 10 11
+triangle 12 7 6
+triangle 12 6 11
+triangle 9 8 12
+triangle 12 8 7
+triangle 8 9 10
+triangle 8 10 5
+quad 8 5 6 7
+quad 4 3 10 9
+quad 3 2 11 10
+quad 2 1 12 11
+quad 1 4 9 12
+transformbegin
+transform 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 -1.934346 0.000001 0.003707 -0.000345 0.000000
+
+jointtransformbegin
+identityjoint
+clumpbegin
+color 0.000000 0.000000 0.000000
+surface 0.000000 0.000000 0.000000
+opacity 1.000000
+lightsampling facet
+geometrysampling solid
+texturemodes lit
+materialmodes null
+texture null
+
+tag 20
+addhint editable
+
+vertex   0.0009 -0.0481  0.0002
+vertex   0.0000 -0.0481  0.0029
+vertex  -0.0009 -0.0481  0.0002
+vertex   0.0000 -0.0481 -0.0023
+vertex   0.0000 -0.0436  0.0062
+vertex  -0.0042 -0.0436  0.0005
+vertex   0.0000 -0.0436 -0.0051
+vertex   0.0042 -0.0436  0.0005
+vertex   0.0000 -0.0002 -0.0065
+vertex   0.0062 -0.0002  0.0003
+vertex   0.0000 -0.0002  0.0072
+vertex  -0.0062 -0.0002  0.0003
+
+color 0.406250 0.296875 0.187500
+surface 0.560000 0.300000 0.100000
+lightsampling vertex
+quad 2 3 4 1
+triangle 5 2 8
+triangle 8 2 1
+triangle 2 5 6
+triangle 2 6 3
+triangle 3 6 4
+triangle 4 6 7
+triangle 8 1 4
+triangle 8 4 7
+quad 11 12 6 5
+quad 12 9 7 6
+quad 9 10 8 7
+quad 10 11 5 8
+quad 12 11 10 9
+transformbegin
+transform 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 0.000000 0.000000 0.000000 0.000000 1.000000 -1.934346 0.000117 -0.043863 0.000374 0.000000
+
+jointtransformbegin
+identityjoint
+clumpbegin
+color 0.000000 0.000000 0.000000
+surface 0.000000 0.000000 0.000000
+opacity 1.000000
+lightsampling facet
+geometrysampling solid
+texturemodes lit
+materialmodes null
+texture null
+
+tag 21
+addhint editable
+
+vertex   0.0000  0.0001  0.0060
+vertex  -0.0044  0.0001  0.0031
+vertex  -0.0044  0.0001 -0.0027
+vertex   0.0000  0.0001 -0.0056
+vertex   0.0044  0.0001 -0.0027
+vertex   0.0044  0.0001  0.0031
+vertex   0.0000 -0.0082  0.0248
+vertex   0.0067 -0.0082  0.0168
+vertex   0.0067 -0.0082  0.0009
+vertex   0.0000 -0.0082 -0.0069
+vertex  -0.0067 -0.0082  0.0009
+vertex  -0.0067 -0.0082  0.0168
+vertex   0.0000 -0.0049  0.0236
+vertex   0.0069 -0.0049  0.0159
+vertex   0.0069 -0.0049  0.0003
+vertex   0.0000 -0.0049 -0.0074
+vertex  -0.0069 -0.0049  0.0003
+vertex  -0.0069 -0.0049  0.0159
+
+color 0.406250 0.296875 0.187500
+surface 0.560000 0.300000 0.100000
+lightsampling vertex
+quad 1 6 5 2
+quad 2 5 4 3
+quad 13 14 6 1
+quad 5 6 14 15
+triangle 16 4 5
+triangle 16 5 15
+triangle 17 3 4
+triangle 17 4 16
+quad 2 3 17 18
+quad 18 13 1 2
+quad 8 7 12 9
+quad 9 12 11 10
+quad 13 7 8 14
+quad 15 14 8 9
+quad 10 16 15 9
+quad 11 17 16 10
+quad 18 17 11 12
+quad 18 12 7 13
+clumpend
+jointtransformend
+transformend
+clumpend
+jointtransformend
+transformend
+clumpend
+jointtransformend
+transformend
+clumpend
+jointtransformend
+transformend
+clumpend
+jointtransformend
+transformend
+clumpend
+jointtransformend
+transformend
+modelend

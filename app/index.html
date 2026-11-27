@@ -15,7 +15,10 @@
 
     <section class="step" id="step-source">
       <h2>Animation</h2>
-      <label class="drop" id="drop-source">Drop a .anim, .bvh or .seq here, or click to choose<input type="file" id="file-source" accept=".anim,.bvh,.seq,.zip"></label>
+      <div class="inline">
+        <label class="drop" id="drop-source">Add .anim, .bvh or .seq<input type="file" id="file-source" accept=".anim,.bvh,.seq,.zip"></label>
+        <select id="seq-select" title="free sequences that ship with Active Worlds"><option value="">Official sequences…</option></select>
+      </div>
       <div class="file" id="source-file" hidden><span class="badge" id="source-badge"></span><span class="name" id="source-name"></span></div>
       <div class="meta" id="source-meta"></div>
     </section>

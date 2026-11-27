@@ -11,3 +11,4 @@ app/limbo.zip
 dist/
 .pytest_cache/
 *.egg-info/
+*.crdownload
