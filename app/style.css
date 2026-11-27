@@ -217,3 +217,13 @@ button.small { padding: 2px 9px; font-size: 12px; }
 #lp-keynav .linkbtn { padding: 0 6px; text-decoration: none; }
 .scrub { cursor: ew-resize; user-select: none; touch-action: none; border-bottom: 1px dotted transparent; }
 .scrub:hover, .scrub.drag { color: var(--aw); border-bottom-color: currentColor; }
+#seam-panel { left: auto; right: 14px; width: min(450px, calc(100% - 28px)); }
+.sp-row { margin: 8px 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sp-row label { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+#sp-play[aria-pressed="true"] { border-color: var(--aw); color: var(--aw); }
+#sp-list { margin: 0 10px; max-height: 190px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
+#sp-list:empty { display: none; }
+#sp-list div { display: grid; grid-template-columns: 1fr 5ch 11ch 8ch; white-space: nowrap; gap: 8px; padding: 3px 8px; cursor: pointer; }
+#sp-list div:hover, #sp-list div.on { background: var(--panel-2); }
+#sp-list .back { color: var(--muted); }
+#sp-fix input.num { width: 7ch; }

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="8798b85726">
+<meta name="limbo-build" content="8260c05c3b">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=8798b85726">
+<link rel="stylesheet" href="style.css?v=8260c05c3b">
 </head>
 <body>
 <div id="app">
@@ -103,6 +103,13 @@
       </div>
       <div id="lp-list"></div>
     </div>
+    <div id="seam-panel" class="floatpanel" hidden>
+      <div class="fp-head" id="sp-drag" title="drag to move"><span>Loop seam</span><button id="sp-close" class="linkbtn">close</button></div>
+      <p class="sp-row">Show <button id="sp-end" class="small">end pose</button><button id="sp-start" class="small">start pose</button>
+        <label><input type="checkbox" id="sp-alt"> alternate</label> <button id="sp-play" class="small" aria-pressed="false">play the seam slowly</button></p>
+      <div id="sp-list"></div>
+      <p class="sp-row" id="sp-fix"></p>
+    </div>
     <div id="captions"><span class="sl" id="cap-sl"></span><span class="aw" id="cap-aw"></span></div>
     <div id="floorbar" hidden>
       <div class="group">
@@ -152,6 +159,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=8798b85726"></script>
+<script src="app.js?v=8260c05c3b"></script>
 </body>
 </html>
