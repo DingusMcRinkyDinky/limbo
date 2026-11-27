@@ -235,3 +235,7 @@ button.small { padding: 2px 9px; font-size: 12px; }
 input[type=number] { -moz-appearance: textfield; appearance: textfield; font-variant-numeric: tabular-nums; }
 input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .madefor-note { margin-top: 2px; }
+/* the limb panel and the selected limb's keys share a colour */
+.limbpanel { border-color: rgba(127,212,255,.55); box-shadow: 0 6px 24px rgba(0,0,0,.35), inset 3px 0 0 #7fd4ff; }
+.limbpanel .fp-head span:first-child { color: #7fd4ff; }
+.floatpanel.limbpanel #lp-name { color: #7fd4ff; }

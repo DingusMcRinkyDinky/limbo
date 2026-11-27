@@ -444,7 +444,8 @@
           const s = sampleSeq(l.keys, tm), q = s.q.clone().normalize(), sn = Math.sqrt(Math.max(0, 1 - q.w * q.w)), sg = q.w < 0 ? -1 : 1;
           return sn < 1e-9 ? [tm, 0, 1, 0, 0, s.p.x, s.p.y, s.p.z] : [tm, sg * q.x / sn, sg * q.y / sn, sg * q.z / sn, 2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI, s.p.x, s.p.y, s.p.z]; });
       };
-      return D.seq.limbs.map(l => ({ name: l.name, classic: l.classic, keys: withNudgeKeys(l).map(k => {
+      const moved = (l, keys) => (warpPairs(l.classic) ? keys.map(k => [Math.round(unwarp(l.classic, k[0])), ...k.slice(1)]) : keys);
+      return D.seq.limbs.map(l => ({ name: l.name, classic: l.classic, keys: moved(l, withNudgeKeys(l).map(k => {
         if (P.limbAdj[l.classic]) {   // bake the limb's adjustments into the key
           const q = scaleRot(l.classic, qOfKey(k), true, k[0]).normalize(), sn = Math.sqrt(Math.max(0, 1 - q.w * q.w)), sg = q.w < 0 ? -1 : 1;
           const ang = 2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI;
@@ -454,10 +455,25 @@
         let tx = k[5] * hs, ty = k[6] * hs, tz = k[7] * hs;
         if (l.classic === 'pelvis') { ty = (pelvisMeanY + (k[6] - pelvisMeanY) * P.bob) * hs + (P.liftActive ? P.lift : 0) + plantLift(k[0] / 1000); if (P.lock) { tx = 0; tz = 0; } }
         return [k[0], k[1], k[2], k[3], k[4], tx, ty, tz];
-      }) }));
+      })) }));
     }
     // a limb's pose as played: adjustments included; past the end bracket, the loop bridge moves on into the start pose
-    function adjusted(l, tms) { const s = sampleSeq(l.keys, tms); s.q = scaleRot(l.classic, s.q, false, tms); s.p = adjPos(l.classic, s.p); return s; }
+    // moved keys: a limb's own time is bent piecewise-linearly so each moved key plays at its new time
+    function keyTimesOrig(classic) { const l = seqByClassic[classic]; return l ? playKeys(l.keys).map(k => k[0]) : []; }
+    function warpPairs(classic) {   // [original times, new times] of the limb's keys, or null when none moved
+      const a = P.limbAdj[classic]; if (!a || !a.retimes || !a.retimes.length || P.showOriginal) return null;
+      const T = keyTimesOrig(classic); if (T.length < 2) return null;
+      const N = T.map(x => { const r = a.retimes.find(r => r.orig === x); return r ? r.to : x; });
+      return [T, N];
+    }
+    function mapTime(from, to, x) {
+      if (x <= from[0]) return to[0] + (x - from[0]); if (x >= from[from.length - 1]) return to[to.length - 1] + (x - from[from.length - 1]);
+      let i = 0; while (i < from.length - 2 && x > from[i + 1]) i++;
+      const span = from[i + 1] - from[i]; return span > 0 ? to[i] + (x - from[i]) * (to[i + 1] - to[i]) / span : to[i];
+    }
+    function warp(classic, tNew) { const w = warpPairs(classic); return w ? mapTime(w[1], w[0], tNew) : tNew; }     // played time -> the limb's original time
+    function unwarp(classic, tOrig) { const w = warpPairs(classic); return w ? mapTime(w[0], w[1], tOrig) : tOrig; } // original time -> played time
+    function adjusted(l, tms) { const tw = warp(l.classic, tms); const s = sampleSeq(l.keys, tw); s.q = scaleRot(l.classic, s.q, false, tw); s.p = adjPos(l.classic, s.p); return s; }
     const startMs = (a) => a * 1000;   // a neutral key at 0 ms is already skipped by playKeys
     function poseAt(l, tms) {
       const br = P.bridge;
@@ -531,15 +547,15 @@
     function sample(keys, tms) { return sampleSeq(keys, tms); }
     function limbNow(classic, tms) {   // tilt forward/back, roll and yaw, degrees, as played (adjustments included)
       const l = seqByClassic[classic]; if (!l || !l.keys.length) return null;
-      const smp = sampleSeq(l.keys, tms), q = scaleRot(classic, smp.q, false, tms), pp = adjPos(classic, smp.p);
+      const tw = warp(classic, tms), smp = sampleSeq(l.keys, tw), q = scaleRot(classic, smp.q, false, tw), pp = adjPos(classic, smp.p);
       const e = new THREE.Euler().setFromQuaternion(q, 'ZXY');   // x: about the side-to-side axis, z: about the front-to-back axis, y: about the up axis
       const d = (r) => r * 180 / Math.PI;
       return { fwd: -d(e.x), side: d(e.z), turn: d(e.y), total: 2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI,
                left: pp.x * 100, up: pp.y * 100, ahead: pp.z * 100 };
     }
     const endName = (classic, kind, sign) => endNames(classic, kind)[sign > 0 ? 1 : 0];
-    function limbKeyTimes(classic) { const l = seqByClassic[classic]; return l ? l.keys.map(k => k[0] / 1000) : []; }
-    return { get slNodes() { return slNodes; }, cropSource, P, load, layout, update, render, clearance, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
+    function limbKeyTimes(classic) { return keyTimesOrig(classic).map(x => unwarp(classic, x) / 1000); }   // as played (moved keys at their new times)
+    return { get slNodes() { return slNodes; }, cropSource, warp, unwarp, keyTimesOrig, P, load, layout, update, render, clearance, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
              get hasSource() { return !!(D && D.source && D.source.duration > 0); }, get pelvisMoves() { const l = seqByClassic['pelvis']; return !!(l && l.keys.some(k => Math.abs(k[6] - pelvisMeanY) > 1e-4)); } };
   })();
 
@@ -581,16 +597,31 @@
     g.fillStyle = 'rgba(141,153,171,.75)'; const dur = V.duration, seen = new Set();
     for (const k of R.keys) { const x = Math.round(k / dur * w); if (seen.has(x)) continue; seen.add(x); g.fillRect(x, 15, 1, 5); }
     const sel = V.P.selected; if (!sel) return;
-    g.fillStyle = 'rgba(232,236,242,.9)';   // the selected limb's own keyframes
-    for (const k of V.limbKeyTimes(sel)) g.fillRect(Math.round(k / dur * w), 13, 1, 8);
+    g.fillStyle = LIMB_COLOR;   // the selected limb's own keyframes, in the limb panel's colour
+    for (const k of V.limbKeyTimes(sel)) g.fillRect(Math.round(k / dur * w) - 1, 11, 2, 10);
     const a = V.P.limbAdj[sel];
     if (a && a.nudges) for (const n of a.nudges) {   // its corrections: a diamond and the fade span
-      const x = n.t / 1000 / dur * w, half = n.w / 1000 / dur * w;
+      const x = V.unwarp(sel, n.t) / 1000 / dur * w, half = (n.w || 0) / 1000 / dur * w;
       g.fillStyle = 'rgba(127,212,255,.25)'; g.fillRect(x - half, 9, 2 * half, 4);
       g.fillStyle = '#7fd4ff'; g.beginPath(); g.moveTo(x, 3); g.lineTo(x + 4, 7); g.lineTo(x, 11); g.lineTo(x - 4, 7); g.closePath(); g.fill();
     }
   }
   new ResizeObserver(drawTicks).observe($('track'));
+  const LIMB_COLOR = '#7fd4ff';
+  // drag one of the selected limb's keys (cyan ticks) along the track to move it in time (keyframe mode)
+  $('track').addEventListener('pointerdown', e => {
+    const c = V.P.selected; if (!V.D || !c || $('limb-panel').hidden || !keyMode() || e.button !== 0) return;
+    const r = $('track').getBoundingClientRect(), dur = V.duration;
+    const keys = V.limbKeyTimes(c); let hit = -1, bd = 5;
+    keys.forEach((k, i) => { const d = Math.abs(r.left + k / dur * r.width - e.clientX); if (d < bd) { bd = d; hit = i; } });
+    if (hit < 0) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const tr = $('track'); tr.setPointerCapture(e.pointerId);
+    const orig = V.keyTimesOrig(c)[hit];
+    const mv = (ev) => { moveKey(c, orig, timeAt(ev.clientX) * 1000); };
+    const up = () => { tr.removeEventListener('pointermove', mv); tr.removeEventListener('pointerup', up); showMoment(); };
+    tr.addEventListener('pointermove', mv); tr.addEventListener('pointerup', up);
+  }, true);
   function updateRange(changed = true) {
     if (!V.D) return;
     const dur = V.duration, a = R.a, b = rangeEnd(), pct = (x) => (x / dur * 100) + '%';
@@ -644,6 +675,7 @@
     const op = { a: br.a, b: br.b, ms: br.ms }; (S.ops = S.ops || []).push(op);
     for (const a of Object.values(V.P.limbAdj)) if (a.nudges) a.nudges = a.nudges.map(n => ({ ...n, t: n.t - Math.round(op.a * 1000), lo: n.lo != null ? n.lo - Math.round(op.a * 1000) : n.lo, hi: n.hi != null ? n.hi - Math.round(op.a * 1000) : n.hi }))
       .filter(n => n.t >= 0 && n.t <= Math.round((op.b - op.a) * 1000));
+    for (const a of Object.values(V.P.limbAdj)) if (a.retimes) a.retimes = a.retimes.map(r => ({ orig: r.orig - Math.round(op.a * 1000), to: r.to - Math.round(op.a * 1000) })).filter(r => r.orig >= 0 && r.orig <= Math.round((op.b - op.a) * 1000));
     show(bakeOne(V.D, op), true); status('Bridge applied: the clip is now ' + V.D.seq.duration_ms + ' ms.');
   }
   function undoBridge() {
@@ -785,8 +817,8 @@
   }
   // ------------------------------------------------------------------ limb panel: scale how far one limb moves
   const mirrorOf = (c) => c.startsWith('lf') ? 'rt' + c.slice(2) : (c.startsWith('rt') ? 'lf' + c.slice(2) : null);
-  const NEUTRAL = { f: 1, about: 'avg', wr: 0, rot: [0, 0, 0], tf: 1, tabout: 'avg', wp: 0, pos: [0, 0, 0], nudges: [] };
-  const isNeutral = (a) => Math.abs(a.f - 1) < 1e-6 && Math.abs(a.tf - 1) < 1e-6 && !a.rot.some(v => Math.abs(v) > 1e-6) && !a.pos.some(v => Math.abs(v) > 1e-6) && !(a.nudges && a.nudges.length);
+  const NEUTRAL = { f: 1, about: 'avg', wr: 0, rot: [0, 0, 0], tf: 1, tabout: 'avg', wp: 0, pos: [0, 0, 0], nudges: [], retimes: [] };
+  const isNeutral = (a) => Math.abs(a.f - 1) < 1e-6 && Math.abs(a.tf - 1) < 1e-6 && !a.rot.some(v => Math.abs(v) > 1e-6) && !a.pos.some(v => Math.abs(v) > 1e-6) && !(a.nudges && a.nudges.length) && !(a.retimes && a.retimes.length);
   const swapLR = (n) => ({ left: 'right', right: 'left' }[n] || n);
   function mirrorWeight(c, mir, kind, w) {   // the mirror limb gets the matching end: forward stays forward, left becomes right
     if (!w) return 0;
@@ -795,7 +827,8 @@
   }
   const mirrored = (a, c, mir) => ({ ...a, rot: [a.rot[0], -a.rot[1], -a.rot[2]], pos: [-a.pos[0], a.pos[1], a.pos[2]],
     wr: mirrorWeight(c, mir, 'rot', a.wr || 0), wp: mirrorWeight(c, mir, 'pos', a.wp || 0),
-    nudges: (a.nudges || []).map(n => ({ ...n, rot: [n.rot[0], -n.rot[1], -n.rot[2]] })) });   // left-right reversed
+    nudges: (a.nudges || []).map(n => ({ ...n, rot: [n.rot[0], -n.rot[1], -n.rot[2]] })),
+    retimes: ((V.P.limbAdj[mir] || {}).retimes || []) });   // left-right reversed; moved keys stay the mirror's own
   const num = (id, dflt = 0) => { const v = parseFloat($(id).value); return isFinite(v) ? v : dflt; };
   function selectLimb(c) {
     V.P.selected = c; const lp = $('limb-panel'); lp.hidden = !c; if (!c) { V.drawJoints(); drawTicks(); return; }
@@ -816,24 +849,42 @@
     const prev = V.P.limbAdj[V.P.selected];
     return { f: Math.max(0, num('lp-fv', 1)), about: $('lp-about').value, wr: num('lp-wr'), rot: [num('lp-rf'), num('lp-rs'), num('lp-rt')],
              tf: Math.max(0, num('lp-tf', 1)), tabout: $('lp-tabout').value, wp: num('lp-wp'), pos: [num('lp-px'), num('lp-py'), num('lp-pz')],
-             nudges: prev && prev.nudges ? prev.nudges.map(n => ({ ...n, rot: [...n.rot] })) : [] };
+             nudges: prev && prev.nudges ? prev.nudges.map(n => ({ ...n, rot: [...n.rot] })) : [], retimes: prev && prev.retimes ? prev.retimes.map(r => ({ ...r })) : [] };
   }
   // corrections at one moment: the fields edit the correction at the paused moment (within one frame), or start one
   const NUDGE_SNAP = 1000 / 30;
   const keyMode = () => $('lp-mode').value === 'key';
-  function limbKeysMs(c) { return V.limbKeyTimes(c).map(x => Math.round(x * 1000)); }
-  function nearestKey(c, ms) {   // the limb's key nearest to ms, with its neighbours
-    const ks = limbKeysMs(c); if (!ks.length) return null;
+  function limbKeysMs(c) { return V.limbKeyTimes(c).map(x => Math.round(x * 1000)); }   // as played
+  function nearestKey(c, ms) {   // the limb's key nearest to ms (played time); t/lo/hi in the limb's original time, at/aLo/aHi as played
+    const ks = limbKeysMs(c), ko = V.keyTimesOrig(c); if (!ks.length) return null;
     let i = 0; for (let j = 1; j < ks.length; j++) if (Math.abs(ks[j] - ms) < Math.abs(ks[i] - ms)) i = j;
-    return { t: ks[i], lo: i > 0 ? ks[i - 1] : ks[i], hi: i < ks.length - 1 ? ks[i + 1] : ks[i] };
+    return { i, at: ks[i], aLo: i > 0 ? ks[i - 1] : null, aHi: i < ks.length - 1 ? ks[i + 1] : null,
+             t: ko[i], lo: i > 0 ? ko[i - 1] : ko[i], hi: i < ko.length - 1 ? ko[i + 1] : ko[i] };
   }
-  const momentMs = () => { const c = V.P.selected; if (keyMode() && c) { const k = nearestKey(c, t * 1000); if (k) return k.t; } return Math.round(t * 1000); };
-  const nudgeHere = (a) => { const m = momentMs(); return (a && a.nudges || []).find(n => (n.mode === 'key') === keyMode() && Math.abs(n.t - m) <= NUDGE_SNAP / 2 + 0.5); };
+  // corrections are stored in the limb's own (original) time, so moving keys carries them along
+  const momentOrig = () => { const c = V.P.selected; if (keyMode() && c) { const k = nearestKey(c, t * 1000); if (k) return k.t; } return Math.round(c ? V.warp(c, t * 1000) : t * 1000); };
+  const momentMs = momentOrig;
+  const nudgeHere = (a) => { const m = momentOrig(); return (a && a.nudges || []).find(n => (n.mode === 'key') === keyMode() && Math.abs(n.t - m) <= NUDGE_SNAP / 2 + 0.5); };
+  function moveKey(c, orig, toMs) {   // move one key of limb c (given by its original time) to a new played time, between its neighbours
+    const a = { ...NEUTRAL, ...(V.P.limbAdj[c] || {}) }; a.retimes = (a.retimes || []).filter(r => r.orig !== orig);
+    const ko = V.keyTimesOrig(c), i = ko.indexOf(orig); if (i < 0) return;
+    const played = (x) => { const r = a.retimes.find(r => r.orig === x); return r ? r.to : x; };
+    const lo = i > 0 ? played(ko[i - 1]) + 1 : 0, hi = i < ko.length - 1 ? played(ko[i + 1]) - 1 : Math.round(V.duration * 1000);
+    if (!isFinite(toMs)) return;
+    const to = Math.round(Math.min(hi, Math.max(lo, toMs)));
+    if (to !== orig) a.retimes.push({ orig, to });
+    if (isNeutral(a)) delete V.P.limbAdj[c]; else V.P.limbAdj[c] = a;
+    if (V.P.selected === c) $('lp-kt').value = to;
+    renderLimbList(); V.drawJoints(); drawTicks(); resetWorst(); justSet = false; renderSeam();
+    if (plantOn()) computePlant(); scheduleVerdict(); scheduleHint();
+  }
   function showMoment() {
     const c = V.P.selected; if (!c) return;
     $('lp-at').textContent = keyMode() ? '' : '(' + Math.round(t * 1000) + ' ms)';
     $('lp-smooth').hidden = keyMode(); $('lp-keynav').hidden = !keyMode();
-    if (keyMode()) { const k = nearestKey(c, t * 1000); $('lp-keyat').textContent = k ? 'key at ' + k.t + ' ms' + (Math.abs(k.t - t * 1000) > 1 ? ' (nearest)' : '') : 'no keys'; }
+    $('lp-move').hidden = playing || !keyMode();
+    if (keyMode()) { const k = nearestKey(c, t * 1000); $('lp-keyat').textContent = k ? 'key at ' + k.at + ' ms' + (Math.abs(k.at - t * 1000) > 1 ? ' (nearest)' : '') : 'no keys';
+      if (k && document.activeElement !== $('lp-kt')) { $('lp-kt').value = k.at; $('lp-kt').min = k.aLo != null ? k.aLo + 1 : 0; $('lp-kt').max = k.aHi != null ? k.aHi - 1 : Math.round(V.duration * 1000); } }
     $('lp-paused').hidden = playing; $('lp-playing').hidden = !playing;
     const n = nudgeHere(V.P.limbAdj[c]);
     if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#lp-paused')) { renderNudges(); return; }
@@ -844,7 +895,7 @@
     const c = V.P.selected; if (!c) return;
     const a = readPanel(), rot = [num('lp-nf'), num('lp-ns'), num('lp-nt')], w = Math.max(33, num('lp-nw', 200));
     const km = keyMode(), k = km ? nearestKey(c, t * 1000) : null; if (km && !k) return;
-    const m = km ? k.t : Math.round(t * 1000);
+    const m = km ? k.t : Math.round(V.warp(c, t * 1000));
     const here = a.nudges.findIndex(n => (n.mode === 'key') === km && Math.abs(n.t - m) <= NUDGE_SNAP / 2 + 0.5);
     const entry = km ? { t: k.t, lo: k.lo, hi: k.hi, rot, mode: 'key' } : { t: here >= 0 ? a.nudges[here].t : m, rot, w, mode: 'smooth' };
     if (remove || !rot.some(v => v)) { if (here >= 0) a.nudges.splice(here, 1); }
@@ -861,10 +912,10 @@
     const el = $('lp-nudges'), a = V.P.limbAdj[V.P.selected]; el.innerHTML = '';
     if (!a || !a.nudges || !a.nudges.length) return;
     el.append('Corrections:');
-    for (const n of a.nudges) { const b = document.createElement('button'); b.textContent = Math.round(n.t) + ' ms' + (n.mode === 'key' ? ' (key)' : '');
+    for (const n of a.nudges) { const b = document.createElement('button'); b.textContent = Math.round(V.unwarp(V.P.selected, n.t)) + ' ms' + (n.mode === 'key' ? ' (key)' : '');
       b.title = `yaw ${n.rot[2]}°, tilt ${n.rot[0]}°, roll ${n.rot[1]}°, ` + (n.mode === 'key' ? `on the key, blending to the keys at ${n.lo} and ${n.hi} ms` : `fading out over ±${n.w} ms`);
       if ((n.mode === 'key') === keyMode() && Math.abs(n.t - momentMs()) <= NUDGE_SNAP / 2 + 0.5) b.className = 'on';
-      b.onclick = () => { $('lp-mode').value = n.mode === 'key' ? 'key' : 'smooth'; seek(n.t / 1000); showMoment(); }; el.append(b); }
+      b.onclick = () => { $('lp-mode').value = n.mode === 'key' ? 'key' : 'smooth'; seek(V.unwarp(V.P.selected, n.t) / 1000); showMoment(); }; el.append(b); }
   }
   function applyPanel() {
     const c = V.P.selected; if (!c) return;
@@ -881,6 +932,7 @@
     if (a.rot.some(v => v)) bits.push(`yaw ${a.rot[2]}°, tilt ${a.rot[0]}°, roll ${a.rot[1]}°`);
     if (Math.abs(a.tf - 1) > 1e-6) bits.push('moves x' + a.tf.toFixed(2) + (a.tabout === 'rest' ? ' (standing)' : '') + wtxt(a.wp, a._c, 'pos'));
     if (a.pos.some(v => v)) bits.push(`offset ${a.pos[0]}/${a.pos[1]}/${a.pos[2]} cm left/up/forward`);
+    if (a.retimes && a.retimes.length) bits.push(a.retimes.map(r => 'key ' + r.orig + ' ms moved to ' + r.to + ' ms').join(', '));
     if (a.nudges && a.nudges.length) bits.push(a.nudges.length + ' correction' + (a.nudges.length > 1 ? 's' : '') + ' at ' + a.nudges.map(n => Math.round(n.t) + ' ms').join(', '));
     return bits.join(', ');
   };
@@ -898,6 +950,9 @@
   for (const id of ['lp-rf', 'lp-rs', 'lp-rt', 'lp-tf', 'lp-px', 'lp-py', 'lp-pz']) { $(id).addEventListener('input', applyPanel); $(id).addEventListener('change', applyPanel); }
   for (const id of ['lp-nf', 'lp-ns', 'lp-nt', 'lp-nw']) { $(id).addEventListener('input', () => setNudge()); $(id).addEventListener('change', () => setNudge()); }
   $('lp-ndel').addEventListener('click', () => { setNudge(true); showMoment(); });
+  const moveFromField = () => { const c = V.P.selected; if (!c) return; const k = nearestKey(c, t * 1000); if (!k) return;
+    moveKey(c, k.t, parseFloat($('lp-kt').value)); seek(V.unwarp(c, k.t) / 1000); showMoment(); };
+  $('lp-kt').addEventListener('change', moveFromField); $('lp-kt').addEventListener('input', () => { const c = V.P.selected; if (!c) return; const k = nearestKey(c, t * 1000); if (k) moveKey(c, k.t, parseFloat($('lp-kt').value)); });
   $('lp-mode').addEventListener('change', () => { if (keyMode() && V.P.selected) { const k = nearestKey(V.P.selected, t * 1000); if (k) seek(k.t / 1000); } showMoment(); });
   for (const [id, dir] of [['lp-kprev', -1], ['lp-knext', 1]]) $(id).addEventListener('click', () => {
     const c = V.P.selected; if (!c) return; const ks = limbKeysMs(c), now = t * 1000;
@@ -939,7 +994,7 @@
     });
     const end = () => { if (!d) return; w.classList.remove('drag'); if (d.moved) fire('change'); d = null; };
     w.addEventListener('pointerup', end); w.addEventListener('pointercancel', end);
-    w.addEventListener('dblclick', () => { inp.value = dflt; fire('input'); fire('change'); });
+    w.addEventListener('dblclick', () => { if (dflt === '' || dflt == null) return; inp.value = dflt; fire('input'); fire('change'); });
   });
   // the rotation scale's number box drives its slider
   $('lp-fv').addEventListener('input', () => { $('lp-f').value = Math.min(2, Math.max(0, num('lp-fv', 1))); applyPanel(); });
