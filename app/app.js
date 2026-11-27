@@ -492,7 +492,7 @@
     try {
       const w = await python(); await ensureAvatar();
       const D = toJs(w.show_avatar(S.avatarId || null));
-      show(D); $('save').disabled = true; $('fit-live').hidden = true; $('step-fit').classList.remove('done');
+      show(D); $('save').disabled = true; $('fit-live').hidden = true; $('fit-convert').hidden = true; $('step-fit').classList.remove('done');
       playing = false; t = 0; $('transport').hidden = true; $('captions').hidden = true; $('extremes').hidden = true;
       $('cap-aw').textContent = (S.avatars[S.avatarId] ? S.avatars[S.avatarId].name : 'stick figure') + ', standing still';
       status('');
@@ -542,15 +542,13 @@
   });
 
   // ------------------------------------------------------------------ start
-  loadBundledAvatars().then(() => { $('avatar-meta').textContent = $('avatar-select').value ? 'Loads with the first animation.' : 'A stick figure of the Second Life skeleton stands in for the avatar.'; });
   const embedded = JSON.parse($('data').textContent || 'null');
-  if (embedded) { S.direction = 'embedded'; show(embedded); $('cap-aw').textContent = embedded.avatar ? 'Active Worlds result on the avatar' : 'Active Worlds result on a stick figure'; }
-  else {
-    // demo on open: the first bundled avatar doing its own official walk
-    loadBundledSeqs().then(async () => {
-      const first = S.bundledAvatars && S.bundledAvatars[0];
-      if (first && first.walk) await loadBundledSeq(first.walk + '.seq');
-      if (!S.source) await showIdle();
-    });
-  }
+  // both lists first (they race on a slow connection), then the demo: the first bundled avatar doing its own walk
+  Promise.all([loadBundledAvatars(), loadBundledSeqs()]).then(async () => {
+    $('avatar-meta').textContent = $('avatar-select').value ? 'Loads with the first animation.' : 'A stick figure of the Second Life skeleton stands in for the avatar.';
+    if (embedded) { S.direction = 'embedded'; show(embedded); $('cap-aw').textContent = embedded.avatar ? 'Active Worlds result on the avatar' : 'Active Worlds result on a stick figure'; return; }
+    const first = S.bundledAvatars && S.bundledAvatars[0];
+    if (first && first.walk) await loadBundledSeq(first.walk + '.seq');
+    if (!S.source) await showIdle();
+  });
 })();
