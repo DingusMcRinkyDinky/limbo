@@ -248,15 +248,18 @@
     }
     let last = { L: Infinity, R: Infinity, body: Infinity, tiltL: Infinity, tiltR: Infinity, soleL: Infinity, soleR: Infinity };
     // metres above the floor of the selected part, measured the selected way (NaN-safe: Infinity when absent)
-    function clearance() {
+    let downFoot = 'L';
+    function clearance() {   // metres above the floor of the selected part, measured the selected way (Infinity when absent)
       const { low, ankle, tilt } = lowestGroups();
       last = { L: low.L, R: low.R, body: low.body, tiltL: tilt.L, tiltR: tilt.R, soleL: ankle.L - soleOffset.L, soleR: ankle.R - soleOffset.R };
       const footVal = (side) => P.measure === 'joint' ? last['sole' + side] : low[side];
       if (P.part === 'left') return footVal('L');
       if (P.part === 'right') return footVal('R');
-      if (P.part === 'right') return footVal('R');
       if (P.part === 'all') return Math.min(low.body, low.L, low.R);
-      return Math.min(footVal('L'), footVal('R'));   // either foot
+      // either foot: the one that is down, i.e. whose joint is lower (a swinging toe may dip below the planted sole);
+      // for "highest" the one that is up
+      downFoot = (P.extreme === 'highest' ? last.soleL >= last.soleR : last.soleL <= last.soleR) ? 'L' : 'R';
+      return footVal(downFoot);
     }
     const srcLowest = () => lowestOf(srcRoot);
     function render() { renderer.render(scene, camera); }
@@ -268,7 +271,7 @@
         return [k[0], k[1], k[2], k[3], k[4], tx, ty, tz];
       }) }));
     }
-    return { P, load, layout, update, render, clearance, srcLowest, adjustedLimbs, restSoleOffsets, get last() { return last; }, get duration() { return duration; }, get D() { return D; },
+    return { P, load, layout, update, render, clearance, srcLowest, adjustedLimbs, restSoleOffsets, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
              get hasSource() { return !!(D && D.source && D.source.duration > 0); }, get pelvisMoves() { const l = seqByClassic['pelvis']; return !!(l && l.keys.some(k => Math.abs(k[6] - pelvisMeanY) > 1e-4)); } };
   })();
 
@@ -307,10 +310,9 @@
   // which foot is the measured one at this instant (after a clearance() call)
   function footNow() {
     const L = V.last; if (V.P.part === 'left') return 'L'; if (V.P.part === 'right') return 'R'; if (V.P.part === 'all') return null;
-    const vl = V.P.measure === 'joint' ? L.soleL : L.L, vr = V.P.measure === 'joint' ? L.soleR : L.R;
-    if (!isFinite(vl) || !isFinite(vr)) return null;
-    if (Math.abs(vl - vr) < 0.005) return 'both';
-    return (V.P.extreme === 'lowest' ? vl < vr : vl > vr) ? 'L' : 'R';
+    if (!isFinite(L.soleL) || !isFinite(L.soleR)) return null;
+    if (Math.abs(L.soleL - L.soleR) < 0.005) return 'both';
+    return V.downFoot;
   }
   function subjectAt() {   // "the right foot's geometry" for the current instant
     const f = footNow();
@@ -327,8 +329,11 @@
     readWords();
     const n = 90, dur = V.duration; let low = Infinity, high = -Infinity, lowT = 0, highT = 0;
     const cs = [];
-    for (let i = 0; i <= n; i++) { const ts = dur * i / n; V.update(ts); const c = V.clearance(); cs.push(c); if (c < low - 1e-6) { low = c; lowT = ts; } if (c > high + 1e-6) { high = c; highT = ts; } }
-    const lowTies = cs.filter(c => Math.abs(c - low) < 0.001).length, highTies = cs.filter(c => Math.abs(c - high) < 0.001).length;
+    for (let i = 0; i <= n; i++) { const ts = dur * i / n; V.update(ts); cs.push(V.clearance()); }
+    low = Math.min(...cs); high = Math.max(...cs);
+    const TIE = 0.002;   // this close to the extreme counts as the same; the earliest such moment wins (stable under snapping)
+    lowT = dur * cs.findIndex(c => c <= low + TIE) / n; highT = dur * cs.findIndex(c => c >= high - TIE) / n;
+    const lowTies = cs.filter(c => c <= low + TIE).length, highTies = cs.filter(c => c >= high - TIE).length;
     V.update(t); worstT = lowT; bestT = highT; lastLow = low; extremes = { low, high, lowT, highT, lowTies, highTies };
     renderResult();
   }

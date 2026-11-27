@@ -93,8 +93,10 @@ grayed.
 "Skip to [either foot | the left foot | the right foot | the whole avatar] at its
 [lowest | highest] point, measured by [joint | geometry], now" scrubs there and
 pauses, always, whatever the floor mode; a result line says what you are looking at,
-naming the foot that is actually lowest, with the clip's extremes as links. Changing
-a word changes nothing by itself. A clip whose pelvis travels steadily in
+naming the foot that is actually down, with the clip's extremes as links; "either
+foot" always means the foot whose joint is lower at that moment (the down foot), and
+with "highest" the foot that is up. Moments within 2 mm of an extreme count as equal
+and the earliest wins. Changing a word changes nothing by itself. A clip whose pelvis travels steadily in
 one direction is locked in place on load. When the result looks right, "download .seq"
 writes the file straight from the page with height, up/down, lift and the plant
 curve baked into the pelvis, as text AWSQ, LifeForms binary or DirectX text
