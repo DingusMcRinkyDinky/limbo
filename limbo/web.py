@@ -124,7 +124,7 @@ def forget(id_: str) -> None:
 
 def _settings(s: dict | None) -> dict:
     d = {"names": "auto", "scale_by": None, "source_height": 1.76, "height": None, "scale": None,
-         "ground": "none", "bob": 1.0, "pelvis_offset": 0.0, "neutral_first": True, "limbs": None,
+         "ground": "none", "bob": 1.0, "pelvis_offset": 0.0, "neutral_first": False, "limbs": None,
          "child_translation": False, "loop_trim": True, "rest_fix": True, "floor_ref": "all",
          "keep_extra": True}
     if s:
@@ -286,6 +286,11 @@ def export_aw(limbs_json, duration_ms: int, fmt: str, comment: str = "", set_nam
     if fmt == "binary":
         return write_binary_seq(text_to_binary(anim))
     if fmt == "dx":
+        # the DirectX animation format takes each limb's first key as its neutral pose (AW wiki, DX Animation)
+        from .retarget import _layout_keys
+        for lb in anim.limbs:
+            if lb.keys:
+                lb.keys = _layout_keys(lb.keys, anim.duration_ms, True)
         return format_dx_seq(anim, set_name=set_name).encode("ascii", "replace")
     return format_text_seq(anim).encode("ascii", "replace")
 

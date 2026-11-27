@@ -39,7 +39,9 @@ time starting at 0; the line under the track lists the limbs whose pose jumps wh
 loop restarts. When the motion runs on through the loop point but a step is missing (the
 limbs skip ahead and agree on how much time is missing), it says so and offers to bridge
 it: a short stretch after the end in which every limb moves on into the start pose at the
-speed it has there; saving lengthens the clip by that much. "inspect" opens a Loop seam
+speed it has there. The bridge is first a preview ("inspect", "remove", "apply"); applying
+makes it part of the clip: the clip is cut to the brackets, the bridge is added and the
+timeline grows; "undo bridge" restores the clip from before. "inspect" opens a Loop seam
 panel: jump to the end or start pose, let it alternate between them, or play the seam
 slowly (how far each side and how slowly can be set); it lists every jumping limb with its own estimate of the missing time, and the
 bridge length can be set by hand, starting from the suggestion. A click on the view starts and stops playback; a drag turns the camera.
