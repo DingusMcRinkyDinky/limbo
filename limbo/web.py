@@ -227,7 +227,9 @@ def show_aw(source_id: str, avatar_id: str | None) -> dict:
         "avatar": _rwx_json(model) if model is not None else None,
         "limbMap": {k: v for k, v in DEFAULT_MAP.items()}, "slToAw": list(SL_TO_AW), "scale": 1.0,
         "sourceHeight": 1.76, "targetHeight": model.height_m() if model is not None else 1.76,
-        "notes": [f"loaded {src['name']} as is"], "names": "as loaded", "limbs": [lb.name for lb in seq.limbs],
+        "notes": [f"Active Worlds sequence {src['name']}, shown exactly as stored: no conversion, no scaling. "
+                  "The fit controls only move the pelvis on top of it; the rotations stay as in the file."],
+        "names": "as loaded", "limbs": [lb.name for lb in seq.limbs],
     }
 
 
