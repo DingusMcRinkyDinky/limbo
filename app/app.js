@@ -117,7 +117,7 @@
     const jointGeom = new THREE.SphereGeometry(0.018, 10, 8);
     const slMat = new THREE.MeshStandardMaterial({ color: 0x3fb8af, emissive: 0x0f3b38 }), slLine = new THREE.LineBasicMaterial({ color: 0x3fb8af });
     const awMat = new THREE.MeshStandardMaterial({ color: 0xf2b134, emissive: 0x4a3410 }), awLine = new THREE.LineBasicMaterial({ color: 0xf2b134 });
-    const P = { bob: 1, lift: 0, srcBob: 1, heightScale: 1, plantCurve: null, PLANT_N: 70, turn: false, lock: false };
+    const P = { bob: 1, lift: 0, liftActive: true, srcBob: 1, heightScale: 1, plantCurve: null, PLANT_N: 70, turn: false, lock: false };
     function dispose(root) { if (!root) return; root.traverse(o => { if (o.geometry && o.geometry !== jointGeom) o.geometry.dispose(); }); scene.remove(root); }
 
     function load(data) {
@@ -201,7 +201,7 @@
         const s = sampleSeq(l.keys, tms);
         if (classic === 'pelvis') { s.p.y = pelvisMeanY + (s.p.y - pelvisMeanY) * P.bob; if (P.lock) { s.p.x = 0; s.p.z = 0; } }
         s.p.multiplyScalar(unit * P.heightScale);
-        if (classic === 'pelvis') s.p.y += (P.lift + plantLift(ts)) * unit;
+        if (classic === 'pelvis') s.p.y += ((P.liftActive ? P.lift : 0) + plantLift(ts)) * unit;   // under snapping the lift does not apply
         if (hasAvatar) { g.matrix.copy(new THREE.Matrix4().compose(g.userData.restPos.clone().add(s.p), s.q, new THREE.Vector3(1, 1, 1)).multiply(new THREE.Matrix4().extractRotation(g.userData.rest))); }
         else { g.quaternion.copy(s.q); g.position.copy(g.userData.restPos).add(s.p); }
       }
@@ -267,7 +267,7 @@
       const hs = P.heightScale;
       return D.seq.limbs.map(l => ({ name: l.name, classic: l.classic, keys: l.keys.map(k => {
         let tx = k[5] * hs, ty = k[6] * hs, tz = k[7] * hs;
-        if (l.classic === 'pelvis') { ty = (pelvisMeanY + (k[6] - pelvisMeanY) * P.bob) * hs + P.lift + plantLift(k[0] / 1000); if (P.lock) { tx = 0; tz = 0; } }
+        if (l.classic === 'pelvis') { ty = (pelvisMeanY + (k[6] - pelvisMeanY) * P.bob) * hs + (P.liftActive ? P.lift : 0) + plantLift(k[0] / 1000); if (P.lock) { tx = 0; tz = 0; } }
         return [k[0], k[1], k[2], k[3], k[4], tx, ty, tz];
       }) }));
     }
@@ -498,7 +498,9 @@
   function applyAuto() {
     const auto = isAuto();
     $('auto-sentence').hidden = !auto; $('setfloor').disabled = auto;
-    $('lift').disabled = auto; $('liftv').textContent = auto ? 'set automatically' : sg(V.P.lift) + ' m';
+    V.P.liftActive = !auto;
+    $('lift').disabled = auto; if (auto) $('lift').value = '0';
+    $('liftv').textContent = auto ? 'set automatically' : sg(V.P.lift) + ' m';
     computePlant(); resetWorst(); scheduleVerdict();
   }
   function applyPart() { readWords(); scheduleVerdict(); }
