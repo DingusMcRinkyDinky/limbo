@@ -80,6 +80,7 @@ class RetargetOptions:
     mapping: dict[str, list[str]] | None = None  # override DEFAULT_MAP entries
     drop_static: bool = False          # leave out limbs that never move
     rest: "RestPose | None" = None     # avatar rest pose compensation (None: avatar rests like SL)
+    keep_extra: bool = True            # also write SL joints without a limb of their own (raw, under their SL names)
 
 
 @dataclass
@@ -88,6 +89,7 @@ class RetargetReport:
     folded: dict[str, list[str]] = field(default_factory=dict)   # limb -> extra joints folded into it
     dropped_joints: list[str] = field(default_factory=list)      # SL joints with motion but no limb
     static_limbs: list[str] = field(default_factory=list)
+    extra_joints: list[str] = field(default_factory=list)        # SL joints carried along unchanged
     scale: float = 1.0
     duration_ms: int = 0
 
@@ -418,6 +420,28 @@ def retarget(clip: Clip, opts: RetargetOptions) -> tuple[SeqAnimation, RetargetR
         keys = _layout_keys(keys, duration_ms, opts.neutral_first)
         anim.limbs.append(SeqLimb(aw_names.style_name(limb, opts.name_style), keys))
         report.limbs_written.append(limb)
+    if opts.keep_extra:
+        # every moving SL joint that is not its limb's own joint: folded ones and ones without a limb.
+        # Written raw (only turned into AW axes, no fitting) under the SL name, which Active Worlds
+        # ignores; retarget_reverse restores them exactly and undoes the folding.
+        own = {((opts.mapping or {}).get(l) or DEFAULT_MAP.get(l) or [None])[0] for l in chains}
+        for jname in sorted(n for n, tr in clip.tracks.items() if n not in own and tr.has_motion()):
+            tr = clip.tracks[jname]
+            times = sorted({t for t, _ in tr.rot} | {t for t, _ in tr.pos})
+            keys, prev_axis = [], None
+            for t in times:
+                q = sl_to_aw_quat(tr.rot_at(t)) if tr.rot else Q.IDENTITY
+                axis, ang = Q.to_axis_angle(q)
+                angle_deg = math.degrees(ang)
+                if ang < 1e-9:
+                    axis = prev_axis or IDENTITY_AXIS
+                axis, angle_deg = _stabilize(prev_axis, axis, angle_deg)
+                prev_axis = axis
+                trans = sl_to_aw_vec(tr.pos_at(t)) if tr.pos else (0.0, 0.0, 0.0)
+                keys.append(SeqKey(int(round(t * 1000.0)), axis, angle_deg, trans))
+            if keys:
+                anim.limbs.append(SeqLimb(jname, _layout_keys(keys, duration_ms, opts.neutral_first)))
+                report.extra_joints.append(jname)
     return anim, report
 
 
@@ -489,21 +513,61 @@ def retarget_reverse(anim: SeqAnimation, limbs: list[str] | None = None, rest: R
     clip = Clip(name=name, duration=anim.duration_ms / 1000.0, loop=True, loop_in=0.0,
                 loop_out=anim.duration_ms / 1000.0, base_priority=4, source="seq")
     report = RetargetReport(scale=scale, duration_ms=anim.duration_ms)
+    from .sl_skeleton import default_skeleton
+    sl_names = set(default_skeleton().bones) | {j for ch in DEFAULT_MAP.values() for j in ch}
+    raw = {lb.name: lb for lb in anim.limbs if lb.name in sl_names and aw_names.to_classic(lb.name) is None}
+
+    def raw_rot(jname, t_ms):
+        lb = raw.get(jname)
+        if lb is None or not lb.keys:
+            return Q.IDENTITY
+        ks = lb.keys
+        q = lambda k: aw_to_sl_quat(Q.from_axis_angle(k.axis, math.radians(k.angle_deg)))
+        if t_ms <= ks[0].t_ms:
+            return q(ks[0])
+        for a, b in zip(ks, ks[1:]):
+            if a.t_ms <= t_ms <= b.t_ms:
+                return Q.slerp(q(a), q(b), (t_ms - a.t_ms) / ((b.t_ms - a.t_ms) or 1))
+        return q(ks[-1])
+
     for lb in anim.limbs:
+        if lb.name in raw:                                   # an SL joint carried along: restore as is
+            tr = clip.track(lb.name)
+            tr.priority = 4
+            for k in lb.keys:
+                tr.rot.append((k.t_ms / 1000.0, Q.canonical(aw_to_sl_quat(Q.from_axis_angle(k.axis, math.radians(k.angle_deg))))))
+                if Q.vlen(k.trans) > 1e-9:
+                    tr.pos.append((k.t_ms / 1000.0, aw_to_sl_vec(k.trans)))
+            report.extra_joints.append(lb.name)
+            continue
         classic = aw_names.to_classic(lb.name) or lb.name
         chain = chains.get(classic) or DEFAULT_MAP.get(classic)
         if not chain:
+            # a limb Second Life has no joint for (hair, props): written under its own name,
+            # axes turned, so nothing is lost (the uploader may or may not accept it)
+            tr = clip.track(lb.name.replace(" ", "_"))
+            tr.priority = 4
+            for k in lb.keys:
+                tr.rot.append((k.t_ms / 1000.0, Q.canonical(aw_to_sl_quat(Q.from_axis_angle(k.axis, math.radians(k.angle_deg))))))
             report.dropped_joints.append(lb.name)
             continue
         own = (mapping or {}).get(classic) or DEFAULT_MAP.get(classic) or chain
         target = own[0]   # the limb's own joint carries the rotation; folded joints stay at rest
+        ti = chain.index(target) if target in chain else 0
         tr = clip.track(target)
         tr.priority = 4
         for k in lb.keys:
             q_aw = Q.from_axis_angle(k.axis, math.radians(k.angle_deg))
             if rest is not None:
                 q_aw = Q.normalize(Q.mul(rest.R(rest.parent.get(classic)), Q.mul(q_aw, Q.conj(rest.R(classic)))))
-            q_sl = Q.canonical(aw_to_sl_quat(q_aw))
+            q_sl = aw_to_sl_quat(q_aw)
+            # undo folding: the chain's product was written; take out folded joints carried along raw
+            before, after = Q.IDENTITY, Q.IDENTITY
+            for j in chain[:ti]:
+                before = Q.mul(before, raw_rot(j, k.t_ms))
+            for j in chain[ti + 1:]:
+                after = Q.mul(after, raw_rot(j, k.t_ms))
+            q_sl = Q.canonical(Q.normalize(Q.mul(Q.conj(before), Q.mul(q_sl, Q.conj(after)))))
             tr.rot.append((k.t_ms / 1000.0, q_sl))
             if classic == "pelvis":
                 v = Q.vscale(aw_to_sl_vec(k.trans), 1.0 / scale if scale else 1.0)

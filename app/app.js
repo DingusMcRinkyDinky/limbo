@@ -682,7 +682,7 @@
       const w = await python(); await ensureAvatar(); status('Converting…');
       let D;
       if (S.source.side === 'sl') {
-        const settings = { names: $('names').value, ground: 'none', neutral_first: $('neutral').checked };
+        const settings = { names: $('names').value, ground: 'none', neutral_first: $('neutral').checked, keep_extra: $('keepextra').checked };
         D = toJs(w.convert_to_aw(S.source.id, S.avatarId || null, pyodide.toPy(settings)));
       } else {
         D = toJs(w.show_aw(S.source.id, S.avatarId || null, S.madeFor || 'auto'));
@@ -711,7 +711,7 @@
   dropzone('drop-avatar', 'file-avatar', loadAvatarFile);
   $('avatar-select').addEventListener('change', onAvatarChange);
   $('convert').addEventListener('click', run);
-  for (const id of ['names', 'neutral']) $(id).addEventListener('change', () => { if (S.source && S.source.side === 'sl') run(); });
+  for (const id of ['names', 'neutral', 'keepextra']) $(id).addEventListener('change', () => { if (S.source && S.source.side === 'sl') run(); });
 
   // ------------------------------------------------------------------ save
   function download(bytes, name, mime) {

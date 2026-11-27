@@ -256,11 +256,19 @@ def write_bvh(clip: Clip, fps: float = 30.0, skeleton: Skeleton | None = None,
             wanted.add(b.parent)
             b = skel.bones[b.parent]
     order = [n for n in skel.order if n in wanted]
+    # joints Second Life does not know (Active Worlds-only limbs): children of the root, at its pivot
+    foreign = [n for n, tr in clip.tracks.items() if n not in skel.bones and (tr.rot or tr.pos)]
     lines = ["HIERARCHY"]
 
     def off(v):
         p = Q.permute_vector(v, SL_TO_BVH)
         return f"{p[0] / INCHES_TO_METERS:.4f} {p[1] / INCHES_TO_METERS:.4f} {p[2] / INCHES_TO_METERS:.4f}"
+
+    def emit_foreign(name, depth):
+        ind = "\t" * depth
+        lines.extend([f"{ind}JOINT {name.replace(' ', '_')}", f"{ind}{{", f"{ind}\tOFFSET 0.0000 0.0000 0.0000",
+                      f"{ind}\tCHANNELS 3 Zrotation Xrotation Yrotation", f"{ind}\tEnd Site", f"{ind}\t{{",
+                      f"{ind}\t\tOFFSET {off((0.0, 0.0, 0.05))}", f"{ind}\t}}", f"{ind}}}"])
 
     def emit(name, depth):
         b = skel.bones[name]
@@ -273,7 +281,12 @@ def write_bvh(clip: Clip, fps: float = 30.0, skeleton: Skeleton | None = None,
         else:
             lines.append(f"{ind}\tCHANNELS 3 Zrotation Xrotation Yrotation")
         kids = [k for k in b.children if k in wanted]
-        if kids:
+        if depth == 0 and foreign:
+            for k in kids:
+                emit(k, depth + 1)
+            for k in foreign:
+                emit_foreign(k, depth + 1)
+        elif kids:
             for k in kids:
                 emit(k, depth + 1)
         else:
@@ -285,6 +298,7 @@ def write_bvh(clip: Clip, fps: float = 30.0, skeleton: Skeleton | None = None,
         lines.append(f"{ind}}}")
 
     emit(order[0], 0)
+    order = order + foreign   # depth-first: the root's foreign children come last
     dt = 1.0 / fps
     n = max(1, int(round(clip.duration * fps)))
     frames = n + 2  # reference frame + n playable + terminating frame

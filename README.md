@@ -30,6 +30,13 @@ Active Worlds side can be saved to Second Life, which undoes the avatar fit.
 Avatars: classic tagged RenderWare `.rwx`, and skinned DirectX `.x` in all its forms
 (text, binary and both compressed variants). The official skinned avatars are served
 under `.x` names but are really Assimp binary dumps (`.assbin`), which are read too.
+Nothing is dropped between the two worlds: Second Life joints without a limb on
+the avatar (fingers, face, chest and collars when the avatar lacks them) travel in
+the `.seq` under their Second Life names, which Active Worlds ignores, and come back
+exactly when saving to Second Life; limbs only Active Worlds has (hair, props) are
+written into the Second Life file under their own names. Whether the Second Life
+uploader accepts such names is still to be tested.
+
 Skinned avatars are drawn as a mesh that bends with the bones. They stand in a T-pose,
 the classic ones with arms down, so a sequence made for one kind holds the arms wrong
 on the other.

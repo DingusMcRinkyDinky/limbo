@@ -21,10 +21,11 @@ def _max_rot_diff(clip_a, clip_b, joints):
 
 
 def test_reverse_undoes_forward_with_rest_and_scale():
+    """Without the carried-along joints: folded joints come back merged into their limb."""
     clip, _ = read_anim(sample("angry_walk.anim").read_bytes())
     av = read_rwx(sample("helmut.rwx"))
     rest = rest_pose_from_avatar(av, HELMUT_LIMBS)
-    anim, _ = retarget(clip, RetargetOptions(limbs=HELMUT_LIMBS, rest=rest, scale=0.845, neutral_first=False))
+    anim, _ = retarget(clip, RetargetOptions(limbs=HELMUT_LIMBS, rest=rest, scale=0.845, neutral_first=False, keep_extra=False))
     back, rep = retarget_reverse(anim, HELMUT_LIMBS, rest=rest, scale=0.845)
     # unfolded joints: the shoulder carries collar+shoulder, so compare the chain products
     for side in ("Left", "Right"):
@@ -61,3 +62,40 @@ def test_bvh_writer_roundtrips_through_uploader_rules():
     assert _max_rot_diff(clip, back, joints) < 0.05
     for t, p in clip.tracks["mPelvis"].pos:
         assert Q.vlen(Q.vsub(p, back.tracks["mPelvis"].pos_at(t))) < 1e-3
+
+
+def test_round_trip_is_lossless_with_carried_joints():
+    """Default: every moving SL joint survives SL -> AW (Helmut, 16 limbs) -> SL, folded ones unfolded."""
+    clip, _ = read_anim(sample("angry_walk.anim").read_bytes())
+    av = read_rwx(sample("helmut.rwx"))
+    rest = rest_pose_from_avatar(av, HELMUT_LIMBS)
+    anim, rep = retarget(clip, RetargetOptions(limbs=HELMUT_LIMBS, rest=rest, scale=0.845, neutral_first=False))
+    assert "mChest" in rep.extra_joints and "mHandIndex1Left" in rep.extra_joints
+    assert len(anim.limbs) == len(HELMUT_LIMBS) + len(rep.extra_joints)
+    back, _ = retarget_reverse(anim, HELMUT_LIMBS, rest=rest, scale=0.845)
+    moving = [n for n, tr in clip.tracks.items() if tr.has_motion() and tr.rot]
+    assert set(moving) <= set(back.tracks)
+    # exact at the key times as written (the .seq stores whole milliseconds)
+    for n in moving:
+        for t, q in clip.tracks[n].rot:
+            assert math.degrees(Q.angle_between(q, back.tracks[n].rot_at(round(t * 1000) / 1000))) < 1e-3, n
+    data = write_anim(back)
+    again, info = read_anim(data)
+    assert info.num_joints == len(back.tracks)
+
+
+def test_aw_only_limbs_go_into_second_life_files():
+    from limbo.seq_text import SeqAnimation, SeqKey, SeqLimb
+    from limbo.sl_bvh import parse_bvh, write_bvh
+    anim = SeqAnimation(duration_ms=1000, limbs=[
+        SeqLimb("pelvis", [SeqKey(0, (0, 1, 0), 0.0), SeqKey(1000, (0, 1, 0), 10.0)]),
+        SeqLimb("rtan,1", [SeqKey(0, (1, 0, 0), 0.0), SeqKey(1000, (1, 0, 0), 30.0)]),
+    ])
+    back, rep = retarget_reverse(anim)
+    assert "rtan,1" in back.tracks and rep.dropped_joints == ["rtan,1"]
+    again, _ = read_anim(write_anim(back))
+    assert "rtan,1" in again.tracks
+    assert abs(math.degrees(Q.angle_between(again.tracks["rtan,1"].rot_at(1.0), back.tracks["rtan,1"].rot_at(1.0)))) < 0.1
+    text = write_bvh(back)
+    assert "JOINT rtan,1" in text
+    assert "rtan,1" in parse_bvh(text).joints

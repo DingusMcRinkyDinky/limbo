@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="1ad5b05c7c">
+<meta name="limbo-build" content="1276c1b1b1">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=1ad5b05c7c">
+<link rel="stylesheet" href="style.css?v=1276c1b1b1">
 </head>
 <body>
 <div id="app">
@@ -42,6 +42,7 @@
         <div class="row"><label for="names">Limb names</label>
           <select id="names"><option value="auto">auto</option><option value="classic">classic</option><option value="aw_classic">aw_classic</option><option value="cav">cav</option><option value="dx">dx</option></select></div>
         <label class="check"><input type="checkbox" id="neutral" checked> neutral pose at 0 ms (browsers from 5.1)</label>
+        <label class="check" title="Active Worlds ignores limbs it does not know; saving back to Second Life restores these joints exactly"><input type="checkbox" id="keepextra" checked> keep Second Life joints that have no limb here</label>
         <button id="convert" class="primary" disabled>Convert</button>
       </div>
       <div id="fit-live" hidden>
@@ -110,6 +111,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=1ad5b05c7c"></script>
+<script src="app.js?v=1276c1b1b1"></script>
 </body>
 </html>

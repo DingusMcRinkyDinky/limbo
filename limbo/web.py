@@ -123,7 +123,8 @@ def forget(id_: str) -> None:
 def _settings(s: dict | None) -> dict:
     d = {"names": "auto", "scale_by": None, "source_height": 1.76, "height": None, "scale": None,
          "ground": "none", "bob": 1.0, "pelvis_offset": 0.0, "neutral_first": True, "limbs": None,
-         "child_translation": False, "loop_trim": True, "rest_fix": True, "floor_ref": "all"}
+         "child_translation": False, "loop_trim": True, "rest_fix": True, "floor_ref": "all",
+         "keep_extra": True}
     if s:
         try:
             s = s.to_py()
@@ -177,11 +178,15 @@ def convert_to_aw(source_id: str, avatar_id: str | None, settings=None) -> dict:
         if big:
             notes.append("rest pose compensation: " + ", ".join(f"{l} {a:.0f}°" for l, a in big))
     opts = RetargetOptions(limbs=limbs, name_style=names, scale=scale, neutral_first=bool(st["neutral_first"]),
-                           child_translation=bool(st["child_translation"]), loop_trim=bool(st["loop_trim"]), rest=rest)
+                           child_translation=bool(st["child_translation"]), loop_trim=bool(st["loop_trim"]), rest=rest,
+                           keep_extra=bool(st["keep_extra"]))
     anim, report = retarget(clip, opts)
     if report.folded:
         notes.append("folded: " + "; ".join(f"{k} += {', '.join(v)}" for k, v in report.folded.items()))
-    if report.dropped_joints:
+    if report.extra_joints:
+        notes.append(f"{len(report.extra_joints)} Second Life joints without a limb of their own are carried along "
+                     "unchanged under their own names (Active Worlds ignores them; saving back to Second Life restores them)")
+    elif report.dropped_joints:
         notes.append(f"{len(report.dropped_joints)} moving SL joints have no limb here")
     if abs(float(st["bob"]) - 1.0) > 1e-9:
         ground.scale_vertical(anim, float(st["bob"]))
