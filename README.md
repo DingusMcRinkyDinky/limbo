@@ -22,10 +22,17 @@ load WebAssembly from a bare `file://` page. The same folder can be put on any
 static web host for others to use.
 
 In the app: drop a `.anim`, `.bvh` or `.seq`, or pick one of the free Active
-Worlds sequences, choose an avatar (seven from the official set are bundled, the hoverbike among
-them, or add your own `.rwx`), adjust the fit, and save as Active Worlds `.seq` (text,
+Worlds sequences, choose an avatar (nine from the official set are bundled, the hoverbike and
+two skinned ones among them, or add your own `.rwx` or `.x`), adjust the fit, and save as Active Worlds `.seq` (text,
 binary or DirectX) or as Second Life `.anim` or `.bvh`. A `.seq` loaded on the
 Active Worlds side can be saved to Second Life, which undoes the avatar fit.
+
+Avatars: classic tagged RenderWare `.rwx`, and skinned DirectX `.x` in all its forms
+(text, binary and both compressed variants). The official skinned avatars are served
+under `.x` names but are really Assimp binary dumps (`.assbin`), which are read too.
+Skinned avatars are drawn as a mesh that bends with the bones. They stand in a T-pose,
+the classic ones with arms down, so a sequence made for one kind holds the arms wrong
+on the other.
 
 ## Setup
 

@@ -29,6 +29,7 @@ class Node:
     rest_rot: Quat = Q.IDENTITY
     limb: str | None = None        # classic limb driven by the .seq, if any
     points: list[Vec3] = field(default_factory=list)  # local points (metres) used for the lowest-point test
+    frame: Quat = Q.IDENTITY       # parent's world rest rotation: sequence rotations are object-space deltas
 
 
 @dataclass
@@ -72,6 +73,44 @@ def model_from_rwx(model: RwxModel, label: str = "") -> Model:
     lows = [p[1] for p in _world_points(m, None, 0)]
     m.floor_y = min(lows) if lows else 0.0
     return m
+
+
+def model_from_skinned(model, label: str = "", max_points: int = 4000) -> Model:
+    """Floor model of a skinned avatar: every vertex rides rigidly on the bone that weighs
+    most for it (exact for rigidly weighted feet, close elsewhere). Metres."""
+    from .xmodel import mat_point
+    holders = model.mesh_nodes()
+    pts: dict = {i: [] for i in range(len(model.nodes))}
+    for mi, mesh in enumerate(model.meshes):
+        best = [(-1.0, None, None)] * len(mesh.positions)
+        for b in mesh.bones:
+            bi = model.node_index(b.node)
+            if bi is None:
+                continue
+            for v, w in b.weights:
+                if v < len(best) and w > best[v][0]:
+                    best[v] = (w, bi, b.offset)
+        for v, p in enumerate(mesh.positions):
+            w, bi, off = best[v]
+            if bi is None:
+                pts[holders.get(mi, 0)].append(p)
+            else:
+                pts[bi].append(mat_point(off, p))
+    total = sum(len(v) for v in pts.values())
+    stride = max(1, total // max_points)
+    world_rot: list = []
+    nodes: list[Node] = []
+    for i, n in enumerate(model.nodes):
+        m = n.matrix
+        rot = _quat_from_rowmajor3(m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10])
+        frame = world_rot[n.parent] if n.parent is not None else Q.IDENTITY
+        world_rot.append(Q.mul(frame, rot))
+        nodes.append(Node(name=n.name, parent=n.parent, rest_pos=(m[3], m[7], m[11]), rest_rot=rot,
+                          limb=aw_names.to_classic(n.name), points=pts[i][::stride], frame=frame))
+    lo, hi = model.bbox()
+    out = Model(nodes=nodes, floor_y=0.0, height_m=hi[1] - lo[1], label=label or "skinned")
+    out.floor_y = min(p[1] for p in _world_points(out, None, 0))
+    return out
 
 
 def model_from_skeleton(skel: Skeleton | None = None, height_m: float | None = None, label: str = "") -> Model:
@@ -181,6 +220,8 @@ def lowest_points(model: Model, anim: SeqAnimation | None, t_ms: float, trans_sc
     tilt = {"L": math.inf, "R": math.inf}   # |y| of the toe direction: 0 = sole level with the floor
     for i, n in enumerate(model.nodes):
         q_anim, t_anim = pose.get(n.limb, (Q.IDENTITY, (0.0, 0.0, 0.0))) if n.limb else (Q.IDENTITY, (0.0, 0.0, 0.0))
+        if n.frame != Q.IDENTITY:
+            q_anim = Q.mul(Q.conj(n.frame), Q.mul(q_anim, n.frame)); t_anim = Q.rotate(Q.conj(n.frame), t_anim)
         local_pos = Q.vadd(n.rest_pos, Q.vscale(t_anim, trans_scale))
         local_rot = Q.mul(q_anim, n.rest_rot)
         if n.parent is None:
@@ -253,6 +294,8 @@ def _world_points(model: Model, anim: SeqAnimation | None, t_ms: float, trans_sc
     pts: list[Vec3] = []
     for i, n in enumerate(model.nodes):
         q_anim, t_anim = pose.get(n.limb, (Q.IDENTITY, (0.0, 0.0, 0.0))) if n.limb else (Q.IDENTITY, (0.0, 0.0, 0.0))
+        if n.frame != Q.IDENTITY:
+            q_anim = Q.mul(Q.conj(n.frame), Q.mul(q_anim, n.frame)); t_anim = Q.rotate(Q.conj(n.frame), t_anim)
         local_pos = Q.vadd(n.rest_pos, Q.vscale(t_anim, trans_scale))
         local_rot = Q.mul(q_anim, n.rest_rot)
         if n.parent is None:

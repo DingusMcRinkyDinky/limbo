@@ -146,7 +146,7 @@ def _shortest_arc(a: Q.Vec3, b: Q.Vec3) -> Q.Quat:
     return Q.normalize((1 + d, c[0], c[1], c[2]))
 
 
-def limb_parents(limbs: list[str], avatar: RwxModel | None = None) -> dict[str, str | None]:
+def limb_parents(limbs: list[str], avatar=None) -> dict[str, str | None]:
     """AW parent limb of each limb: from the clump nesting when an avatar is given,
     else from the standard hierarchy skipping limbs that are not present."""
     present = set(limbs)
@@ -244,17 +244,33 @@ def _aw_bone_vectors(avatar: RwxModel, limbs: list[str]) -> dict[str, Q.Vec3]:
     return out
 
 
-def rest_pose_from_avatar(avatar: RwxModel, limbs: list[str], chains: dict[str, list[str]] | None = None) -> RestPose:
+def _as_avatar(avatar):
+    from .avatar import Avatar
+    if isinstance(avatar, Avatar):
+        return avatar
+    if isinstance(avatar, RwxModel):
+        return Avatar(name="rwx", kind="rwx", model=avatar)
+    return Avatar(name="skinned", kind="skinned", model=avatar)
+
+
+def rest_pose_from_avatar(avatar, limbs: list[str], chains: dict[str, list[str]] | None = None) -> RestPose:
+    """Rest-pose compensation for an avatar of either kind (rwx or skinned)."""
+    av = _as_avatar(avatar)
     chains = chains or resolve_chains(limbs)
-    parents = limb_parents(limbs, avatar)
+    parents = av.limb_parents(limbs)
     sl = _sl_bone_vectors(chains, parents)
-    aw = _aw_bone_vectors(avatar, limbs)
+    pivots = av.limb_pivots()
+    aw = {}
+    for limb, child in primary_children(limbs, parents).items():
+        if limb in pivots and child in pivots:
+            aw[limb] = Q.vsub(pivots[child], pivots[limb])
     rest = RestPose(parent=parents, bone_aw=aw, bone_sl=sl)
     order = [l for l in aw_names.CLASSIC_ORDER if l in set(limbs)]
-    # parents before children so inheritance works
     done: set[str] = set()
     pending = list(order)
-    while pending:
+    guard = 0
+    while pending and guard < 10000:
+        guard += 1
         limb = pending.pop(0)
         p = parents.get(limb)
         if p and p not in done and p in set(limbs):

@@ -88,6 +88,78 @@ def _rwx_json(model: RwxModel) -> dict:
     return {"clumps": clumps, "height_m": model.height_m()}
 
 
+def _skinned_json(model, max_measure_points: int = 4000) -> dict:
+    """A skinned avatar in the viewer's clump format (decametres, row-vector matrices like
+    RenderWare), plus the skin: model-space vertices with up to four bone weights each, and
+    per-bone measuring points (each vertex rigidly on its heaviest bone) for the floor tests."""
+    from .xmodel import mat_point, transpose
+    clumps = []
+    for i, n in enumerate(model.nodes):
+        m = transpose(n.matrix)                     # row-vector form, translation in m[12..14]
+        m = [round(v, 6) for v in m]
+        m[12], m[13], m[14] = round(m[12] / 10.0, 6), round(m[13] / 10.0, 6), round(m[14] / 10.0, 6)
+        clumps.append({"id": i, "parent": n.parent, "tag": None, "classic": aw_names.to_classic(n.name), "name": n.name,
+                       "matrix": m, "positions": [], "indices": [], "colors": [], "measure": []})
+    holders = model.mesh_nodes()
+    skins = []
+    measure: dict = {i: [] for i in range(len(model.nodes))}
+    for mi, mesh in enumerate(model.meshes):
+        wm = model.world_matrix(holders.get(mi, 0))
+        pos = []
+        for p in mesh.positions:
+            q = mat_point(wm, p)
+            pos.extend((round(q[0] / 10.0, 5), round(q[1] / 10.0, 5), round(q[2] / 10.0, 5)))
+        nv = len(mesh.positions)
+        per_vertex: list = [[] for _ in range(nv)]
+        bone_nodes = []
+        for b in mesh.bones:
+            bi = model.node_index(b.node)
+            if bi is None:
+                continue
+            slot = len(bone_nodes)
+            bone_nodes.append(bi)
+            for v, w in b.weights:
+                if v < nv and w > 0:
+                    per_vertex[v].append((w, slot, b.offset))
+        idx, wts = [], []
+        for v in range(nv):
+            top = sorted(per_vertex[v], key=lambda t: -t[0])[:4]
+            tot = sum(t[0] for t in top) or 1.0
+            for k in range(4):
+                if k < len(top):
+                    idx.append(top[k][1]); wts.append(round(top[k][0] / tot, 4))
+                else:
+                    idx.append(0); wts.append(0.0)
+            if top:
+                w, slot, off = top[0]
+                lp = mat_point(off, mesh.positions[v])
+                measure[bone_nodes[slot]].append((lp[0] / 10.0, lp[1] / 10.0, lp[2] / 10.0))
+            else:
+                measure[holders.get(mi, 0)].append(tuple(c / 10.0 for c in mat_point(wm, mesh.positions[v])))
+        tri = []
+        for f in mesh.faces:
+            for k in range(1, len(f) - 1):
+                tri.extend((f[0], f[k], f[k + 1]))
+        col = model.colors[mesh.material] if mesh.material < len(model.colors) else (0.8, 0.8, 0.8)
+        skins.append({"positions": pos, "indices": tri, "color": [round(c, 3) for c in col],
+                      "bones": bone_nodes, "skinIndex": idx, "skinWeight": wts, "rigid": not mesh.bones})
+        if not mesh.bones:   # an unskinned mesh rides on the node that holds it
+            skins[-1]["holder"] = holders.get(mi, 0)
+    total = sum(len(v) for v in measure.values())
+    stride = max(1, total // max_measure_points)
+    for i, pts in measure.items():
+        clumps[i]["measure"] = [round(c, 5) for p in pts[::stride] for c in p]
+    lo, hi = model.bbox()
+    return {"clumps": clumps, "skins": skins, "height_m": hi[1] - lo[1]}
+
+
+def avatar_json(avatar) -> dict:
+    """JSON for the viewer from a limbo.avatar.Avatar of either kind."""
+    if avatar.kind == "rwx":
+        return _rwx_json(avatar.model)
+    return _skinned_json(avatar.model)
+
+
 def build_preview(clip: Clip, anim: SeqAnimation, avatar: RwxModel | None, out_path: Path,
                   title: str = "", scale: float = 1.0, source_height: float = 1.76,
                   target_height: float | None = None, notes: list[str] | None = None) -> Path:

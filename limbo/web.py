@@ -14,10 +14,10 @@ from pathlib import Path
 from . import aw_names, ground
 from . import quat as Q
 from .clip import Clip
-from .preview import _clip_json, _rwx_json, _seq_json, _skeleton_json
+from .avatar import Avatar, load_avatar_bytes
+from .preview import _clip_json, _seq_json, _skeleton_json, avatar_json
 from .retarget import (DEFAULT_MAP, LIMB_SETS, RetargetOptions, RestPose, rest_pose_from_avatar, retarget,
                        retarget_reverse, scale_factor, SL_TO_AW)
-from .rwx import RwxModel, parse_rwx
 from .seq_binary import binary_to_text, read_binary_seq, text_to_binary, write_binary_seq, looks_like_binary_seq
 from .seq_dx import format_dx_seq
 from .seq_text import SeqAnimation, SeqKey, SeqLimb, format_text_seq, parse_text_seq, looks_like_text_seq
@@ -101,20 +101,15 @@ def load_source(name: str, data) -> dict:
 
 
 def load_avatar(name: str, data) -> dict:
-    raw = _bytes(data)
-    inner, raw = _unzip_single(raw, (".rwx",))
-    if inner:
-        name = inner
-    if not name.lower().endswith(".rwx"):
-        raise ValueError("only .rwx avatars are supported for now (.x and .cob later)")
-    model = parse_rwx(raw.decode("latin-1"))
+    """An avatar: classic .rwx, DirectX .x (text, binary, compressed) or an Assimp binary
+    dump (how the official ".x" avatars are served), bare or zipped/gzipped."""
+    av = load_avatar_bytes(name, _bytes(data))
     aid = _new_id("a")
-    _avatars[aid] = {"name": name, "model": model}
-    tags = model.tagged()
-    return {"id": aid, "name": name, "height_m": model.height_m(), "tags": sorted(tags),
-            "limbs": [aw_names.TAG_TO_CLASSIC[t] for t in sorted(tags) if t in aw_names.TAG_TO_CLASSIC],
-            "vertices": model.vertex_count(), "faces": model.face_count(),
-            "hip_m": ground.model_from_rwx(model).pelvis_height(), "avatar": _rwx_json(model)}
+    _avatars[aid] = {"name": av.name, "model": av}
+    limbs = av.limbs()
+    return {"id": aid, "name": av.name, "kind": av.kind, "height_m": av.height_m(), "limbs": limbs,
+            "vertices": av.vertex_count(), "faces": av.face_count(),
+            "hip_m": av.ground_model().pelvis_height(), "avatar": avatar_json(av)}
 
 
 def forget(id_: str) -> None:
@@ -137,14 +132,14 @@ def _settings(s: dict | None) -> dict:
     return d
 
 
-def _avatar_limbs(model: RwxModel | None, settings: dict) -> list[str]:
+def _avatar_limbs(model: Avatar | None, settings: dict) -> list[str]:
     if settings.get("limbs"):
         key = settings["limbs"]
         if isinstance(key, str):
             return list(LIMB_SETS.get(key, [l.strip() for l in key.split(",") if l.strip()]))
         return list(key)
     if model is not None:
-        return [aw_names.TAG_TO_CLASSIC[t] for t in sorted(model.tagged()) if t in aw_names.TAG_TO_CLASSIC]
+        return model.limbs()
     return list(LIMB_SETS["classic17"])
 
 
@@ -159,10 +154,10 @@ def convert_to_aw(source_id: str, avatar_id: str | None, settings=None) -> dict:
     limbs = _avatar_limbs(model, st)
     names = st["names"]
     if names == "auto":
-        names = "classic" if model is not None else "cav"
+        names = "classic" if (model is not None and model.kind == "rwx") else "cav"
     notes = [f"limb names: {names}"]
 
-    gmodel_av = ground.model_from_rwx(model) if model is not None else None
+    gmodel_av = model.ground_model() if model is not None else None
     target_hip = gmodel_av.pelvis_height() if gmodel_av else None
     th = st["height"] or (model.height_m() if model is not None else None)
     if st["scale"]:
@@ -205,7 +200,7 @@ def convert_to_aw(source_id: str, avatar_id: str | None, settings=None) -> dict:
     skel = default_skeleton()
     return {
         "title": src["stem"], "source": _clip_json(clip), "skeleton": _skeleton_json(skel, set(clip.tracks)),
-        "seq": _seq_json(anim), "avatar": _rwx_json(model) if model is not None else None,
+        "seq": _seq_json(anim), "avatar": avatar_json(model) if model is not None else None,
         "limbMap": {k: v for k, v in DEFAULT_MAP.items()}, "slToAw": list(SL_TO_AW), "scale": scale,
         "sourceHeight": st["source_height"], "targetHeight": th or st["source_height"] * scale,
         "notes": notes, "names": names, "limbs": report.limbs_written,
@@ -224,7 +219,7 @@ def show_aw(source_id: str, avatar_id: str | None) -> dict:
     return {
         "title": src["stem"], "source": {"duration": 0, "loop": True, "tracks": {}, "name": ""},
         "skeleton": _skeleton_json(skel, set()), "seq": _seq_json(seq),
-        "avatar": _rwx_json(model) if model is not None else None,
+        "avatar": avatar_json(model) if model is not None else None,
         "limbMap": {k: v for k, v in DEFAULT_MAP.items()}, "slToAw": list(SL_TO_AW), "scale": 1.0,
         "sourceHeight": 1.76, "targetHeight": model.height_m() if model is not None else 1.76,
         "notes": [f"Active Worlds sequence {src['name']}, shown exactly as stored: no conversion, no scaling. "
@@ -241,7 +236,7 @@ def show_avatar(avatar_id: str | None) -> dict:
         "title": _avatars[avatar_id]["name"] if avatar_id else "stick figure",
         "source": {"duration": 0, "loop": True, "tracks": {}, "name": ""},
         "skeleton": _skeleton_json(skel, set()), "seq": {"duration_ms": 1000, "limbs": []},
-        "avatar": _rwx_json(model) if model is not None else None,
+        "avatar": avatar_json(model) if model is not None else None,
         "limbMap": {k: v for k, v in DEFAULT_MAP.items()}, "slToAw": list(SL_TO_AW), "scale": 1.0,
         "sourceHeight": 1.76, "targetHeight": model.height_m() if model is not None else 1.76,
         "notes": ["standing still: add an animation or pick an official sequence"], "names": "", "limbs": [],

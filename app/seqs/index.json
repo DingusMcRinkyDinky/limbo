@@ -1,82 +1,94 @@
 [
  {
   "file": "helmut01.seq",
-  "label": "helmut01 \u2013 Helmut's walk"
+  "label": "helmut01 – Helmut's walk"
  },
  {
   "file": "helmut02.seq",
-  "label": "helmut02 \u2013 Helmut's wait"
+  "label": "helmut02 – Helmut's wait"
  },
  {
   "file": "dredd01.seq",
-  "label": "dredd01 \u2013 Dredd's walk"
+  "label": "dredd01 – Dredd's walk"
  },
  {
   "file": "dredd02.seq",
-  "label": "dredd02 \u2013 Dredd's wait"
+  "label": "dredd02 – Dredd's wait"
  },
  {
   "file": "hotep01.seq",
-  "label": "hotep01 \u2013 Hotep's walk"
+  "label": "hotep01 – Hotep's walk"
  },
  {
   "file": "hotep02.seq",
-  "label": "hotep02 \u2013 Hotep's wait"
+  "label": "hotep02 – Hotep's wait"
  },
  {
   "file": "harold1.seq",
-  "label": "harold1 \u2013 Harold's walk"
+  "label": "harold1 – Harold's walk"
  },
  {
   "file": "hawait.seq",
-  "label": "hawait \u2013 Harold's wait"
+  "label": "hawait – Harold's wait"
  },
  {
   "file": "swalk.seq",
-  "label": "swalk \u2013 tourist walk"
+  "label": "swalk – tourist walk"
  },
  {
   "file": "gray02.seq",
-  "label": "gray02 \u2013 tourist wait"
+  "label": "gray02 – tourist wait"
  },
  {
   "file": "shanub01.seq",
-  "label": "shanub01 \u2013 MsTourist's walk"
+  "label": "shanub01 – MsTourist's walk"
  },
  {
   "file": "shanub02.seq",
-  "label": "shanub02 \u2013 MsTourist's wait"
+  "label": "shanub02 – MsTourist's wait"
  },
  {
   "file": "qfly2.seq",
-  "label": "qfly2 \u2013 fly"
+  "label": "qfly2 – fly"
  },
  {
   "file": "qblink.seq",
-  "label": "qblink \u2013 hoverbike ride"
+  "label": "qblink – hoverbike ride"
  },
  {
   "file": "balookf.seq",
-  "label": "balookf \u2013 hoverbike wait"
+  "label": "balookf – hoverbike wait"
  },
  {
   "file": "sim2_jump01.seq",
-  "label": "sim2_jump01 \u2013 jump"
+  "label": "sim2_jump01 – jump"
  },
  {
   "file": "sim2_fall01.seq",
-  "label": "sim2_fall01 \u2013 fall"
+  "label": "sim2_fall01 – fall"
  },
  {
   "file": "ttwirl1.seq",
-  "label": "ttwirl1 \u2013 twirl (dance)"
+  "label": "ttwirl1 – twirl (dance)"
  },
  {
   "file": "tfloat1.seq",
-  "label": "tfloat1 \u2013 float"
+  "label": "tfloat1 – float"
  },
  {
   "file": "twalk00.seq",
-  "label": "twalk00 \u2013 modern walk (text, 35 limbs)"
+  "label": "twalk00 – modern walk (text, 35 limbs)"
+ },
+ {
+  "file": "fl_fforward.seq",
+  "label": "fl_fforward – Abby's walk"
+ },
+ {
+  "file": "sim2m_walk01.seq",
+  "label": "sim2m_walk01 – male tourist's walk"
+ },
+ {
+  "file": "twait0.seq",
+  "label": "twait0 – skinned avatars' wait"
  }
 ]

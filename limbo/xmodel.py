@@ -342,8 +342,8 @@ def mszip_compress(body: bytes) -> bytes:
 
 
 _TEXT_TOKEN = re.compile(
-    r'\s+|//[^\n]*|#[^\n]*|(?P<guid><[^>]*>)|(?P<str>"[^"]*")|(?P<brace>[{}])|(?P<sep>[;,])'
-    r"|(?P<num>[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)|(?P<name>[A-Za-z_][\w.\-]*)|(?P<bad>.)",
+    r'\s+|//[^\n]*|#[^\n]*|(?P<guid><[^>]*>)|(?P<str>"[^"]*")|(?P<brace>[{}])|(?P<sep>[;,\[\]])'
+    r"|(?P<num>[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)|(?P<name>[A-Za-z_$][\w.\-$]*)|(?P<dot>\.)|(?P<bad>.)",
     re.S)
 
 
@@ -351,7 +351,7 @@ def _text_tokens(body: str):
     out = []
     for m in _TEXT_TOKEN.finditer(body):
         kind = m.lastgroup
-        if kind is None or kind in ("sep", "guid"):
+        if kind is None or kind in ("sep", "guid", "dot"):   # punctuation; "[...]" appears in templates
             continue
         v = m.group(kind)
         if kind == "num":

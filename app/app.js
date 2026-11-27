@@ -150,9 +150,30 @@
             const col = c.colors.length ? new THREE.Color(c.colors[0], c.colors[1], c.colors[2]) : new THREE.Color(0.8, 0.8, 0.8);
             g.add(new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ color: col.getHex() === 0 ? 0x8a8f99 : col, side: THREE.DoubleSide, flatShading: true })));
           }
-          if (c.classic) { awNodes[c.classic] = g; g.add(Object.assign(new THREE.AxesHelper(0.012), { userData: { isAxes: true, pivot: true } })); }
+          if (c.measure && c.measure.length) {   // skinned avatars: each vertex rigidly on its heaviest bone, for the floor tests
+            const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(c.measure, 3));
+            const pts = new THREE.Points(pg, new THREE.PointsMaterial({ size: 0.001 })); pts.visible = false; pts.userData.measure = true; g.add(pts);
+          }
+          if (c.classic && !awNodes[c.classic]) { awNodes[c.classic] = g; g.add(Object.assign(new THREE.AxesHelper(0.012), { userData: { isAxes: true, pivot: true } })); }
         }
-        sg.updateMatrixWorld(true); awRoot.userData.floor = -new THREE.Box3().setFromObject(sg).min.y;
+        sg.updateMatrixWorld(true);
+        for (const sk of (D.avatar.skins || [])) {   // skinned avatars: the mesh bends with the bones the sequence drives
+          const geom = new THREE.BufferGeometry(); geom.setAttribute('position', new THREE.Float32BufferAttribute(sk.positions, 3)); geom.setIndex(sk.indices);
+          const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(sk.color[0], sk.color[1], sk.color[2]), side: THREE.DoubleSide, flatShading: false });
+          let mesh;
+          if (sk.rigid) {
+            const holder = byId[sk.holder] || sg, inv = new THREE.Matrix4().copy(holder.matrixWorld).invert().multiply(sg.matrixWorld);
+            geom.applyMatrix4(inv); geom.computeVertexNormals(); mesh = new THREE.Mesh(geom, mat); holder.add(mesh);
+          } else {
+            geom.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(sk.skinIndex, 4)); geom.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sk.skinWeight, 4));
+            geom.computeVertexNormals(); mat.skinning = true;
+            mesh = new THREE.SkinnedMesh(geom, mat); sg.add(mesh); mesh.updateMatrixWorld(true);
+            mesh.bind(new THREE.Skeleton(sk.bones.map(i => byId[i])), mesh.matrixWorld);
+          }
+          mesh.userData.noMeasure = true; mesh.frustumCulled = false;
+        }
+        sg.updateMatrixWorld(true);
+        awRoot.userData.floor = -lowestPoint(sg);
       } else {
         const limbOf = {}; for (const [limb, joints] of Object.entries(D.limbMap)) for (const j of joints) limbOf[j] = limb;
         const present = new Set(D.seq.limbs.map(l => l.classic)); const nodes = {};
@@ -207,6 +228,15 @@
       }
     }
     const _v = new THREE.Vector3();
+    function lowestPoint(root) {   // lowest world y of the measured geometry under root, at its current pose
+      let low = Infinity; root.updateMatrixWorld(true);
+      root.traverse(o => {
+        const a = o.geometry && o.geometry.attributes && o.geometry.attributes.position;
+        if (!a || o.geometry === jointGeom || o.userData.isAxes || o.userData.noMeasure || !(o.isMesh || o.isLine || o.isPoints)) return;
+        for (let i = 0; i < a.count; i++) { _v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); if (_v.y < low) low = _v.y; }
+      });
+      return low;
+    }
     function lowestOf(root) {
       let low = Infinity; root.updateMatrixWorld(true);
       root.traverse(o => {
@@ -229,7 +259,7 @@
           _toe.set(0, 0, 1).transformDirection(o.matrixWorld); tilt[side] = Math.abs(_toe.y);   // toes along +Z in the file frame; 0 = sole level
         }
         const a = o.geometry && o.geometry.attributes && o.geometry.attributes.position;
-        if (!a || o.parent === awRoot || o.geometry === jointGeom || o.userData.isAxes || !(o.isMesh || o.isLine)) return;
+        if (!a || o.parent === awRoot || o.geometry === jointGeom || o.userData.isAxes || o.userData.noMeasure || !(o.isMesh || o.isLine || o.isPoints)) return;
         const key = side || 'body';
         for (let i = 0; i < a.count; i++) { _v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); if (_v.y < low[key]) low[key] = _v.y; }
       });

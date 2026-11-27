@@ -40,5 +40,17 @@
   "label": "Hoverbike (1.3 m)",
   "walk": "qblink",
   "wait": "balookf"
+ },
+ {
+  "file": "sile_abby.zip",
+  "label": "Abby (skinned .x, 1.8 m)",
+  "walk": "fl_fforward",
+  "wait": "twait0"
+ },
+ {
+  "file": "sile_maletourist.zip",
+  "label": "Male tourist (skinned .x, 1.8 m)",
+  "walk": "sim2m_walk01",
+  "wait": "twait0"
  }
 ]
