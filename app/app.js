@@ -389,8 +389,15 @@
       const spread = (f) => { V.P.srcBob = f; let s1 = 0, s2 = 0; const m = 35; for (let i = 0; i <= m; i++) { V.update(dur * i / m); const c = V.srcLowest(); s1 += c; s2 += c * c; } const mean = s1 / (m + 1); return Math.sqrt(Math.max(0, s2 / (m + 1) - mean * mean)); };
       let bestF = 1, bestS = Infinity; for (let f = 0.2; f <= 3.0001; f += 0.1) { const s = spread(f); if (s < bestS) { bestS = s; bestF = f; } } V.P.srcBob = bestF;
     }
+    // footfalls are found by the joint (the flat-foot measure, whose lowest moments are real footfalls;
+    // the geometry's lowest moments are pitched toes mid-swing); the snap then uses the chosen measure
     const ref = [], need = [];
-    for (let i = 0; i <= n; i++) { V.update(dur * i / n); ref.push(useSrc ? V.srcLowest() : V.clearance()); need.push(-V.clearance()); }
+    for (let i = 0; i <= n; i++) {
+      V.update(dur * i / n);
+      if (useSrc) ref.push(V.srcLowest());
+      else { V.P.measure = 'joint'; ref.push(V.clearance()); V.P.measure = V.P.plantMeasure; }
+      V.update(dur * i / n); need.push(-V.clearance());
+    }
     const thr = isFinite(V.P.plantThreshold) ? V.P.plantThreshold : 0.03;
     const lo = Math.min(...ref), contact = ref.map(v => v - lo <= thr), idx = contact.map((c, i) => c ? i : -1).filter(i => i >= 0);
     const curve = new Array(n + 1).fill(0);

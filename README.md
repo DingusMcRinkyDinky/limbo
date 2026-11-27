@@ -84,10 +84,12 @@ feet steadiest ("Use guess" applies it). The floor is set in the viewport by two
 above the floor when the avatar stands at rest (the foot as if flat, so a pitched toe
 may still dip and the result line says so); by geometry puts the lowest vertex on the
 floor (a pitched toe counts); "here" does it at the current moment and a note beside
-it says what the lift will become. By snapping footfalls: "Each footfall of [either
-foot | the left foot | the right foot] is snapped onto the floor by its [joint |
-geometry] if it comes within [3] cm of its lowest point in the clip; between footfalls
-the snap fades from one to the next"; the lift does not apply and "here" is grayed.
+it says what the lift will become. By snapping footfalls: "Each footfall of [either foot | the left foot | the right
+foot], found where its joint comes within [3] cm of its lowest point in the clip, is
+snapped onto the floor by its [joint | geometry]; between footfalls the snap fades
+from one to the next"; footfalls are always found by the joint (the lowest moments
+of a pitched toe are mid-swing, not footfalls); the lift does not apply and "here" is
+grayed.
 "Skip to [either foot | the left foot | the right foot | the whole avatar] at its
 [lowest | highest] point, measured by [joint | geometry], now" scrubs there and
 pauses, always, whatever the floor mode; a result line says what you are looking at,
