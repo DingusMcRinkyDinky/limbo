@@ -282,7 +282,7 @@
     V.layout(); V.update(t);
     const c = V.clearance();
     if (isFinite(c)) { worstLow = Math.min(worstLow, c); worstHigh = Math.max(worstHigh, c);
-      $('c-now').textContent = sg(c); $('c-min').textContent = sg(worstLow); $('c-max').textContent = sg(worstHigh);
+      $('c-now').textContent = sg(c);
       const foot = V.P.reference !== 'all'; $('c-abs-wrap').hidden = !foot; if (foot) $('c-abs').textContent = sg(V.lastAbs);
       $('clear').className = 'ready' + (c < -0.005 ? ' bad' : ''); }
     V.render();
@@ -290,7 +290,9 @@
   requestAnimationFrame(frame);
   window.limboDebug = { V, state: S };   // for troubleshooting from the console
   function resetWorst() { worstLow = Infinity; worstHigh = -Infinity; }
-  const fitMode = () => $('fitmode').value;
+  const pillValue = (id) => { const b = document.querySelector('#' + id + ' button[aria-pressed="true"]'); return b ? b.dataset.value : null; };
+  function setPill(id, value) { document.querySelectorAll('#' + id + ' button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === value))); }
+  const fitMode = () => { if (!$('autolift').checked) return 'off'; return { lowest: 'floor', first: 'first', flattest: 'flat', every: 'plant' }[pillValue('moment')] || 'off'; };
   const plantOn = () => fitMode() === 'plant';
   function sequenceVerdict() {
     if (!V.D || !V.D.seq.limbs.length) { $('verdict').textContent = ''; return; }
@@ -302,7 +304,7 @@
       if (V.lastTilt < flatTilt) { flatTilt = V.lastTilt; flatC = c; flatT = ts; }
     }
     const mode = fitMode();
-    if (mode === 'flat' && isFinite(flatC)) { const d = -flatC; V.P.lift += d; low += d; high += d; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); $('fitmode-hint').textContent = FIT_HINTS.flat + ' Flattest at ' + Math.round(flatT * 1000) + ' ms.'; }
+    if (mode === 'flat' && isFinite(flatC)) { const d = -flatC; V.P.lift += d; low += d; high += d; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); }
     if (mode === 'floor' && isFinite(low)) { const d = -low; V.P.lift += d; low += d; high += d; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); }
     if (mode === 'first') { V.update(0); const c0 = V.clearance(); if (isFinite(c0)) { const d = -c0; V.P.lift += d; low += d; high += d; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); } }
     V.update(t); worstT = lowT; bestT = highT; lastLow = low;
@@ -328,7 +330,7 @@
   }
   function computeHint() {
     const el = $('hint'); if (!V.D || !V.D.seq.limbs.length) return;
-    if (!V.pelvisMoves) { el.textContent = 'No up-and-down motion in this clip.'; hintValue = null; setBobEnabled(false); return; }
+    if (!V.pelvisMoves) { el.textContent = 'no up-and-down motion in this clip'; hintValue = null; setBobEnabled(false); return; }
     if (!plantOn()) setBobEnabled(true);
     let best = 1, bestS = Infinity;
     for (let f = 0.2; f <= 3.0001; f += 0.1) { const s = clearanceSpread(f); if (s < bestS) { bestS = s; best = f; } }
@@ -377,38 +379,36 @@
   $('usehint').addEventListener('click', () => { if (hintValue === null) return; $('bob').value = hintValue.toFixed(2); $('bob').dispatchEvent(new Event('input')); });
   $('lift').addEventListener('input', e => { V.P.lift = parseFloat(e.target.value); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); scheduleVerdict(); });
   $('touch').addEventListener('click', () => { if (!isFinite(lastLow)) return; $('lift').value = (V.P.lift - lastLow).toFixed(3); $('lift').dispatchEvent(new Event('input')); });
-  const FIT_HINTS = {
-    off: 'Nothing is adjusted; set the lift yourself. The choice above still drives the clearance readout and the verdict.',
-    floor: 'One constant lift for the whole clip, chosen so the part measured above just touches at the moment it is lowest. The motion is unchanged.',
-    first: 'One constant lift, chosen so the part measured above touches in the first frame. For clips that start standing.',
-    flat: 'One constant lift, chosen so the part measured above touches at the moment a foot\'s sole is closest to level. A rigid foot is nearest to real contact when it is flat.',
-    plant: 'Recomputes the pelvis height from this avatar\'s own legs whenever a foot is down, so the part measured above touches at every such moment. Changes the motion.',
-  };
-  const REF_HINTS = {
-    all: 'Every vertex of the avatar (joints and bone ends on the stick figure), toes included: what you see.',
-    stance: 'The vertices of the standing foot (the lower ankle) and of the body without feet. A rigid swing foot pitching its toe into the floor is reported but not counted.',
-    flat: 'The vertices of the flat foot and of the body without feet: among feet within 10° of level, the lower one; if neither is flat, the flatter one. A raised but level foot does not win, and a pitched swing foot is ignored like above.',
-  };
+  const HELP = [
+    'Contact decides which part of the avatar counts as touching the floor. It drives the clearance readout, the verdict and any lift.',
+    '  All: every vertex, toes included (what you see).  Standing foot: the foot with the lower ankle, plus the body.  Flat foot: among feet within 10° of level the lower one, else the flatter one, plus the body. With a foot rule a pitched swing foot is reported, not counted.',
+    'Moment decides which moment defines the floor when auto-lift is on.',
+    '  Lowest, First frame, Flattest: one constant lift so the contact touches at that moment; the motion is unchanged.  Every: the pelvis height is recomputed from this avatar\'s own legs whenever a foot is down (planting); this changes the motion.',
+    'Auto-lift off: the lift slider is yours; Contact still drives the readout and the verdict.',
+  ].join('\n');
   function applyAuto() {
-    const mode = fitMode(); const auto = mode === 'floor' || mode === 'first' || mode === 'flat';
+    const mode = fitMode(); const auto = mode !== 'off';
     $('lift').disabled = auto; $('touch').disabled = auto;
-    $('fitmode-hint').textContent = FIT_HINTS[mode]; $('floorref-hint').textContent = REF_HINTS[$('floorref').value];
+    $('moment').classList.toggle('off', !auto);
+    document.querySelectorAll('#moment button').forEach(b => { b.disabled = !auto; });
     computePlant(); resetWorst(); scheduleVerdict();
   }
-  $('fitmode').addEventListener('change', applyAuto);
-  $('floorref').addEventListener('change', () => { V.P.reference = $('floorref').value; applyAuto(); });
+  document.querySelectorAll('#contact button').forEach(b => b.addEventListener('click', () => { setPill('contact', b.dataset.value); V.P.reference = b.dataset.value; applyAuto(); }));
+  document.querySelectorAll('#moment button').forEach(b => b.addEventListener('click', () => { setPill('moment', b.dataset.value); applyAuto(); }));
+  $('autolift').addEventListener('change', applyAuto);
+  $('floorhelp').addEventListener('click', () => { const t = $('floorhelp-text'); t.textContent = HELP; t.hidden = !t.hidden; });
 
   // ------------------------------------------------------------------ show a conversion result
   function show(D) {
     V.load(D);
     const hasLimbs = D.seq && D.seq.limbs.length > 0;
-    $('transport').hidden = !hasLimbs; $('captions').hidden = !hasLimbs;
+    $('transport').hidden = !hasLimbs; $('captions').hidden = !hasLimbs; $('floorbar').hidden = !hasLimbs;
     if (hasLimbs) { playing = true; $('play').textContent = 'Pause'; }
     $('empty').classList.add('hidden');
     $('fit-live').hidden = false;
     heightEl.value = baseHeight().toFixed(2); heightEl.dispatchEvent(new Event('input'));
     $('bob').value = '1'; $('bobv').textContent = 'x1.00'; $('lift').value = '0'; $('liftv').textContent = '+0.000 m'; $('plantv').textContent = '';
-    if (fitMode() === 'plant') $('fitmode').value = 'off';
+    if (fitMode() === 'plant') $('autolift').checked = false;
     $('notes').textContent = (D.notes || []).join('\n');
     $('cap-sl').textContent = V.hasSource ? 'Second Life source on the default skeleton' : '';
     $('overlay').disabled = !V.hasSource; $('overlay-label').classList.toggle('off', !V.hasSource);
@@ -436,9 +436,9 @@
       const badge = $('source-badge'); badge.textContent = info.side === 'sl' ? 'Second Life' : 'Active Worlds'; badge.className = 'badge ' + info.side;
       $('source-meta').textContent = info.side === 'sl'
         ? `${(info.duration_ms / 1000).toFixed(2)} s, ${info.joints} joints, ${info.moving} moving${info.loop ? ', looped' : ''}${info.unmapped && info.unmapped.length ? `, ${info.unmapped.length} unknown joints ignored` : ''}`
-        : `${(info.duration_ms / 1000).toFixed(2)} s, ${info.limbs.length} limbs${info.unknown_limbs.length ? `, ${info.unknown_limbs.length} outside the standard set (ignored, as Active Worlds does)` : ''}`;
+        : `${(info.duration_ms / 1000).toFixed(2)} s, ${info.limbs.length} limbs${info.unknown_limbs.length ? ` (${info.unknown_limbs.length} non-standard, ignored like Active Worlds does)` : ''}`;
       $('step-source').classList.add('done'); $('fit-convert').hidden = info.side !== 'sl'; $('convert').disabled = false;
-      $('save-hint').textContent = info.side === 'sl' ? 'Sliders are baked into the file. Saving to Second Life keeps the motion and rescales the pelvis travel to the default skeleton.' : 'Sliders are baked into the file. Saving to Second Life keeps the motion and rescales the pelvis travel to the default skeleton.';
+
       status('');
       if (info.side === 'aw') await run(); else await run();
     } catch (e) { status(pyErr(e), true); }
@@ -497,7 +497,7 @@
       const w = await python(); await ensureAvatar();
       const D = toJs(w.show_avatar(S.avatarId || null));
       show(D); $('save').disabled = true; $('fit-live').hidden = true; $('fit-convert').hidden = true; $('step-fit').classList.remove('done');
-      playing = false; t = 0; $('transport').hidden = true; $('captions').hidden = true; $('extremes').hidden = true;
+      playing = false; t = 0; $('transport').hidden = true; $('captions').hidden = true; $('extremes').hidden = true; $('floorbar').hidden = true;
       $('cap-aw').textContent = (S.avatars[S.avatarId] ? S.avatars[S.avatarId].name : 'stick figure') + ', standing still';
       status('');
     } catch (e) { status(pyErr(e), true); }
@@ -508,7 +508,7 @@
       const w = await python(); await ensureAvatar(); status('Converting…');
       let D;
       if (S.source.side === 'sl') {
-        const settings = { names: $('names').value, ground: $('ground').value, neutral_first: $('neutral').checked };
+        const settings = { names: $('names').value, ground: 'none', neutral_first: $('neutral').checked };
         D = toJs(w.convert_to_aw(S.source.id, S.avatarId || null, pyodide.toPy(settings)));
       } else {
         D = toJs(w.show_aw(S.source.id, S.avatarId || null));
@@ -520,7 +520,7 @@
   dropzone('drop-avatar', 'file-avatar', loadAvatarFile);
   $('avatar-select').addEventListener('change', onAvatarChange);
   $('convert').addEventListener('click', run);
-  for (const id of ['names', 'ground', 'neutral']) $(id).addEventListener('change', () => { if (S.source && S.source.side === 'sl') run(); });
+  for (const id of ['names', 'neutral']) $(id).addEventListener('change', () => { if (S.source && S.source.side === 'sl') run(); });
 
   // ------------------------------------------------------------------ save
   function download(bytes, name, mime) {
