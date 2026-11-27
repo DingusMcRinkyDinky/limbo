@@ -235,7 +235,7 @@
       });
       return { low, ankle, tilt };
     }
-    P.part = 'either'; P.measure = 'lowest';
+    P.part = 'either'; P.measure = 'geometry'; P.extreme = 'lowest';
     let soleOffset = { L: 0, R: 0 };   // ankle height above the foot's lowest vertex at rest
     function restSoleOffsets() {
       const saved = { bob: P.bob, lift: P.lift, plant: P.plantCurve, lock: P.lock };
@@ -251,7 +251,7 @@
     function clearance() {
       const { low, ankle, tilt } = lowestGroups();
       last = { L: low.L, R: low.R, body: low.body, tiltL: tilt.L, tiltR: tilt.R, soleL: ankle.L - soleOffset.L, soleR: ankle.R - soleOffset.R };
-      const footVal = (side) => P.measure === 'sole' ? last['sole' + side] : low[side];
+      const footVal = (side) => P.measure === 'joint' ? last['sole' + side] : low[side];
       if (P.part === 'left') return footVal('L');
       if (P.part === 'right') return footVal('R');
       if (P.part === 'right') return footVal('R');
@@ -287,8 +287,7 @@
     V.layout(); V.update(t);
     const c = V.clearance();
     if (isFinite(c)) { worstLow = Math.min(worstLow, c); worstHigh = Math.max(worstHigh, c);
-      $('c-now').textContent = sg(c);
-      $('clear').className = 'ready' + (c < -0.005 ? ' bad' : ''); }
+      const nowEl = $('now'); if (nowEl) nowEl.innerHTML = 'Right now, at ' + Math.round(t * 1000) + ' ms, it is <b>' + Math.abs(c).toFixed(3) + ' m ' + (c < -0.005 ? 'below' : 'above') + '</b> ' + (V.P.measure === 'joint' && V.P.part !== 'all' ? 'its rest height' : 'the floor') + '.'; }
     V.render();
   }
   requestAnimationFrame(frame);
@@ -298,41 +297,38 @@
   function setPill(id, value) { document.querySelectorAll('#' + id + ' button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === value))); }
   const fitMode = () => ($('plant').checked ? 'plant' : 'off');
   const plantOn = () => $('plant').checked;
-  const moments = { lowest: 0, highest: 0, first: 0, flat: 0 };
-  let jumpAfterVerdict = false;   // set when Part or Measure changes: scrub to the sentence's main moment
+  let jumpAfterVerdict = false;   // set when a selection changes: scrub to the selected extreme
   const PART_NAME = { either: 'either foot', left: 'the left foot', right: 'the right foot', all: 'the whole avatar' };
-  const MEASURE_NAME = { lowest: 'lowest point', sole: 'sole' };
-  function partPhrase() { return V.P.part === 'all' ? 'the <b>lowest point</b> of <b>the whole avatar</b>' : 'the <b>' + MEASURE_NAME[V.P.measure] + '</b> of <b>' + PART_NAME[V.P.part] + '</b>'; }
+  function subject() {
+    if (V.P.part === 'all') return 'the lowest point of <b>the whole avatar</b>';
+    return V.P.measure === 'joint' ? '<b>' + PART_NAME[V.P.part] + '\'s joint</b>' : 'the lowest point of <b>' + PART_NAME[V.P.part] + '\'s geometry</b>';
+  }
+  const refName = () => (V.P.measure === 'joint' && V.P.part !== 'all') ? 'its rest height' : 'the floor';
+  let selectedT = 0;
   function sequenceVerdict() {
     if (!V.D || !V.D.seq.limbs.length) { $('sentence').textContent = ''; $('verdict').textContent = ''; return; }
-    const n = 90, dur = V.duration; let low = Infinity, high = -Infinity, lowT = 0, highT = 0, flatTilt = Infinity, flatT = 0, flatSide = '';
-    for (let i = 0; i <= n; i++) {
-      const ts = dur * i / n; V.update(ts); const c = V.clearance();
-      if (c < low) { low = c; lowT = ts; } if (c > high) { high = c; highT = ts; }
-      const L = V.last;
-      const sides = V.P.part === 'left' ? ['L'] : V.P.part === 'right' ? ['R'] : ['L', 'R'];
-      for (const sd of sides) { const tl = L['tilt' + sd]; if (tl < flatTilt) { flatTilt = tl; flatT = ts; flatSide = sd; } }
-    }
+    const n = 90, dur = V.duration; let low = Infinity, high = -Infinity, lowT = 0, highT = 0;
+    for (let i = 0; i <= n; i++) { const ts = dur * i / n; V.update(ts); const c = V.clearance(); if (c < low) { low = c; lowT = ts; } if (c > high) { high = c; highT = ts; } }
     V.update(t); worstT = lowT; bestT = highT; lastLow = low;
-    moments.lowest = lowT; moments.highest = highT; moments.first = 0; moments.flat = flatT;
+    selectedT = V.P.extreme === 'lowest' ? lowT : highT;
     const el = $('sentence'); $('verdict').textContent = '';
     if (!isFinite(low)) { el.textContent = 'Nothing to measure for this part.'; el.className = ''; return; }
     const ms = (x) => '<a class="jump" data-t="' + x + '" title="scrub to this moment">' + Math.round(x * 1000) + ' ms</a>';
-    let state, cls;
-    if (low < -0.005) { cls = 'bad'; state = 'It goes <b>' + (-low).toFixed(3) + ' m below</b> the floor at ' + ms(lowT) + ' and is highest, ' + sg(high) + ' m, at ' + ms(highT) + '.'; }
-    else if (low > 0.02) { cls = 'hover'; state = 'It <b>never reaches</b> the floor: closest ' + low.toFixed(3) + ' m at ' + ms(lowT) + ', farthest ' + high.toFixed(3) + ' m at ' + ms(highT) + '.'; }
-    else { cls = 'ok'; state = 'It <b>touches</b> the floor at ' + ms(lowT) + ' and is highest, ' + sg(high) + ' m, at ' + ms(highT) + '.'; }
-    let plant = '';
-    if ($('plant').checked) plant = ' <b>Feet kept on the floor</b>: the pelvis follows the feet at the moments they are lowest; the motion is changed.';
-    el.innerHTML = 'Measuring ' + partPhrase() + '. ' + state + (flatSide ? ' Flattest sole: ' + (flatSide === 'L' ? 'left' : 'right') + ' foot at ' + ms(flatT) + '.' : '') + plant;
+    const rel = (v) => Math.abs(v).toFixed(3) + ' m ' + (v < -0.0005 ? 'below' : 'above') + ' ' + refName();
+    const lowS = low < -0.005 ? '<b>' + rel(low) + '</b>' : (low > 0.02 ? rel(low) : 'on ' + refName());
+    let cls = low < -0.005 ? 'bad' : (low > 0.02 ? 'hover' : 'ok');
+    const first = V.P.extreme === 'lowest'
+      ? 'Its lowest is ' + lowS + ' at ' + ms(lowT) + '; its highest ' + rel(high) + ' at ' + ms(highT) + '.'
+      : 'Its highest is ' + rel(high) + ' at ' + ms(highT) + '; its lowest ' + lowS + ' at ' + ms(lowT) + '.';
+    const plant = $('plant').checked ? ' <b>Feet kept on the floor</b>: the pelvis follows the feet at the moments they are lowest, so the lift does not apply. The motion is changed.' : '';
+    el.innerHTML = 'Measuring ' + subject() + '. ' + first + plant + ' <span id="now"></span>';
     el.className = cls;
     el.querySelectorAll('a.jump').forEach(a => a.addEventListener('click', () => jumpTo(parseFloat(a.dataset.t))));
-    if (jumpAfterVerdict) { jumpAfterVerdict = false; jumpTo(lowT); }
-    $('setfloor').textContent = 'Set floor here';
-    $('setfloor').title = 'put ' + partPhrase().replace(/<\/?b>/g, '') + ' on the floor at the current moment (' + ms(t) + ')';
+    if (jumpAfterVerdict) { jumpAfterVerdict = false; jumpTo(selectedT); }
+    $('setfloor').title = 'put ' + subject().replace(/<\/?b>/g, '') + ' on ' + refName() + ' at the current moment';
   }
-  function jumpTo(ts) { t = ts; playing = false; $('play').textContent = 'Play'; $('setfloor').title = 'put ' + partPhrase().replace(/<\/?b>/g, '') + ' on the floor at the current moment (' + Math.round(t * 1000) + ' ms)'; }
-  document.querySelectorAll('#find button').forEach(b => b.addEventListener('click', () => { setPill('find', b.dataset.value); jumpTo(moments[b.dataset.value] || 0); }));
+  function jumpTo(ts) { t = ts; playing = false; $('play').textContent = 'Play'; }
+
   $('setfloor').addEventListener('click', () => {
     V.update(t); const c = V.clearance(); if (!isFinite(c)) return;
     V.P.lift -= c; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); scheduleVerdict();
@@ -396,22 +392,26 @@
   $('lift').addEventListener('input', e => { V.P.lift = parseFloat(e.target.value); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); scheduleVerdict(); });
 
   const HELP = [
-    'Part: which part of the avatar the sentence, the readout and the floor button talk about. Either foot means whichever foot is lower, flatter or higher for the question at hand; whole avatar means any vertex, knees and hands included.',
-    'Measure: lowest point is the lowest vertex of the part, what you see, so a pitched toe counts. Sole is the ankle joint lowered by the foot\'s height at rest: the underside as if the foot were flat, so a pitched toe does not count.',
-    'Go to: jumps the playhead to the moment the part is lowest or highest, to the first frame, or to the moment a sole is closest to level. Scrubbing by hand works the same.',
-    'Set floor here: sets the lift so the part, measured that way, touches the floor at the current moment. Nothing is applied by itself.',
-    'Keep feet on the floor: at every moment where a foot is at its lowest in the clip, the pelvis is moved so that foot touches; in between, the lift blends. This changes the motion.',
+    'Part: what the sentence and the floor button talk about. Either foot means whichever foot is lower (or higher) at the moment in question; whole avatar means any vertex, knees and hands included.',
+    'Lowest / highest: which extreme the sentence leads with, and where the playhead goes when you change a selection. Every time in the sentence is a link that scrubs there.',
+    'Geometry: the lowest vertex of the part right now, so a pitched toe counts. Joint: the ankle joint, kept at the height it has above the floor when the avatar stands at rest, so the foot is treated as if it were flat. The whole avatar only has geometry.',
+    'Set floor here: sets the lift so the measured point touches the floor (or the joint sits at its rest height) at the current moment. Nothing is applied by itself.',
+    'Keep feet on the floor: at every moment where a foot is at its lowest in the clip, the pelvis is moved so that foot touches; in between, the lift blends. Overrides the lift and changes the motion.',
   ].join('\n');
-  function applyAuto() { computePlant(); resetWorst(); scheduleVerdict(); }
+  function applyAuto() {
+    const planting = $('plant').checked;
+    $('lift').disabled = planting; $('setfloor').disabled = planting;
+    computePlant(); resetWorst(); scheduleVerdict();
+  }
   function applyPart() {
     const all = V.P.part === 'all';
-    if (all) { setPill('measure', 'lowest'); V.P.measure = 'lowest'; }
+    if (all) { setPill('measure', 'geometry'); V.P.measure = 'geometry'; }
     document.querySelectorAll('#measure button').forEach(b => { b.disabled = all; });
     $('measure').classList.toggle('off', all);
-    document.querySelector('#find button[data-value=flat]').disabled = all;
     applyAuto();
   }
   document.querySelectorAll('#part button').forEach(b => b.addEventListener('click', () => { setPill('part', b.dataset.value); V.P.part = b.dataset.value; jumpAfterVerdict = true; applyPart(); }));
+  document.querySelectorAll('#extreme button').forEach(b => b.addEventListener('click', () => { setPill('extreme', b.dataset.value); V.P.extreme = b.dataset.value; jumpAfterVerdict = true; applyAuto(); }));
   document.querySelectorAll('#measure button').forEach(b => b.addEventListener('click', () => { setPill('measure', b.dataset.value); V.P.measure = b.dataset.value; jumpAfterVerdict = true; applyAuto(); }));
   $('plant').addEventListener('change', applyAuto);
   $('floorhelp').addEventListener('click', () => { const t = $('floorhelp-text'); t.textContent = HELP; t.hidden = !t.hidden; });
@@ -435,7 +435,7 @@
   function show(D) {
     V.load(D); V.restSoleOffsets();
     const hasLimbs = D.seq && D.seq.limbs.length > 0;
-    $('transport').hidden = !hasLimbs; $('captions').hidden = !hasLimbs; $('floorbar').hidden = !hasLimbs; setPill('find', null);
+    $('transport').hidden = !hasLimbs; $('captions').hidden = !hasLimbs; $('floorbar').hidden = !hasLimbs;
     if (hasLimbs) { playing = true; $('play').textContent = 'Pause'; }
     $('empty').classList.add('hidden');
     $('fit-live').hidden = false;

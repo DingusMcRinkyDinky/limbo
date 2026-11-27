@@ -79,18 +79,19 @@ scales the up/down motion by taste; `--guess-source` estimates the leg length th
 animation was made for (walks/idles only). The page checks the whole sequence and
 shows one verdict (through the floor / never touches / grounded) and the two
 extremes, the deepest and the highest moment, each with a button that jumps there. The page also guesses the bounce scale that keeps the
-feet steadiest ("Use guess" applies it). The floor controls sit in the viewport and are tied together by one plain
-sentence that restates the selection with its numbers. "Part" is what the sentence,
-the readout and the floor button talk about: either foot, the left foot, the right
-foot, or the whole avatar. "Measure" is how a foot is measured: its lowest point
-(the lowest vertex, so a pitched toe counts) or its sole (the ankle joint lowered by
-the foot's height at rest, the underside as if the foot were flat). "Go to" jumps
-the playhead to the moment the part is lowest or highest, to the first frame, or to
-the moment a sole is closest to level. "Set floor here" sets the lift so the part
-touches at the current moment; nothing is applied by itself. "Keep feet on the
-floor" moves the pelvis so a foot touches at every moment it is at its lowest in
-the clip, the one option that changes the motion. A clip whose pelvis travels
-steadily in one direction is locked in place on load. When the result looks right, "download .seq"
+feet steadiest ("Use guess" applies it). The floor controls sit in the viewport under one plain sentence that restates the
+selection with its numbers; every time in it is a link that scrubs there, and the
+last clause reports the value at the playhead live. "Part" is what the sentence and
+the floor button talk about: either foot, the left foot, the right foot, or the
+whole avatar. "Lowest / highest" is the extreme the sentence leads with and where
+the playhead goes when a selection changes. "Geometry" measures the lowest vertex of
+the part right now (a pitched toe counts); "joint" measures the ankle kept at the
+height it has above the floor when the avatar stands at rest (the foot as if flat).
+"Set floor here" sets the lift so the measured point touches at the current moment;
+nothing is applied by itself. "Keep feet on the floor" moves the pelvis so a foot
+touches at every moment it is at its lowest in the clip; it overrides the lift and
+is the one option that changes the motion. A clip whose pelvis travels steadily in
+one direction is locked in place on load. When the result looks right, "download .seq"
 writes the file straight from the page with height, up/down, lift and the plant
 curve baked into the pelvis, as text AWSQ, LifeForms binary or DirectX text
 (same limb names); "command" shows the

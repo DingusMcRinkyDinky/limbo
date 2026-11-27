@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="73ebca23e3">
+<meta name="limbo-build" content="a3f556a6b1">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=73ebca23e3">
+<link rel="stylesheet" href="style.css?v=a3f556a6b1">
 </head>
 <body>
 <div id="app">
@@ -80,23 +80,18 @@
           <button data-value="right" aria-pressed="false">right foot</button>
           <button data-value="all" aria-pressed="false">whole avatar</button>
         </div>
-        <span class="pilllabel">Measure</span>
-        <div class="pills" id="measure">
-          <button data-value="lowest" aria-pressed="true" title="the lowest vertex of the part: what you see; a pitched toe counts">lowest point</button>
-          <button data-value="sole" aria-pressed="false" title="the ankle joint lowered by the foot's height at rest: the underside as if the foot were flat; a pitched toe does not count">sole</button>
+        <div class="pills" id="extreme">
+          <button data-value="lowest" aria-pressed="true" title="talk about, and scrub to, the moment the part is lowest">lowest</button>
+          <button data-value="highest" aria-pressed="false" title="talk about, and scrub to, the moment the part is highest">highest</button>
         </div>
-        <span id="clear" title="height of the part above the floor right now">now <b class="num" id="c-now"></b> m</span>
+        <div class="pills" id="measure">
+          <button data-value="geometry" aria-pressed="true" title="the lowest vertex of the part right now; a pitched toe counts">geometry</button>
+          <button data-value="joint" aria-pressed="false" title="the ankle joint, kept at the height it has above the floor when the avatar stands at rest; the foot is treated as if flat">joint</button>
+        </div>
       </div>
       <div class="pillrow">
-        <span class="pilllabel">Go to</span>
-        <div class="pills" id="find">
-          <button data-value="lowest" title="the moment the part is lowest">lowest</button>
-          <button data-value="highest" title="the moment the part is highest">highest</button>
-          <button data-value="first" title="the first frame">first frame</button>
-          <button data-value="flat" title="the moment the foot's sole is closest to level">flat</button>
-        </div>
         <button id="setfloor" class="primary">Set floor here</button>
-        <label class="pilltoggle" id="plant-label"><input type="checkbox" id="plant"> keep feet on the floor</label>
+        <label class="pilltoggle" id="plant-label" title="the pelvis is moved so a foot touches at every moment it is at its lowest in the clip; overrides the lift; changes the motion"><input type="checkbox" id="plant"> keep feet on the floor</label>
         <button id="floorhelp" title="what these words mean">?</button>
       </div>
       <div id="floorhelp-text" hidden></div>
@@ -117,6 +112,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=73ebca23e3"></script>
+<script src="app.js?v=a3f556a6b1"></script>
 </body>
 </html>
