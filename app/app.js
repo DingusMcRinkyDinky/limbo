@@ -652,11 +652,12 @@
     const on = !seamPlay; stopSeamModes();
     if (on) { seamPlay = { p: 0 }; playing = false; $('play').textContent = 'Play'; $('sp-play').setAttribute('aria-pressed', 'true'); }
   });
-  function seamPlayTime(dt) {   // the last half second into the first half second, at quarter speed, looping
+  function seamPlayTime(dt) {   // the last moments into the first, at the chosen speed, looping
     const win = Math.max(0.02, (parseFloat($('sp-win').value) || 150) / 1000);
     const W = Math.min(win, (rangeEnd() - R.a) / 2), br = V.P.bridge ? V.P.bridge.ms / 1000 : 0, total = 2 * W + br;
     if (seamPlay.p >= total) seamPlay.p = 0;
-    seamPlay.p = (seamPlay.p + dt * 0.25) % total;
+    const sp = Math.min(2, Math.max(0.02, parseFloat($('sp-speed').value) || 0.25));
+    seamPlay.p = (seamPlay.p + dt * sp) % total;
     return seamPlay.p < W + br ? rangeEnd() - W + seamPlay.p : R.a + (seamPlay.p - W - br);
   }
   (() => {   // drag the seam panel by its header

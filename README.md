@@ -41,7 +41,7 @@ limbs skip ahead and agree on how much time is missing), it says so and offers t
 it: a short stretch after the end in which every limb moves on into the start pose at the
 speed it has there; saving lengthens the clip by that much. "inspect" opens a Loop seam
 panel: jump to the end or start pose, let it alternate between them, or play the seam
-slowly; it lists every jumping limb with its own estimate of the missing time, and the
+slowly (how far each side and how slowly can be set); it lists every jumping limb with its own estimate of the missing time, and the
 bridge length can be set by hand, starting from the suggestion. A click on the view starts and stops playback; a drag turns the camera.
 
 Ticking "joints" shows a dot on every limb's joint ("joints only" hides the surface).

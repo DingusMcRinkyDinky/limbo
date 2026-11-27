@@ -229,3 +229,4 @@ button.small { padding: 2px 9px; font-size: 12px; }
 #sp-fix input.num { width: 7ch; }
 #sp-win { width: 6ch; }
 .floatpanel .sp-row input.num { background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; text-align: right; }
+#sp-speed { width: 6ch; }
