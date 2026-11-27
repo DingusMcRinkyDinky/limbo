@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="9c7bb66e31">
+<meta name="limbo-build" content="d1c847e93f">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=9c7bb66e31">
+<link rel="stylesheet" href="style.css?v=d1c847e93f">
 </head>
 <body>
 <div id="app">
@@ -97,7 +97,16 @@
     </div>
     <div id="transport">
       <button id="play">Pause</button>
-      <input id="scrub" type="range" min="0" max="1000" step="1" value="0">
+      <div id="timeline">
+        <div id="track" title="drag the brackets to set the part that plays and is saved; drag anywhere else to move the playhead">
+          <canvas id="ticks"></canvas>
+          <div class="cut" id="cut-l"></div><div class="cut" id="cut-r"></div><div id="span"></div>
+          <div class="bracket in" id="h-in" tabindex="0" role="slider" aria-label="start of the part that plays and is saved" title="start: snaps to keyframes, hold Alt for any time"></div>
+          <div class="bracket out" id="h-out" tabindex="0" role="slider" aria-label="end of the part that plays and is saved" title="end: snaps to keyframes, hold Alt for any time"></div>
+          <div id="playhead" tabindex="0" role="slider" aria-label="playhead"></div>
+        </div>
+        <div id="range-line">Plays <input id="r-in" class="ms" type="number" min="0" step="1"> to <input id="r-out" class="ms" type="number" min="0" step="1"> of <span id="r-dur"></span> ms<button id="r-reset" class="linkbtn" hidden>play all</button><span id="seam"></span></div>
+      </div>
       <span id="time"></span>
       <label>speed <input id="speed" type="range" min="0.1" max="2" step="0.1" value="1" style="width:70px"><span id="speedv">1.0x</span></label>
       <label id="overlay-label" title="draw the Second Life source on top of the avatar"><input id="overlay" type="checkbox"> overlay</label>
@@ -111,6 +120,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=9c7bb66e31"></script>
+<script src="app.js?v=d1c847e93f"></script>
 </body>
 </html>

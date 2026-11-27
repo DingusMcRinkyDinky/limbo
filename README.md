@@ -32,6 +32,12 @@ Avatars: classic tagged RenderWare `.rwx`, and skinned DirectX `.x` in all its f
 (as exported from Blender for skinned avatars). Some OCM avatars and sequences
 (arcticice.net/Mirror) are bundled for now, among them a horse, a cat, dances and a sit. The official skinned avatars are served
 under `.x` names but are really Assimp binary dumps (`.assbin`), which are read too.
+The timeline under the view has three handles: the round playhead and two brackets
+that set the part that plays and is saved (they snap to keyframes; hold Alt for any
+time, or type the times). Saving cuts the clip there, with exact keys at the cuts and
+time starting at 0; the line under the track says how far the pose jumps where the
+loop restarts. A click on the view starts and stops playback; a drag turns the camera.
+
 Nothing is dropped between the two worlds: Second Life joints without a limb on
 the avatar (fingers, face, chest and collars when the avatar lacks them) travel in
 the `.seq` under their Second Life names, which Active Worlds ignores, and come back

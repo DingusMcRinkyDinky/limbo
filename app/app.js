@@ -68,7 +68,19 @@
     }
     let drag = null;
     renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
-    renderer.domElement.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, pan: e.shiftKey || e.button === 2 || e.button === 1 }; });
+    let press = null;   // a click (not a drag) on the view toggles playback
+    renderer.domElement.addEventListener('pointerdown', e => {
+      drag = { x: e.clientX, y: e.clientY, pan: e.shiftKey || e.button === 2 || e.button === 1 };
+      press = e.button === 0 && !e.shiftKey ? { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 } : null;
+    });
+    renderer.domElement.addEventListener('pointerup', e => {
+      if (press && e.button === 0) {
+        const far = Math.max(press.moved, Math.hypot(e.clientX - press.x, e.clientY - press.y));
+        if (far <= 4 && performance.now() - press.t < 350) $('play').click();
+      }
+      press = null;
+    });
+    window.addEventListener('pointermove', e => { if (press) press.moved = Math.max(press.moved, Math.hypot(e.clientX - press.x, e.clientY - press.y)); });
     window.addEventListener('pointerup', () => { drag = null; });
     window.addEventListener('pointermove', e => {
       if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
@@ -301,7 +313,19 @@
         return [k[0], k[1], k[2], k[3], k[4], tx, ty, tz];
       }) }));
     }
-    return { P, load, layout, update, render, clearance, srcLowest, adjustedLimbs, restSoleOffsets, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
+    function poseJump(t1, t2) {   // largest rotation difference of any limb between two moments (degrees), and which limb
+      let worst = 0, limb = '';
+      for (const l of D.seq.limbs) {
+        if (!l.keys.length) continue;
+        const a = sampleSeq(l.keys, t1 * 1000).q, b = sampleSeq(l.keys, t2 * 1000).q;
+        const d = 2 * Math.acos(Math.min(1, Math.abs(a.dot(b)))) * 180 / Math.PI;
+        if (d > worst) { worst = d; limb = l.name; }
+      }
+      return { deg: worst, limb };
+    }
+    function keyTimes() { const s = new Set([0, Math.round(duration * 1000)]); for (const l of D.seq.limbs) for (const k of l.keys) s.add(k[0]); return [...s].sort((a, b) => a - b).map(x => x / 1000); }
+    function sample(keys, tms) { return sampleSeq(keys, tms); }
+    return { P, load, layout, update, render, clearance, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
              get hasSource() { return !!(D && D.source && D.source.duration > 0); }, get pelvisMoves() { const l = seqByClassic['pelvis']; return !!(l && l.keys.some(k => Math.abs(k[6] - pelvisMeanY) > 1e-4)); } };
   })();
 
@@ -314,8 +338,10 @@
     const dt = (now - last) / 1000; last = now;
     if (!V.D) return;
     const dur = V.duration;
-    if (playing) { t += dt * speed; if (t > dur) t -= dur; }
-    $('scrub').value = Math.round(t / dur * 1000);
+    const a = R.a, b = rangeEnd();
+    if (playing) { t += dt * speed; if (t > b) t = a + ((t - b) % Math.max(1e-6, b - a)); }
+    if (t < a) t = a; if (t > b) t = b;
+    $('playhead').style.left = (t / dur * 100) + '%';
     $('time').textContent = String(Math.round(t * 1000)).padStart(5, ' ') + ' / ' + Math.round(dur * 1000) + ' ms';
     V.layout(); V.update(t);
     const c = V.clearance();
@@ -324,7 +350,99 @@
     V.render();
   }
   requestAnimationFrame(frame);
-  window.limboDebug = { V, state: S };   // for troubleshooting from the console
+
+  // ------------------------------------------------------------------ timeline: the part that plays and is saved
+  const R = { a: 0, b: null, keys: [] };            // seconds; b null = to the end
+  const rangeEnd = () => (R.b == null ? V.duration : R.b);
+  const MIN_SPAN = 1 / 30;
+  function resetRange() { R.a = 0; R.b = null; R.keys = V.D ? V.keyTimes() : []; drawTicks(); updateRange(false); }
+  function drawTicks() {
+    const cv = $('ticks'), tr = $('track'); if (!V.D) return;
+    const w = tr.clientWidth, h = tr.clientHeight, dpr = window.devicePixelRatio || 1;
+    cv.width = Math.max(1, Math.round(w * dpr)); cv.height = Math.round(h * dpr);
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    g.fillStyle = 'rgba(141,153,171,.75)'; const dur = V.duration, seen = new Set();
+    for (const k of R.keys) { const x = Math.round(k / dur * w); if (seen.has(x)) continue; seen.add(x); g.fillRect(x, 15, 1, 5); }
+  }
+  new ResizeObserver(drawTicks).observe($('track'));
+  function updateRange(changed = true) {
+    if (!V.D) return;
+    const dur = V.duration, a = R.a, b = rangeEnd(), pct = (x) => (x / dur * 100) + '%';
+    $('h-in').style.left = pct(a); $('h-out').style.left = pct(b);
+    $('cut-l').style.width = pct(a); $('cut-r').style.width = ((dur - b) / dur * 100) + '%';
+    $('span').style.left = pct(a); $('span').style.width = ((b - a) / dur * 100) + '%';
+    if (document.activeElement !== $('r-in')) $('r-in').value = Math.round(a * 1000);
+    if (document.activeElement !== $('r-out')) $('r-out').value = Math.round(b * 1000);
+    $('r-in').max = $('r-out').max = Math.round(dur * 1000);
+    $('r-dur').textContent = Math.round(dur * 1000);
+    const full = a <= 1e-6 && b >= dur - 1e-6;
+    $('r-reset').hidden = full;
+    const j = V.poseJump(a, b), seam = $('seam');
+    if (j.deg < 0.5) { seam.textContent = '· the end pose meets the start pose'; seam.className = ''; }
+    else { seam.textContent = `· looping jumps up to ${j.deg.toFixed(1)}° (${j.limb}) from end to start`; seam.className = j.deg > 5 ? 'jump' : ''; }
+    $('h-in').setAttribute('aria-valuenow', Math.round(a * 1000)); $('h-out').setAttribute('aria-valuenow', Math.round(b * 1000));
+    if (t < a || t > b) t = Math.min(Math.max(t, a), b);
+    if (changed) { resetWorst(); scheduleVerdict(); scheduleHint(); }
+  }
+  function timeAt(clientX) { const r = $('track').getBoundingClientRect(); return Math.min(1, Math.max(0, (clientX - r.left) / r.width)) * V.duration; }
+  function snap(ts, free) {
+    if (free || !R.keys.length) return ts;
+    const pxPerS = $('track').clientWidth / V.duration; let best = ts, bd = 8 / pxPerS;
+    for (const k of R.keys) { const d = Math.abs(k - ts); if (d < bd) { bd = d; best = k; } }
+    return best;
+  }
+  function setEdge(which, ts) {
+    const dur = V.duration;
+    if (which === 'in') R.a = Math.min(Math.max(0, ts), rangeEnd() - MIN_SPAN);
+    else { const b = Math.max(Math.min(dur, ts), R.a + MIN_SPAN); R.b = b >= dur - 1e-6 ? null : b; }
+    updateRange();
+  }
+  function seek(ts) { t = Math.min(Math.max(ts, R.a), rangeEnd()); playing = false; $('play').textContent = 'Play'; }
+  function dragWith(el, onMove, onEnd) {
+    el.addEventListener('pointerdown', e => {
+      if (!V.D || e.button !== 0) return; e.preventDefault(); e.stopPropagation();
+      el.setPointerCapture(e.pointerId); el.classList.add('drag'); onMove(e);
+      const mv = (ev) => onMove(ev), up = () => { el.classList.remove('drag'); el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); if (onEnd) onEnd(); };
+      el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    });
+  }
+  dragWith($('h-in'), e => setEdge('in', snap(timeAt(e.clientX), e.altKey)));
+  dragWith($('h-out'), e => setEdge('out', snap(timeAt(e.clientX), e.altKey)));
+  dragWith($('playhead'), e => seek(timeAt(e.clientX)), () => { justSet = false; renderResult(); });
+  dragWith($('track'), e => seek(timeAt(e.clientX)), () => { justSet = false; renderResult(); });
+  function stepKey(ts, dir) {   // next keyframe after (dir 1) or before (dir -1) ts
+    if (dir > 0) { for (const k of R.keys) if (k > ts + 1e-6) return k; return V.duration; }
+    for (let i = R.keys.length - 1; i >= 0; i--) if (R.keys[i] < ts - 1e-6) return R.keys[i]; return 0;
+  }
+  for (const [id, which] of [['h-in', 'in'], ['h-out', 'out']]) $(id).addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault();
+    const dir = e.key === 'ArrowRight' ? 1 : -1, cur = which === 'in' ? R.a : rangeEnd();
+    setEdge(which, e.altKey ? cur + dir * 0.01 : stepKey(cur, dir));
+  });
+  $('playhead').addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault();
+    seek(t + (e.key === 'ArrowRight' ? 1 : -1) / 30); justSet = false; renderResult();
+  });
+  $('r-in').addEventListener('change', e => setEdge('in', (parseFloat(e.target.value) || 0) / 1000));
+  $('r-out').addEventListener('change', e => setEdge('out', (parseFloat(e.target.value) || 0) / 1000));
+  $('r-reset').addEventListener('click', () => { R.a = 0; R.b = null; updateRange(); });
+
+  // the saved clip: only the part between the brackets, time starting at 0, exact keys at the cuts
+  function cropLimbs(limbs, a, b) {
+    const ams = Math.round(a * 1000), bms = Math.round(b * 1000), full = ams <= 0 && bms >= Math.round(V.duration * 1000);
+    if (full) return { limbs, duration_ms: V.D.seq.duration_ms };
+    const toKey = (tms, s) => { const ax = new THREE.Vector3(), q = s.q.clone().normalize(); let ang = 2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI;
+      const sn = Math.sqrt(Math.max(0, 1 - q.w * q.w)); if (sn < 1e-8) ax.set(0, 1, 0); else ax.set(q.x / sn, q.y / sn, q.z / sn).multiplyScalar(q.w < 0 ? -1 : 1);
+      return [tms, ax.x, ax.y, ax.z, ang, s.p.x, s.p.y, s.p.z]; };
+    const out = limbs.map(l => {
+      if (!l.keys.length) return l;
+      const inner = l.keys.filter(k => k[0] > ams && k[0] < bms).map(k => [k[0] - ams, ...k.slice(1)]);
+      const ka = toKey(0, V.sample(l.keys, ams)), kb = toKey(bms - ams, V.sample(l.keys, bms));
+      return { ...l, keys: [ka, ...inner, kb] };
+    });
+    return { limbs: out, duration_ms: bms - ams };
+  }
+  window.limboDebug = { V, state: S, seek: (ts) => seek(ts), range: R, setEdge };   // for troubleshooting from the console
   function resetWorst() { worstLow = Infinity; worstHigh = -Infinity; }
   const pillValue = (id) => { const b = document.querySelector('#' + id + ' button[aria-pressed="true"]'); return b ? b.dataset.value : null; };
   function setPill(id, value) { document.querySelectorAll('#' + id + ' button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === value))); }
@@ -359,11 +477,11 @@
   // Moments within 0.5 mm of each other count as equal and the earliest wins (snapped footfalls).
   const TIE = 0.0005;
   function findExtreme(kind) {
-    const dur = V.duration, sgn = kind === 'low' ? 1 : -1;
+    const a0 = R.a, dur = rangeEnd() - R.a, sgn = kind === 'low' ? 1 : -1;   // only the part between the brackets
     const savedExtreme = V.P.extreme; V.P.extreme = kind === 'low' ? 'lowest' : 'highest';   // either foot: down foot vs raised foot
     const val = (ts) => { V.update(ts); return sgn * V.clearance(); };
     const n = Math.min(400, Math.max(60, Math.round(dur * 1000 / 8)));
-    const cs = []; for (let i = 0; i <= n; i++) cs.push(val(dur * i / n));
+    const cs = []; for (let i = 0; i <= n; i++) cs.push(val(a0 + dur * i / n));
     const best = Math.min(...cs);
     if (!isFinite(best)) { V.P.extreme = savedExtreme; return { t: 0, v: NaN, ties: 0 }; }
     let cand = [];
@@ -375,10 +493,10 @@
     cand.sort((a, b) => cs[a] - cs[b]); cand = cand.slice(0, 16);
     const step = dur / n, found = [];
     for (const i of cand) {
-      let lo = Math.max(0, (i - 1) * step), hi = Math.min(dur, (i + 1) * step), bt = i * step, bv = cs[i];
+      let lo = a0 + Math.max(0, (i - 1) * step), hi = a0 + Math.min(dur, (i + 1) * step), bt = a0 + i * step, bv = cs[i];
       while (hi - lo > 0.0005) {
         for (let k = 0; k <= 8; k++) { const ts = lo + (hi - lo) * k / 8, v = val(ts); if (v < bv) { bv = v; bt = ts; } }
-        const w = (hi - lo) / 8; lo = Math.max(0, bt - w); hi = Math.min(dur, bt + w);
+        const w = (hi - lo) / 8; lo = Math.max(a0, bt - w); hi = Math.min(a0 + dur, bt + w);
       }
       found.push([bt, bv]);
     }
@@ -396,7 +514,7 @@
       const win = [];
       const addCand = (ts) => { if (val(ts) > vbest + TIE) return; const tilt = footTilt(); win.push({ ts, tilt, rv: raw(ts) }); };
       for (const f of ties) addCand(f[0]);
-      for (let i = 0; i <= n; i++) { if (cs[i] <= vbest + TIE + 0.001) addCand(dur * i / n); }
+      for (let i = 0; i <= n; i++) { if (cs[i] <= vbest + TIE + 0.001) addCand(a0 + dur * i / n); }
       win.sort((a, b) => a.ts - b.ts);
       if (win.length) {
         const lowestRaw = (list) => list.reduce((a, b) => (b.rv < a.rv - 1e-6 ? b : a));   // earliest on equal
@@ -458,8 +576,8 @@
   function scheduleVerdict() { clearTimeout(verdictTimer); verdictTimer = setTimeout(() => { if (plantOn()) computePlant(); sequenceVerdict(); }, 150); }
   function clearanceSpread(factor) {
     const saved = V.P.bob, savedPlant = V.P.plantCurve; V.P.bob = factor; V.P.plantCurve = null;
-    const n = 45, dur = V.duration; let s1 = 0, s2 = 0;
-    for (let i = 0; i <= n; i++) { V.update(dur * i / n); const c = V.clearance(); s1 += c; s2 += c * c; }
+    const n = 45, a0 = R.a, dur = rangeEnd() - R.a; let s1 = 0, s2 = 0;
+    for (let i = 0; i <= n; i++) { V.update(a0 + dur * i / n); const c = V.clearance(); s1 += c; s2 += c * c; }
     V.P.bob = saved; V.P.plantCurve = savedPlant; const m = s1 / (n + 1); return Math.sqrt(Math.max(0, s2 / (n + 1) - m * m));
   }
   function computeHint() {
@@ -512,14 +630,14 @@
 
   // ------------------------------------------------------------------ controls
   $('play').addEventListener('click', () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; });
-  $('scrub').addEventListener('input', e => { t = parseFloat(e.target.value) / 1000 * V.duration; playing = false; $('play').textContent = 'Play'; });
+
   $('speed').addEventListener('input', e => { speed = parseFloat(e.target.value); $('speedv').textContent = speed.toFixed(1) + 'x'; });
   for (const id of ['overlay', 'axes', 'bones']) $(id).addEventListener('change', () => V.layout());
   $('turn').addEventListener('change', e => { V.P.turn = e.target.checked; V.layout(); });
   $('lock').addEventListener('change', e => { V.P.lock = e.target.checked; resetWorst(); scheduleVerdict(); });
   const heightEl = $('height');
   function baseHeight() { return (V.D && (V.D.targetHeight || V.D.sourceHeight)) || 1.76; }
-  heightEl.addEventListener('input', () => { V.P.heightScale = parseFloat(heightEl.value) / baseHeight(); $('heightv').textContent = parseFloat(heightEl.value).toFixed(2) + ' m, translation x' + ((V.D ? V.D.scale : 1) * V.P.heightScale).toFixed(2); resetWorst(); scheduleVerdict(); scheduleHint(); });
+  heightEl.addEventListener('input', () => { V.P.heightScale = Math.abs(parseFloat(heightEl.value) - baseHeight()) <= parseFloat(heightEl.step || "0.05") / 2 + 1e-9 ? 1 : parseFloat(heightEl.value) / baseHeight(); $('heightv').textContent = parseFloat(heightEl.value).toFixed(2) + ' m, translation x' + ((V.D ? V.D.scale : 1) * V.P.heightScale).toFixed(2); resetWorst(); scheduleVerdict(); scheduleHint(); });
   $('bob').addEventListener('input', e => { V.P.bob = parseFloat(e.target.value); $('bobv').textContent = 'x' + V.P.bob.toFixed(2); resetWorst(); scheduleVerdict(); });
   $('usehint').addEventListener('click', () => { if (hintValue === null) return; $('bob').value = hintValue.toFixed(2); $('bob').dispatchEvent(new Event('input')); });
   $('lift').addEventListener('input', e => { V.P.lift = parseFloat(e.target.value); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); scheduleVerdict(); });
@@ -551,7 +669,7 @@
   });
   $('skip').addEventListener('click', () => { justSet = false; });
   for (const id of ['s-part', 's-extreme', 's-measure', 'mode', 'lift']) $(id).addEventListener(id === 'lift' ? 'input' : 'change', () => { justSet = false; });
-  $('scrub').addEventListener('change', () => { justSet = false; renderResult(); });
+
 
 
   // ------------------------------------------------------------------ show a conversion result
@@ -577,7 +695,10 @@
     if (hasLimbs) { playing = true; $('play').textContent = 'Pause'; }
     $('empty').classList.add('hidden');
     $('fit-live').hidden = false;
-    heightEl.value = baseHeight().toFixed(2); heightEl.dispatchEvent(new Event('input'));
+    // the slider spans half to one and a half times the avatar's own height, so a cat or a giant starts at x1.00
+    const bh = baseHeight(), step = bh < 0.5 ? 0.01 : 0.05;
+    heightEl.min = (Math.floor(bh * 0.5 / step) * step).toFixed(2); heightEl.max = (Math.ceil(bh * 1.5 / step) * step).toFixed(2); heightEl.step = String(step);
+    heightEl.value = bh.toFixed(2); heightEl.dispatchEvent(new Event('input'));
     $('bob').value = '1'; $('bobv').textContent = 'x1.00'; $('lift').value = '0'; $('liftv').textContent = '+0.000 m';
     $('mode').value = 'joint'; wasAuto = false; $('auto-sentence').hidden = true; $('setfloor').disabled = false; $('lift').disabled = false; handLift = 0;
     $('notes').textContent = (D.notes || []).join('\n');
@@ -590,7 +711,7 @@
     if (travel) { (D.notes = D.notes || []).push('Locked in place automatically: the pelvis travels ' + travel.net.toFixed(2) + ' m in one direction over the clip (a travelling animation). Untick "lock in place" to see it travel.'); $('notes').textContent = D.notes.join('\n'); }
     $('cap-aw').textContent = D.avatar ? (($('avatar-select').selectedOptions[0] || {}).textContent || S.avatars[S.avatarId].name) : 'stick figure';
     $('save').disabled = false; $('step-fit').classList.add('done');
-    t = 0; resetWorst(); applyAuto(); setTimeout(() => { sequenceVerdict(); computeHint(); }, 60);
+    t = 0; resetRange(); resetWorst(); applyAuto(); setTimeout(() => { sequenceVerdict(); computeHint(); }, 60);
   }
 
   // ------------------------------------------------------------------ files
@@ -725,13 +846,15 @@
     const comment = 'limbo: height ' + parseFloat(heightEl.value).toFixed(2) + ' m, bounce x' + V.P.bob.toFixed(2) + ', lift ' + V.P.lift.toFixed(3) + ' m' + (isAuto() ? ', feet kept on the floor' : '') + (V.P.lock ? ', locked in place' : '');
     try {
       const w = await python(); status('Writing…');
-      const limbs = pyodide.toPy(V.adjustedLimbs());
+      const cut = cropLimbs(V.adjustedLimbs(), R.a, rangeEnd());
+      const limbs = pyodide.toPy(cut.limbs), dms = cut.duration_ms;
+      const note = dms !== V.D.seq.duration_ms ? `, cut to ${Math.round(R.a * 1000)}-${Math.round(rangeEnd() * 1000)} ms` : '';
       let bytes, name;
       if (fmt === 'anim' || fmt === 'bvh') {
         const scale = (V.D.scale || 1) * V.P.heightScale;
-        bytes = toJs(w.export_sl(limbs, V.D.seq.duration_ms, fmt, S.avatarId || null, scale, stem)); name = stem + '.' + fmt;
+        bytes = toJs(w.export_sl(limbs, dms, fmt, S.avatarId || null, scale, stem)); name = stem + '.' + fmt;
       } else {
-        bytes = toJs(w.export_aw(limbs, V.D.seq.duration_ms, fmt, comment, stem)); name = stem + '.seq';
+        bytes = toJs(w.export_aw(limbs, dms, fmt, comment + note, stem)); name = stem + '.seq';
       }
       download(bytes, name, fmt === 'binary' || fmt === 'anim' ? 'application/octet-stream' : 'text/plain'); status('Saved ' + name + '.');
     } catch (e) { status(pyErr(e), true); }
