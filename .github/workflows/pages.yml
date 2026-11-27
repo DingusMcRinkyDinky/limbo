@@ -26,7 +26,14 @@ jobs:
         run: |
           python -m pip install -q -e . pytest
           python -m pytest -q
+      - name: Reuse the vendored runtime when the fetch script is unchanged
+        id: vendor-cache
+        uses: actions/cache@v4
+        with:
+          path: app/vendor
+          key: vendor-${{ hashFiles('tools/fetch_vendor.py') }}
       - name: Vendor the offline runtime (Pyodide, three.js, font)
+        if: steps.vendor-cache.outputs.cache-hit != 'true'
         run: python tools/fetch_vendor.py
       - name: Pack the Python package for the browser
         run: python tools/build_app.py

@@ -54,17 +54,25 @@ def main() -> int:
     print("IBM Plex Sans ...")
     fdir = VENDOR / "fonts"
     fdir.mkdir(exist_ok=True)
-    css = get(FONT_CSS).decode()
     out_css = []
-    for block in re.findall(r"@font-face\s*\{[^}]*\}", css):
-        if "latin" not in block.split("unicode-range")[0] and "/* latin */" not in block:
-            pass
-        weight = re.search(r"font-weight:\s*(\d+)", block).group(1)
-        url = re.search(r"url\(([^)]+\.woff2)\)", block).group(1)
-        rng = re.search(r"unicode-range:\s*([^;]+);", block).group(1)
-        name = f"plex-{weight}-{hashlib.sha1(url.encode()).hexdigest()[:8]}.woff2"
-        (fdir / name).write_bytes(get(url))
-        out_css.append(f"@font-face {{ font-family: 'IBM Plex Sans'; font-style: normal; font-weight: {weight}; font-display: swap; src: url(fonts/{name}) format('woff2'); unicode-range: {rng}; }}")
+    try:
+        css = get(FONT_CSS).decode()
+        for block in re.findall(r"@font-face\s*\{[^}]*\}", css):
+            weight_m = re.search(r"font-weight:\s*(\d+)", block)
+            url_m = re.search(r"url\(([^)]+?\.(woff2|woff|ttf))\)", block)
+            if not weight_m or not url_m:
+                continue
+            weight, url, ext = weight_m.group(1), url_m.group(1), url_m.group(2)
+            rng_m = re.search(r"unicode-range:\s*([^;]+);", block)
+            fmt = {"woff2": "woff2", "woff": "woff", "ttf": "truetype"}[ext]
+            name = f"plex-{weight}-{hashlib.sha1(url.encode()).hexdigest()[:8]}.{ext}"
+            (fdir / name).write_bytes(get(url))
+            rng = f" unicode-range: {rng_m.group(1)};" if rng_m else ""
+            out_css.append(f"@font-face {{ font-family: 'IBM Plex Sans'; font-style: normal; font-weight: {weight}; font-display: swap; src: url(fonts/{name}) format('{fmt}');{rng} }}")
+    except Exception as e:  # the font is cosmetic: never fail the build over it
+        print("  font download failed, the app falls back to the system font:", e)
+    if not out_css:
+        print("  no font files found in the stylesheet; the app falls back to the system font")
     (VENDOR / "fonts.css").write_text("\n".join(out_css) + "\n")
     manifest["fonts"] = {"family": "IBM Plex Sans", "license": "OFL-1.1", "source": FONT_CSS, "files": len(out_css)}
     (VENDOR / "manifest.json").write_text(json.dumps(manifest, indent=2))
