@@ -118,6 +118,7 @@ button.small { padding: 2px 9px; font-size: 12px; }
 #here-hint { color: var(--muted); margin-left: 6px; }
 .sentence { margin: 0; padding: 4px 8px; color: var(--fg); line-height: 2; }
 .sentence b { color: var(--aw); font-weight: 600; }
+.sentence select[hidden], .sentence b[hidden] { display: none; }
 .sentence input.num { width: 4.5em; background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; color: var(--aw); font-weight: 600; text-align: center; }
 .sentence select.word { background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; color: var(--aw); font-weight: 600; margin: 0 2px; }
 .sentence button { vertical-align: baseline; margin-left: 4px; }

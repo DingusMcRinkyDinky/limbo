@@ -305,7 +305,7 @@
     V.P.part = $('s-part').value; V.P.extreme = $('s-extreme').value; V.P.plantPart = $('a-part').value; V.P.plantMeasure = $('a-measure').value;
     V.P.plantThreshold = Math.max(0, parseFloat($('a-threshold').value) || 0) / 100;
     V.P.measure = V.P.part === 'all' ? 'geometry' : $('s-measure').value;   // Skip measures as its own sentence says
-    $('s-measure').disabled = V.P.part === 'all';
+    const all = V.P.part === 'all'; $('s-measure').hidden = all; $('s-measure-fixed').hidden = !all;   // the whole avatar only has geometry
   }
   // which foot is the measured one at this instant (after a clearance() call)
   function footNow() {
