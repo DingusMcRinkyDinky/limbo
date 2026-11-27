@@ -390,6 +390,8 @@
     if (fitMode() === 'plant') $('fitmode').value = 'floor';
     $('notes').textContent = (D.notes || []).join('\n');
     $('cap-sl').textContent = V.hasSource ? 'Second Life source on the default skeleton' : '';
+    $('overlay').disabled = !V.hasSource; $('overlay-label').classList.toggle('off', !V.hasSource);
+    $('overlay-label').title = V.hasSource ? 'draw the Second Life source on top of the avatar' : 'needs a Second Life animation: there is no second figure to overlay';
     $('cap-aw').textContent = D.avatar ? 'Active Worlds result on ' + (S.avatars[S.avatarId] ? S.avatars[S.avatarId].name : 'the avatar') : 'Active Worlds result on a stick figure';
     $('save').disabled = false; $('step-fit').classList.add('done');
     t = 0; resetWorst(); applyAuto(); setTimeout(() => { sequenceVerdict(); computeHint(); }, 60);

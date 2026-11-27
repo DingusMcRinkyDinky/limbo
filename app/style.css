@@ -65,6 +65,8 @@ input[type=checkbox] { accent-color: var(--aw); }
 .check { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
 .check input { margin: 0; }
 .inline { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.step .inline > select { flex-basis: 100%; }
+#transport label.off { opacity: .4; }
 #notes { color: var(--muted); font-size: 12px; white-space: pre-wrap; margin-top: 8px; max-height: 9em; overflow: auto; }
 #status { position: fixed; left: 20px; bottom: 14px; color: var(--muted); font-size: 12px; max-width: calc(var(--sidebar) - 40px); }
 #status.error { color: var(--bad); }

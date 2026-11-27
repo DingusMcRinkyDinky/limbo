@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=c39ab6412e">
+<link rel="stylesheet" href="style.css?v=7ea6aca256">
 </head>
 <body>
 <div id="app">
@@ -16,8 +16,8 @@
     <section class="step" id="step-source">
       <h2>Animation</h2>
       <div class="inline">
-        <label class="drop" id="drop-source">Add .anim, .bvh or .seq<input type="file" id="file-source" accept=".anim,.bvh,.seq,.zip"></label>
         <select id="seq-select" title="free sequences that ship with Active Worlds"><option value="">Official sequences…</option></select>
+        <label class="drop" id="drop-source">Add .anim, .bvh or .seq<input type="file" id="file-source" accept=".anim,.bvh,.seq,.zip"></label>
       </div>
       <p class="drophint">You can also drop a file on the button.</p>
       <div class="file" id="source-file" hidden><span class="badge" id="source-badge"></span><span class="name" id="source-name"></span></div>
@@ -97,7 +97,7 @@
       <input id="scrub" type="range" min="0" max="1000" step="1" value="0">
       <span id="time"></span>
       <label>speed <input id="speed" type="range" min="0.1" max="2" step="0.1" value="1" style="width:70px"><span id="speedv">1.0x</span></label>
-      <label><input id="overlay" type="checkbox"> overlay</label>
+      <label id="overlay-label" title="draw the Second Life source on top of the avatar"><input id="overlay" type="checkbox"> overlay</label>
       <label><input id="axes" type="checkbox"> axes</label>
       <label><input id="bones" type="checkbox"> pivots</label>
       <label title="turn the avatar half a turn, if a file follows the other convention"><input id="turn" type="checkbox"> turn 180°</label>
@@ -109,6 +109,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=c39ab6412e"></script>
+<script src="app.js?v=7ea6aca256"></script>
 </body>
 </html>
