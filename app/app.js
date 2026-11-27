@@ -324,17 +324,46 @@
   const ms = (x) => '<a class="jump" data-t="' + x + '" title="scrub to this moment">' + Math.round(x * 1000) + ' ms</a>';
   let extremes = { low: Infinity, high: -Infinity, lowT: 0, highT: 0 };
   let justSet = false;
+  // Find the true lowest (kind 'low') or highest ('high') moment of the selected measurement:
+  // coarse scan, then a narrowing search around every candidate that comes close to the best.
+  // Moments within 0.5 mm of each other count as equal and the earliest wins (snapped footfalls).
+  const TIE = 0.0005;
+  function findExtreme(kind) {
+    const dur = V.duration, sgn = kind === 'low' ? 1 : -1;
+    const savedExtreme = V.P.extreme; V.P.extreme = kind === 'low' ? 'lowest' : 'highest';   // either foot: down foot vs raised foot
+    const val = (ts) => { V.update(ts); return sgn * V.clearance(); };
+    const n = Math.min(400, Math.max(60, Math.round(dur * 1000 / 8)));
+    const cs = []; for (let i = 0; i <= n; i++) cs.push(val(dur * i / n));
+    const best = Math.min(...cs);
+    if (!isFinite(best)) { V.P.extreme = savedExtreme; return { t: 0, v: NaN, ties: 0 }; }
+    let cand = [];
+    for (let i = 0; i <= n; i++) {
+      if (cs[i] > best + 0.004) continue;
+      if ((i > 0 && cs[i] > cs[i - 1]) || (i < n && cs[i] > cs[i + 1])) continue;   // local extremes only
+      cand.push(i);
+    }
+    cand.sort((a, b) => cs[a] - cs[b]); cand = cand.slice(0, 16);
+    const step = dur / n, found = [];
+    for (const i of cand) {
+      let lo = Math.max(0, (i - 1) * step), hi = Math.min(dur, (i + 1) * step), bt = i * step, bv = cs[i];
+      while (hi - lo > 0.0005) {
+        for (let k = 0; k <= 8; k++) { const ts = lo + (hi - lo) * k / 8, v = val(ts); if (v < bv) { bv = v; bt = ts; } }
+        const w = (hi - lo) / 8; lo = Math.max(0, bt - w); hi = Math.min(dur, bt + w);
+      }
+      found.push([bt, bv]);
+    }
+    const vbest = Math.min(...found.map(f => f[1]));
+    const ties = found.filter(f => f[1] <= vbest + TIE).sort((a, b) => a[0] - b[0]);
+    V.P.extreme = savedExtreme;
+    return { t: ties[0][0], v: sgn * ties[0][1], ties: ties.length };
+  }
   function sequenceVerdict() {
     if (!V.D || !V.D.seq.limbs.length) { $('result').textContent = ''; return; }
     readWords();
-    const n = 90, dur = V.duration; let low = Infinity, high = -Infinity, lowT = 0, highT = 0;
-    const cs = [];
-    for (let i = 0; i <= n; i++) { const ts = dur * i / n; V.update(ts); cs.push(V.clearance()); }
-    low = Math.min(...cs); high = Math.max(...cs);
-    const TIE = 0.002;   // this close to the extreme counts as the same; the earliest such moment wins (stable under snapping)
-    lowT = dur * cs.findIndex(c => c <= low + TIE) / n; highT = dur * cs.findIndex(c => c >= high - TIE) / n;
-    const lowTies = cs.filter(c => c <= low + TIE).length, highTies = cs.filter(c => c >= high - TIE).length;
-    V.update(t); worstT = lowT; bestT = highT; lastLow = low; extremes = { low, high, lowT, highT, lowTies, highTies };
+    const lo = findExtreme('low'), hi = findExtreme('high');
+    V.update(t);
+    worstT = lo.t; bestT = hi.t; lastLow = lo.v;
+    extremes = { low: lo.v, high: hi.v, lowT: lo.t, highT: hi.t, lowTies: lo.ties, highTies: hi.ties };
     renderResult();
   }
   function renderResult() {
@@ -349,7 +378,7 @@
       const f = footNow(); const L = V.last; const g = f === 'L' ? L.L : f === 'R' ? L.R : Math.min(L.L, L.R);
       if (isFinite(g) && g < -0.005) geo = ' Its geometry reaches <b>' + Math.abs(g).toFixed(3) + ' m below the floor</b> here, because the foot is pitched.';
     }
-    const tie = (k) => (extremes[k] > 3 ? ' (first of ' + extremes[k] + ' equal moments)' : '');
+    const tie = (k) => (extremes[k] > 1 ? ' (the first of ' + extremes[k] + ' equal moments)' : '');
     const clip = ' Over the clip: lowest ' + rel(low) + ' at ' + ms(lowT) + tie('lowTies') + ', highest ' + rel(high) + ' at ' + ms(highT) + tie('highTies') + '.';
     const auto = isAuto();
     el.innerHTML = here + geo + clip + (auto ? ' Footfalls are being snapped onto the floor.' : '');
