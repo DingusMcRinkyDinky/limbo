@@ -103,9 +103,9 @@
       const a = keys[i - 1], b = keys[i], u = (t - a[0]) / (b[0] - a[0] || 1); return slVec(a.slice(1)).lerp(slVec(b.slice(1)), u);
     }
     function sampleSeq(keys, tms) {
-      // keys are in the sequence frame (half a turn from the file frame): negate x and z
-      const q = (k) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(-k[1], k[2], -k[3]).normalize(), k[4] * Math.PI / 180);
-      const p = (k) => new THREE.Vector3(-k[5], k[6], -k[7]);
+      // keys are in the avatar file's frame (text format); binary files were mirrored when read
+      const q = (k) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(k[1], k[2], k[3]).normalize(), k[4] * Math.PI / 180);
+      const p = (k) => new THREE.Vector3(k[5], k[6], k[7]);
       let i = 0; while (i < keys.length && keys[i][0] <= tms) i++;
       if (i === 0) return { q: q(keys[0]), p: p(keys[0]) }; if (i >= keys.length) { const k = keys[keys.length - 1]; return { q: q(k), p: p(k) }; }
       const a = keys[i - 1], b = keys[i], u = (tms - a[0]) / (b[0] - a[0] || 1); return { q: q(a).slerp(q(b), u), p: p(a).lerp(p(b), u) };

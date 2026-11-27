@@ -138,19 +138,15 @@ Internal representation ("Clip"): per joint, a list of keys `(t_seconds, quatern
 in SL joint-local convention, position offset in metres)`, plus duration/loop flags.
 Both readers produce a Clip; all writers consume a retargeted Clip.
 
-1. **Axis change** SL → AW: SL (x fwd, y left, z up) → AW display frame
-   (x right, y up, z behind): `(x, y, z)_SL → (-y, z, -x)_AW`. A cyclic permutation
-   plus a half turn about the vertical axis, still det +1. Found 2026-11-27 by
-   playing the official `helmut01` on the official Helmut: the RWX file faces +Z
-   with the left arm at +X, but the sequence moves it the other way, so Active
-   Worlds displays avatar files turned 180° (the trueSpace "z=180" step in the 2005
-   newsletter). Checked numerically with the official `helmut01`, a travelling
-   walk: only when sequence data is flipped (x, z negated) relative to the file's
-   clump frames do the feet stay planted while the body moves toward the face.
-   Models stay in their file frame; the viewer and the floor model flip sequence
-   data on application (`seq_to_file_*`); the written files keep the sequence
-   frame. The old "invert quaternion X and Z" LifeForms fix is exactly this half
-   turn, kept as `--invert-xz` per limb anyway.
+1. **Axis change** SL → AW: SL (x fwd, y left, z up) → AW text frame
+   (x left, y up, z fwd): `(x, y, z)_SL → (y, z, x)_AW`, a cyclic permutation. Text
+   sequences use the avatar file's frame; binary LifeForms sequences are left-handed
+   (z mirrored: q → (w, −x, −y, z), t → (x, y, −z)), converted in seq_binary.
+   Established 2026-11-27 on 14 official walks (11 binary, 3 text) on a skinned and a
+   classic avatar: only this reading gives natural gait signs for both formats (knee
+   ahead, hip twist with the leg swing, swing-side hip drop, pelvis sway over the
+   standing foot). An earlier "half turn for everything" fix, made from one binary
+   walk, was wrong and has been removed.
 2. **Both formats are rest-relative, parent-frame, identity rest orientation**, but
    the rest *poses* differ: SL is a T-pose, classic AW avatars hang their arms.
    So each limb gets a compensation `R(j)` = shortest arc from the avatar's rest

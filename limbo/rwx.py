@@ -7,12 +7,8 @@ recorded by name only. Units are decametres (AW convention: 1 unit = 10 m).
 Matrix convention is RenderWare's row-vector form: v' = v * M, translation in
 m[12], m[13], m[14].
 
-Frames: the classic avatar files face +Z with the left arm at +X (file frame).
-Sequences are expressed in a frame turned half a turn about the vertical axis from
-that: +X = avatar's right, +Y = up, +Z = behind (verified with the official walks,
-which travel with planted feet). Models are kept in their file frame; consumers
-flip sequence data (negate x and z of rotation axes and translations) when applying
-it to a file-frame model. See retarget.seq_to_file / file_to_seq.
+Frame: the avatar files face +Z with the left arm at +X; text sequences use this same
+frame (binary sequences are left-handed and get converted when read, see seq_binary).
 """
 from __future__ import annotations
 

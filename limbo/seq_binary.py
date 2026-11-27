@@ -7,8 +7,13 @@ Layout per xelagot seqspecs.html:
   per joint: string name, U32 16, U32 nframes, nframes x (U32 frame, F32 w, x, y, z),
   U32 num_blocks, blocks: U32 data_len, U32 n, n x (U32 frame, data_len bytes).
   Blocks 1-3 = pelvis location X, Y, Z in metres (F32), block 4 = facing quaternion
-  (ignored by AW), 5-9 unused. Rotations are relative to the rest rotation, same
-  axes as the text format.
+  (ignored by AW), 5-9 unused. Rotations are relative to the rest rotation.
+
+Binary sequences are left-handed: relative to the text format (the avatar file's frame,
++X left, +Y up, +Z forward) z is mirrored, so a quaternion (w, x, y, z) reads as
+(w, -x, -y, z) and a location (x, y, z) as (x, y, -z). Established on 11 official binary
+walks against 3 official text walks (2026-11-27). binary_to_text and text_to_binary
+apply the mirror, so everything else works in the text frame.
 """
 from __future__ import annotations
 
@@ -153,6 +158,14 @@ def write_binary_seq(seq: BinSeq) -> bytes:
 
 # --- conversion to / from the text model --------------------------------------
 
+def _mirror_q(q: Quat) -> Quat:
+    return (q[0], -q[1], -q[2], q[3])
+
+
+def _mirror_v(v):
+    return (v[0], v[1], -v[2])
+
+
 def binary_to_text(seq: BinSeq) -> SeqAnimation:
     duration_ms = max(1, int(round((max(1, seq.total_frames) - 1) / FPS * 1000.0)))
     anim = SeqAnimation(duration_ms=duration_ms)
@@ -162,9 +175,9 @@ def binary_to_text(seq: BinSeq) -> SeqAnimation:
         limb = SeqLimb(j.name)
         is_root = j.name.lower() == (seq.root_name.lower() or "pelvis") or j.name.lower() == "pelvis"
         for frame, q in j.keys:
-            axis, ang = Q.to_axis_angle(q)
+            axis, ang = Q.to_axis_angle(_mirror_q(q))
             t_ms = int(round((frame - 1) / FPS * 1000.0))
-            trans = loc.get(frame, (0.0, 0.0, 0.0)) if is_root else (0.0, 0.0, 0.0)
+            trans = _mirror_v(loc.get(frame, (0.0, 0.0, 0.0))) if is_root else (0.0, 0.0, 0.0)
             limb.keys.append(SeqKey(t_ms, axis, __import__("math").degrees(ang), trans))
         anim.limbs.append(limb)
     return anim
@@ -184,10 +197,10 @@ def text_to_binary(anim: SeqAnimation, model_name: str = "pelvis", root_name: st
             per_frame[frame] = k  # keys closer than 1/30 s collapse onto the later one (lossy, as documented)
         for frame in sorted(per_frame):
             k = per_frame[frame]
-            q = Q.from_axis_angle(k.axis, math.radians(k.angle_deg))
+            q = _mirror_q(Q.from_axis_angle(k.axis, math.radians(k.angle_deg)))
             j.keys.append((frame, Q.canonical(q)))
             if limb.name.lower() == root_name.lower() or limb.name.lower() == "pelvis":
-                pelvis_frames[frame] = k.trans
+                pelvis_frames[frame] = _mirror_v(k.trans)
         seq.joints.append(j)
     if not pelvis_frames:
         pelvis_frames[1] = (0.0, 0.0, 0.0)

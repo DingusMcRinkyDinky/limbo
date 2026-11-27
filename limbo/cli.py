@@ -550,9 +550,9 @@ def cmd_calib(args) -> int:
             write(f"sweep_{limb}_{axis_name}", limb, [
                 SeqKey(0, axis, 0.0), SeqKey(dur // 3, axis, args.angle), SeqKey(dur, axis, args.angle)])
     print()
-    print("Expected if the axis mapping is right (AW: +X = avatar's right, +Y = up, +Z = behind the avatar):")
+    print("Expected if the axis mapping is right (AW: +X = avatar's left, +Y = up, +Z = forward):")
     print(f"  hop_pelvis_up   : the whole avatar rises {h:.2f} m and comes back")
-    print(f"  hop_pelvis_fwd  : the avatar moves {h:.2f} m BACKWARDS and returns (+Z is behind)")
+    print(f"  hop_pelvis_fwd  : the avatar moves {h:.2f} m forward and back")
     print(f"  sweep_<limb>_x  : rotation about the left-right axis (an arm swings forward/back, pitches)")
     print(f"  sweep_<limb>_y  : rotation about the vertical axis (twist about the body's up axis)")
     print(f"  sweep_<limb>_z  : rotation about the forward axis (an arm swings out sideways)")

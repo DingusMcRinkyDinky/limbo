@@ -5,13 +5,13 @@ avatar has no limb for into the nearest limb on the chain), re-express rotations
 and translations in AW axes, scale translations for the avatar's size, and lay
 the keys out as the text .seq format wants them.
 
-Axes: SL (+X forward, +Y left, +Z up) -> AW sequence frame (+X right, +Y up,
-+Z behind), i.e. AW (x, y, z) = SL (-y, z, -x): a cyclic permutation followed by a
-half turn about the vertical axis. Still a proper rotation, so quaternion vector
-parts transform the same way. The avatar *files* face the other way (+Z forward,
-left arm at +X); sequence data applied to a file-frame model goes through
-seq_to_file (negate x and z). Verified against the official Active Worlds walks
-on their own avatars (2026-11-27): they travel with planted feet only this way.
+Axes: SL (+X forward, +Y left, +Z up) -> AW (+X left, +Y up, +Z forward), i.e.
+AW (x, y, z) = SL (y, z, x). A cyclic permutation, so quaternions permute the same way.
+Text sequences (AWSQ) use the avatar file's own frame (+X left, +Y up, +Z forward);
+binary LifeForms sequences are left-handed (z mirrored) and are converted on reading
+and writing in seq_binary. Verified on 14 official walks (2026-11-27): only these
+readings give forward-bending knees, hips twisting with the leg swing, the swing-side
+hip dropping and the pelvis swaying over the standing foot.
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ from .rwx import RwxModel
 from .seq_text import SeqAnimation, SeqKey, SeqLimb, IDENTITY_AXIS
 from .sl_skeleton import default_skeleton
 
-SL_TO_AW = (1, 2, 0)   # permutation part; the sign flip of x and z is applied in the functions below
+SL_TO_AW = (1, 2, 0)
 AW_TO_SL = (2, 0, 1)
 
 # Classic limb -> SL joints, in chain order (parent first). Joints of a limb the
@@ -269,28 +269,28 @@ def rest_pose_from_avatar(avatar: RwxModel, limbs: list[str], chains: dict[str, 
 
 
 def sl_to_aw_quat(q: Q.Quat) -> Q.Quat:
-    return (q[0], -q[2], q[3], -q[1])
+    return Q.permute_quat(q, SL_TO_AW)
 
 
 def aw_to_sl_quat(q: Q.Quat) -> Q.Quat:
-    return (q[0], -q[3], -q[1], q[2])
+    return Q.permute_quat(q, AW_TO_SL)
 
 
 def sl_to_aw_vec(v: Q.Vec3) -> Q.Vec3:
-    return (-v[1], v[2], -v[0])
+    return Q.permute_vector(v, SL_TO_AW)
 
 
 def aw_to_sl_vec(v: Q.Vec3) -> Q.Vec3:
-    return (-v[2], -v[0], v[1])
+    return Q.permute_vector(v, AW_TO_SL)
 
 
+# Sequence data (in our text-format representation) is in the avatar file's frame.
 def seq_to_file_vec(v: Q.Vec3) -> Q.Vec3:
-    """Sequence frame -> avatar file frame (half turn about Y); its own inverse."""
-    return (-v[0], v[1], -v[2])
+    return v
 
 
 def seq_to_file_quat(q: Q.Quat) -> Q.Quat:
-    return (q[0], -q[1], q[2], -q[3])
+    return q
 
 
 file_to_seq_vec = seq_to_file_vec

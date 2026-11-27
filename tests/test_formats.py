@@ -121,7 +121,8 @@ def test_binary_seq_roundtrip_via_text():
     q_back = Q.from_axis_angle(k.axis, math.radians(k.angle_deg))
     assert Q.angle_between(q_orig, q_back) < 1e-5
     loc = b2.location_keys()
-    assert loc[0][1] == pytest.approx((0.0153, 0.0, -0.0043), abs=1e-6)
+    assert loc[0][1] == pytest.approx((0.0153, 0.0, 0.0043), abs=1e-6)   # binary files are left-handed: z mirrored
+    assert back.limb("pelvis").keys[0].trans == pytest.approx((0.0153, 0.0, -0.0043), abs=1e-6)
 
 
 # --- RWX -------------------------------------------------------------------------
