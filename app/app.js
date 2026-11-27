@@ -901,7 +901,7 @@
       $('source-meta').textContent = info.side === 'sl'
         ? `${(info.duration_ms / 1000).toFixed(2)} s, ${info.joints} joints, ${info.moving} moving${info.loop ? ', looped' : ''}${info.unmapped && info.unmapped.length ? `, ${info.unmapped.length} unknown joints ignored` : ''}`
         : `${(info.duration_ms / 1000).toFixed(2)} s, ${info.limbs.length} limbs${info.unknown_limbs.length ? ` (${info.unknown_limbs.length} non-standard, ignored like Active Worlds does)` : ''}`;
-      $('step-source').classList.add('done'); $('fit-convert').hidden = info.side !== 'sl'; $('convert').disabled = false;
+      $('step-source').classList.add('done'); $('fit-convert').hidden = info.side !== 'sl';
 
       status('');
       if (info.side === 'aw') await run(); else await run();
@@ -1000,7 +1000,6 @@
   dropzone('drop-source', 'file-source', loadSource);
   dropzone('drop-avatar', 'file-avatar', loadAvatarFile);
   $('avatar-select').addEventListener('change', onAvatarChange);
-  $('convert').addEventListener('click', run);
   for (const id of ['names', 'neutral', 'keepextra']) $(id).addEventListener('change', () => { if (S.source && S.source.side === 'sl') run(); });
 
   // ------------------------------------------------------------------ save
