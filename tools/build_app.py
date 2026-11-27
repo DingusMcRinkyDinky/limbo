@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Pack the animtool package for the browser app: app/animtool.zip (loaded by Pyodide)."""
+"""Pack the limbo package for the browser app: app/limbo.zip (loaded by Pyodide)."""
 import pathlib
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PKG = ROOT / "animtool"
-OUT = ROOT / "app" / "animtool.zip"
+PKG = ROOT / "limbo"
+OUT = ROOT / "app" / "limbo.zip"
 
 
 def main():

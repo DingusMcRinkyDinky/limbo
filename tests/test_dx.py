@@ -1,8 +1,8 @@
 import re
 
-from animtool.retarget import RetargetOptions, retarget
-from animtool.seq_dx import format_dx_seq, looks_like_dx_seq
-from animtool.sl_anim import read_anim
+from limbo.retarget import RetargetOptions, retarget
+from limbo.seq_dx import format_dx_seq, looks_like_dx_seq
+from limbo.sl_anim import read_anim
 from conftest import sample
 
 

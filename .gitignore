@@ -7,7 +7,7 @@ samples/*.zip
 out/
 out/
 app/vendor/
-app/animtool.zip
+app/limbo.zip
 dist/
 .pytest_cache/
 *.egg-info/

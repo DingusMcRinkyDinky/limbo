@@ -94,5 +94,5 @@ def parse_skeleton(xml_text: str) -> Skeleton:
 
 @lru_cache(maxsize=1)
 def default_skeleton() -> Skeleton:
-    text = resources.files("animtool").joinpath("data/avatar_skeleton.xml").read_text(encoding="utf-8")
+    text = resources.files("limbo").joinpath("data/avatar_skeleton.xml").read_text(encoding="utf-8")
     return parse_skeleton(text)

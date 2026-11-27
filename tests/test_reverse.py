@@ -1,10 +1,10 @@
 import math
 
-from animtool import quat as Q
-from animtool.retarget import RetargetOptions, rest_pose_from_avatar, retarget, retarget_reverse
-from animtool.rwx import read_rwx
-from animtool.sl_anim import read_anim, write_anim
-from animtool.sl_bvh import bvh_to_clip, parse_bvh, write_bvh
+from limbo import quat as Q
+from limbo.retarget import RetargetOptions, rest_pose_from_avatar, retarget, retarget_reverse
+from limbo.rwx import read_rwx
+from limbo.sl_anim import read_anim, write_anim
+from limbo.sl_bvh import bvh_to_clip, parse_bvh, write_bvh
 from conftest import sample
 
 HELMUT_LIMBS = ["pelvis", "back", "neck", "head", "lfshoulder", "lfelbow", "lfwrist", "rtshoulder", "rtelbow", "rtwrist",

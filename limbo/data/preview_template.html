@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>animtool preview</title>
+<title>limbo preview</title>
 <style>
   :root { --bg:#14161a; --fg:#e6e6e6; --muted:#9aa0a6; --accent:#5ec8ff; --panel:#1e2228; }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:14px/1.4 system-ui, sans-serif; }
@@ -57,7 +57,7 @@
     <span id="plantv" class="v" style="color:var(--muted); width:22ch"></span>
     <select id="fmt" title="file format for the download"><option value="text">text (AWSQ)</option><option value="binary">binary (LifeForms)</option><option value="dx">DirectX text</option></select>
     <button id="download" title="write the .seq with the current height, up/down, lift and plant settings baked into the pelvis">download .seq</button>
-    <button id="showcmd" title="show the animtool command line that reproduces these settings">command</button>
+    <button id="showcmd" title="show the limbo command line that reproduces these settings">command</button>
   </div>
   <div class="row">
     <label><input id="overlay" type="checkbox"> overlay</label>
@@ -544,7 +544,7 @@
     return q;
   }
   function settingsComment() {
-    return 'animtool preview: height ' + parseFloat(heightEl.value).toFixed(2) + ' m (translation x' + (D.scale * heightScale()).toFixed(3) + '), up/down x' + bob.toFixed(2) +
+    return 'limbo preview: height ' + parseFloat(heightEl.value).toFixed(2) + ' m (translation x' + (D.scale * heightScale()).toFixed(3) + '), up/down x' + bob.toFixed(2) +
            ', lift ' + lift.toFixed(3) + ' m' + (plantEl.checked ? ', plant feet' : '');
   }
   // LifeForms binary: big-endian, 30 fps frames from 1, quaternions per joint, pelvis location blocks x/y/z, facing block
@@ -582,7 +582,7 @@
   }
   // DirectX text: xof header, 30 ticks/s, rotation keys w x y z, pelvis position keys; tick 0 keeps its first key
   function adjustedSeqDx() {
-    const TPS = 30, lines = ['xof 0303txt 0032', '', 'AnimTicksPerSecond {', ' ' + TPS + ';', '}', '', '// ' + settingsComment(), 'AnimationSet ' + (D.title || 'animtool').replace(/[^A-Za-z0-9_]+/g, '_') + ' {'];
+    const TPS = 30, lines = ['xof 0303txt 0032', '', 'AnimTicksPerSecond {', ' ' + TPS + ';', '}', '', '// ' + settingsComment(), 'AnimationSet ' + (D.title || 'limbo').replace(/[^A-Za-z0-9_]+/g, '_') + ' {'];
     for (const l of adjustedLimbs()) {
       const ticks = new Map();
       for (const k of l.keys) { const t = Math.round(k[0] / 1000 * TPS); if (t === 0 && ticks.has(0)) continue; ticks.set(t, k); }
@@ -621,7 +621,7 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   });
   function commandLine() {
-    const parts = ['animtool convert <source>', '--height ' + parseFloat(heightEl.value).toFixed(2)];
+    const parts = ['limbo convert <source>', '--height ' + parseFloat(heightEl.value).toFixed(2)];
     if (Math.abs(bob - 1) > 1e-6) parts.push('--bob ' + bob.toFixed(2));
     if (plantEl.checked) parts.push('--ground contact');
     else if (autoEl.checked) parts.push('--ground offset');

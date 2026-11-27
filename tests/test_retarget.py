@@ -2,14 +2,14 @@ import math
 
 import pytest
 
-from animtool import quat as Q
-from animtool.clip import Clip
-from animtool.ground import analyse, apply_fix, model_from_rwx, model_from_skeleton
-from animtool.retarget import (RetargetOptions, aw_to_sl_quat, height_series, resolve_chains,
+from limbo import quat as Q
+from limbo.clip import Clip
+from limbo.ground import analyse, apply_fix, model_from_rwx, model_from_skeleton
+from limbo.retarget import (RetargetOptions, aw_to_sl_quat, height_series, resolve_chains,
                                retarget, scale_factor, sl_to_aw_quat, sl_to_aw_vec)
-from animtool.rwx import read_rwx
-from animtool.seq_text import validate
-from animtool.sl_anim import read_anim
+from limbo.rwx import read_rwx
+from limbo.seq_text import validate
+from limbo.sl_anim import read_anim
 from conftest import sample
 
 

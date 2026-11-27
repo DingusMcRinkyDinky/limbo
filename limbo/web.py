@@ -241,7 +241,7 @@ def _seq_from_json(limbs_json, duration_ms: int) -> SeqAnimation:
     return anim
 
 
-def export_aw(limbs_json, duration_ms: int, fmt: str, comment: str = "", set_name: str = "animtool") -> bytes:
+def export_aw(limbs_json, duration_ms: int, fmt: str, comment: str = "", set_name: str = "limbo") -> bytes:
     anim = _seq_from_json(limbs_json, duration_ms)
     if comment:
         anim.comments.append("# " + comment)

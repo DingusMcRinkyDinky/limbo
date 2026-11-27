@@ -503,7 +503,7 @@ def cmd_calib(args) -> int:
 
     def write(name, special, keys):
         anim = SeqAnimation(duration_ms=dur)
-        anim.comments.append(f"# animtool calibration clip: {name}")
+        anim.comments.append(f"# limbo calibration clip: {name}")
         for limb in limbs:
             anim.limbs.append(SeqLimb(style_name(limb, style), keys if limb == special else ident(dur)))
         p = out_dir / f"{name}.seq"
@@ -550,14 +550,14 @@ def cmd_serve(args) -> int:
     if not (app_dir / "vendor" / "pyodide" / "pyodide.js").exists():
         print("app/vendor is missing: run `python tools/fetch_vendor.py` once (downloads the offline runtime)", file=sys.stderr)
         return 1
-    if not (app_dir / "animtool.zip").exists():
-        print("app/animtool.zip is missing: run `python tools/build_app.py`", file=sys.stderr)
+    if not (app_dir / "limbo.zip").exists():
+        print("app/limbo.zip is missing: run `python tools/build_app.py`", file=sys.stderr)
         return 1
     handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(app_dir))
     http.server.SimpleHTTPRequestHandler.log_message = lambda *a, **k: None
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", args.port), handler)
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
-    print(f"animtool app at {url}  (local only; Ctrl+C to stop)")
+    print(f"limbo app at {url}  (local only; Ctrl+C to stop)")
     if not args.no_browser:
         threading.Timer(0.5, lambda: webbrowser.open(url)).start()
     try:
@@ -568,8 +568,8 @@ def cmd_serve(args) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    ap = argparse.ArgumentParser(prog="animtool", description="Second Life animations -> Active Worlds .seq")
-    ap.add_argument("--version", action="version", version=f"animtool {__version__}")
+    ap = argparse.ArgumentParser(prog="limbo", description="Second Life animations -> Active Worlds .seq")
+    ap.add_argument("--version", action="version", version=f"limbo {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("inspect", help="dump the structure of .anim, .bvh, .seq (text or binary) or .rwx files")

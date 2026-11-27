@@ -1,4 +1,4 @@
-/* animtool browser app: viewer (three.js) + converter (the Python package via Pyodide). */
+/* limbo browser app: viewer (three.js) + converter (the Python package via Pyodide). */
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
@@ -16,11 +16,11 @@
         await new Promise((res, rej) => { const s = document.createElement('script'); s.src = PYODIDE_URL + 'pyodide.js'; s.onload = res; s.onerror = () => rej(new Error('vendor/pyodide is missing: run tools/fetch_vendor.py once')); document.head.appendChild(s); });
       }
       pyodide = await loadPyodide({ indexURL: PYODIDE_URL });
-      const zip = await fetch('animtool.zip');
-      if (!zip.ok) throw new Error('animtool.zip is missing next to the page (run tools/build_app.py)');
+      const zip = await fetch('limbo.zip');
+      if (!zip.ok) throw new Error('limbo.zip is missing next to the page (run tools/build_app.py)');
       pyodide.unpackArchive(await zip.arrayBuffer(), 'zip');
       pyodide.runPython("import sys; sys.path.insert(0, '.')");
-      web = pyodide.pyimport('animtool.web');
+      web = pyodide.pyimport('limbo.web');
       status('');
       return web;
     })();
@@ -417,7 +417,7 @@
   $('save').addEventListener('click', async () => {
     if (!V.D) return;
     const fmt = $('fmt').value, stem = (V.D.title || 'animation').replace(/[^A-Za-z0-9_.-]+/g, '_');
-    const comment = 'animtool: height ' + parseFloat(heightEl.value).toFixed(2) + ' m, up/down x' + V.P.bob.toFixed(2) + ', lift ' + V.P.lift.toFixed(3) + ' m' + ($('plant').checked ? ', plant feet' : '');
+    const comment = 'limbo: height ' + parseFloat(heightEl.value).toFixed(2) + ' m, up/down x' + V.P.bob.toFixed(2) + ', lift ' + V.P.lift.toFixed(3) + ' m' + ($('plant').checked ? ', plant feet' : '');
     try {
       const w = await python(); status('Writing…');
       const limbs = pyodide.toPy(V.adjustedLimbs());

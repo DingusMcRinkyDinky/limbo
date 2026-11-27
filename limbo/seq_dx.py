@@ -20,7 +20,7 @@ from .seq_text import SeqAnimation
 TICKS_PER_SECOND = 30
 
 
-def format_dx_seq(anim: SeqAnimation, set_name: str = "animtool", conjugate: bool = False,
+def format_dx_seq(anim: SeqAnimation, set_name: str = "limbo", conjugate: bool = False,
                   write_positions: str = "pelvis") -> str:
     """write_positions: 'pelvis' (default), 'all' or 'none'."""
     tps = TICKS_PER_SECOND

@@ -197,9 +197,9 @@ Both readers produce a Clip; all writers consume a retargeted Clip.
 ## Architecture
 
 ```
-animtool/
+limbo/  (repo folder is still ~/src/animtool)
   pyproject.toml           Python ≥ 3.11, stdlib only (numpy optional later)
-  animtool/
+  limbo/
     cli.py                 inspect | convert | preview | calib
     sl_anim.py             .anim read/write (+ quantize helpers)
     sl_bvh.py              BVH parse + viewer-equivalent conversion to Clip
@@ -238,7 +238,7 @@ first thing built, since it validates every parser on the real samples.
 
 **Phase 0 – scaffold and inspect (first session of work)**
 `sl_anim.py`, `sl_bvh.py` (parse only), `seq_text.py`, `rwx.py` (tags + bbox),
-`inspect` command, tests on the samples. Deliverable: `animtool inspect <file>`
+`inspect` command, tests on the samples. Deliverable: `limbo inspect <file>`
 works on the walk `.anim`, its `.bvh`, and `helmut.rwx`.
 
 **Phase 1 – first conversion + preview** (code done, in-world test pending)
@@ -252,7 +252,7 @@ Deliverable: walk plays correctly on Helmut.
 Mapping-file override, key simplifier, motion classification for the ground mode,
 `.x` avatar input, calibration test-clip generator (hop, one-limb). Done already:
 height scaling/series, folding, naming styles, BVH input (matches the uploader to
-0.01°), binary `.seq` read/write, loop trimming. Deliverable: `animtool convert walk.anim --avatar
+0.01°), binary `.seq` read/write, loop trimming. Deliverable: `limbo convert walk.anim --avatar
 x.rwx --heights 1.4:2.2:0.1 --names cav --format text,binary`.
 
 **Phase 3 – extras**
@@ -265,7 +265,7 @@ Obsidian vault note, README.
 `app/` is a standalone, fully offline page: the Python package runs in the browser
 through Pyodide (WebAssembly), three.js renders, nothing leaves the machine.
 `tools/fetch_vendor.py` vendors the runtime (Pyodide 0.26.4, three.js r128, IBM
-Plex Sans), `tools/build_app.py` packs the package, `animtool serve` opens it on
+Plex Sans), `tools/build_app.py` packs the package, `limbo serve` opens it on
 127.0.0.1. Both directions work: SL → AW with avatar fitting, AW `.seq` → SL
 `.anim`/`.bvh` (`retarget_reverse`, `write_bvh`). Verified headless with all
 non-localhost requests blocked. Pending: `.x` and `.cob` avatars, DirectX-text

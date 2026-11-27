@@ -2,10 +2,10 @@ import math
 
 import pytest
 
-from animtool import quat as Q
-from animtool.clip import Clip
-from animtool.retarget import RetargetOptions, limb_parents, rest_pose_from_avatar, retarget, sl_to_aw_quat
-from animtool.rwx import parse_rwx, read_rwx
+from limbo import quat as Q
+from limbo.clip import Clip
+from limbo.retarget import RetargetOptions, limb_parents, rest_pose_from_avatar, retarget, sl_to_aw_quat
+from limbo.rwx import parse_rwx, read_rwx
 from conftest import sample
 
 # A tiny avatar: pelvis -> back -> lfshoulder -> lfelbow -> lfwrist, arm hanging straight down.

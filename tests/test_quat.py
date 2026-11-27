@@ -1,6 +1,6 @@
 import math
 
-from animtool import quat as Q
+from limbo import quat as Q
 
 
 def close(a, b, eps=1e-9):

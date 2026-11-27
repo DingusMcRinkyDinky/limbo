@@ -1,13 +1,13 @@
 import math
 
-from animtool import quat as Q
-from animtool.aw_names import TAG_TO_CLASSIC, style_name, to_classic
-from animtool.rwx import parse_rwx, read_rwx, transform_point
-from animtool.seq_binary import binary_to_text, read_binary_seq, text_to_binary, write_binary_seq
-from animtool.seq_text import SeqFormatError, format_text_seq, parse_text_seq, validate
-from animtool.sl_anim import read_anim, write_anim
-from animtool.sl_bvh import bvh_to_clip, read_bvh
-from animtool.sl_skeleton import default_skeleton
+from limbo import quat as Q
+from limbo.aw_names import TAG_TO_CLASSIC, style_name, to_classic
+from limbo.rwx import parse_rwx, read_rwx, transform_point
+from limbo.seq_binary import binary_to_text, read_binary_seq, text_to_binary, write_binary_seq
+from limbo.seq_text import SeqFormatError, format_text_seq, parse_text_seq, validate
+from limbo.sl_anim import read_anim, write_anim
+from limbo.sl_bvh import bvh_to_clip, read_bvh
+from limbo.sl_skeleton import default_skeleton
 from conftest import sample
 
 import pytest

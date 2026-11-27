@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Build dist/animtool.html: one self-contained file that runs from a double-click.
+"""Build dist/limbo.html: one self-contained file that runs from a double-click.
 
 Everything the app needs is embedded (Pyodide WebAssembly and standard library,
-the animtool package, three.js, the font, bundled avatars). A small shim answers
+the limbo package, three.js, the font, bundled avatars). A small shim answers
 Pyodide's fetch() calls from memory, because browsers refuse fetch() on file://.
 
     .venv/bin/python tools/build_app.py && .venv/bin/python tools/build_single.py
@@ -16,7 +16,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 APP = ROOT / "app"
 VENDOR = APP / "vendor"
-OUT = ROOT / "dist" / "animtool.html"
+OUT = ROOT / "dist" / "limbo.html"
 
 
 def b64(p: pathlib.Path) -> str:
@@ -28,7 +28,7 @@ def script_safe(js: str) -> str:
 
 
 def main() -> int:
-    for needed in (VENDOR / "pyodide" / "pyodide.asm.wasm", APP / "animtool.zip"):
+    for needed in (VENDOR / "pyodide" / "pyodide.asm.wasm", APP / "limbo.zip"):
         if not needed.exists():
             print(f"missing {needed}: run tools/fetch_vendor.py and tools/build_app.py first", file=sys.stderr)
             return 1
@@ -42,7 +42,7 @@ def main() -> int:
         "pyodide.asm.wasm": (VENDOR / "pyodide" / "pyodide.asm.wasm", "application/wasm"),
         "python_stdlib.zip": (VENDOR / "pyodide" / "python_stdlib.zip", "application/zip"),
         "pyodide-lock.json": (VENDOR / "pyodide" / "pyodide-lock.json", "application/json"),
-        "animtool.zip": (APP / "animtool.zip", "application/zip"),
+        "limbo.zip": (APP / "limbo.zip", "application/zip"),
         "avatars/index.json": (APP / "avatars" / "index.json", "application/json"),
     }
     for a in json.loads((APP / "avatars" / "index.json").read_text()):

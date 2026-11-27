@@ -105,7 +105,7 @@ def build_preview(clip: Clip, anim: SeqAnimation, avatar: RwxModel | None, out_p
         "targetHeight": target_height or (avatar.height_m() if avatar else None) or source_height * scale,
         "notes": notes or [],
     }
-    template = resources.files("animtool").joinpath("data/preview_template.html").read_text(encoding="utf-8")
+    template = resources.files("limbo").joinpath("data/preview_template.html").read_text(encoding="utf-8")
     payload = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
     html = template.replace("__THREE_URL__", THREE_URL).replace("__DATA__", payload)
     out_path.write_text(html, encoding="utf-8")

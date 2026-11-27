@@ -336,7 +336,7 @@ def retarget(clip: Clip, opts: RetargetOptions) -> tuple[SeqAnimation, RetargetR
     )
 
     anim = SeqAnimation(duration_ms=duration_ms)
-    anim.comments.append(f"# animtool: from {clip.source} {clip.name!r}, scale {opts.scale:.3f}, names {opts.name_style}")
+    anim.comments.append(f"# limbo: from {clip.source} {clip.name!r}, scale {opts.scale:.3f}, names {opts.name_style}")
 
     for limb in aw_names.sort_classic(chains):
         chain = chains[limb]

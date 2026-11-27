@@ -1,4 +1,4 @@
-# animtool
+# limbo
 
 Converts Second Life animations (`.anim`, `.bvh`) to Active Worlds sequences (`.seq`),
 fits the pelvis motion to the avatar that will play them, and writes an HTML preview
@@ -11,8 +11,8 @@ material and the preview, not yet in-world. See `PLAN.md`.
 
 ```sh
 .venv/bin/python tools/fetch_vendor.py   # once: downloads Pyodide, three.js and the font into app/vendor (15 MB)
-.venv/bin/python tools/build_app.py      # packs the Python package into app/animtool.zip
-animtool serve                           # opens http://127.0.0.1:8765/ in your browser
+.venv/bin/python tools/build_app.py      # packs the Python package into app/limbo.zip
+limbo serve                           # opens http://127.0.0.1:8765/ in your browser
 ```
 
 The app runs entirely in the browser: the Python package runs as WebAssembly
@@ -37,17 +37,17 @@ uv venv .venv && uv pip install -e . pytest
 
 ```sh
 # what is in a file (.anim, .bvh, text or binary .seq, .rwx)
-animtool inspect samples/angry_walk.anim samples/helmut.rwx
+limbo inspect samples/angry_walk.anim samples/helmut.rwx
 
 # convert for a specific avatar: limb set, size and ground fit come from the .rwx
-animtool convert samples/angry_walk.anim --avatar samples/helmut.rwx -o out --preview --ground plant
+limbo convert samples/angry_walk.anim --avatar samples/helmut.rwx -o out --preview --ground plant
 
 # every format (text, binary, DirectX-text in subfolders)
-animtool convert walk.anim --avatar hero.rwx --format all -o out
+limbo convert walk.anim --avatar hero.rwx --format all -o out
 
 # no avatar file: stick figure of a given height, or a series of heights
-animtool convert walk.bvh --height 1.6 --ground offset -o out
-animtool convert walk.bvh --heights 1.4:2.2:0.1 -o out
+limbo convert walk.bvh --height 1.6 --ground offset -o out
+limbo convert walk.bvh --heights 1.4:2.2:0.1 -o out
 ```
 
 Open `out/<name>.preview.html` in a browser (needs internet access for three.js).
@@ -80,7 +80,7 @@ lift by hand or with "touch floor". When the result looks right, "download .seq"
 writes the file straight from the page with height, up/down, lift and the plant
 curve baked into the pelvis, as text AWSQ, LifeForms binary or DirectX text
 (same limb names); "command" shows the
-`animtool convert` flags that reproduce the same settings for a scripted run.
+`limbo convert` flags that reproduce the same settings for a scripted run.
 
 Formats: `text` (AWSQ, AW 3.3+), `binary` (LifeForms, 30 fps, pelvis translation only),
 `dx` (DirectX-text, AW 5.1+ skinned avatars; the first key is always neutral; try
