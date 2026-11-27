@@ -329,7 +329,7 @@
     const { low, high, lowT, highT } = extremes;
     if (!isFinite(low)) { el.textContent = 'Nothing to measure for this part.'; el.className = ''; return; }
     V.update(t); const c = V.clearance(); const subj = subjectAt();
-    const here = 'Right now, at ' + Math.round(t * 1000) + ' ms, ' + subj + ' is <b>' + rel(c) + '</b>.';
+    const here = 'At ' + Math.round(t * 1000) + ' ms ' + subj + ' is <b>' + rel(c) + '</b>.';
     const clip = ' Over the clip: lowest ' + rel(low) + ' at ' + ms(lowT) + ', highest ' + rel(high) + ' at ' + ms(highT) + '.';
     const auto = $('mode').value === 'auto';
     el.innerHTML = here + clip + (auto ? ' The pelvis is being moved to keep the feet on the floor.' : '');
