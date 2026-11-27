@@ -653,7 +653,9 @@
     if (on) { seamPlay = { p: 0 }; playing = false; $('play').textContent = 'Play'; $('sp-play').setAttribute('aria-pressed', 'true'); }
   });
   function seamPlayTime(dt) {   // the last half second into the first half second, at quarter speed, looping
-    const W = Math.min(0.5, (rangeEnd() - R.a) / 2), br = V.P.bridge ? V.P.bridge.ms / 1000 : 0, total = 2 * W + br;
+    const win = Math.max(0.02, (parseFloat($('sp-win').value) || 150) / 1000);
+    const W = Math.min(win, (rangeEnd() - R.a) / 2), br = V.P.bridge ? V.P.bridge.ms / 1000 : 0, total = 2 * W + br;
+    if (seamPlay.p >= total) seamPlay.p = 0;
     seamPlay.p = (seamPlay.p + dt * 0.25) % total;
     return seamPlay.p < W + br ? rangeEnd() - W + seamPlay.p : R.a + (seamPlay.p - W - br);
   }
