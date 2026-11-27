@@ -115,6 +115,7 @@ button.small { padding: 2px 9px; font-size: 12px; }
 #sentence.bad { border-left: 4px solid var(--bad); } #sentence.hover { border-left: 4px solid var(--aw); } #sentence.ok { border-left: 4px solid var(--ok); }
 #captions { display: none; }
 #floorbar[hidden] { display: none; }
+#floorbar .group { background: rgba(27,34,48,.92); border: 1px solid var(--line); border-radius: 14px; padding: 4px 6px; max-width: 110ch; }
 .pillrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .pilllabel { min-width: 6ch; color: var(--muted); }
 .pills { display: inline-flex; background: rgba(27,34,48,.92); border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
