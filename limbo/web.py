@@ -230,6 +230,21 @@ def show_aw(source_id: str, avatar_id: str | None) -> dict:
     }
 
 
+def show_avatar(avatar_id: str | None) -> dict:
+    """The avatar (or stick figure) standing still, for the page before anything is loaded."""
+    model = _avatars[avatar_id]["model"] if avatar_id else None
+    skel = default_skeleton()
+    return {
+        "title": _avatars[avatar_id]["name"] if avatar_id else "stick figure",
+        "source": {"duration": 0, "loop": True, "tracks": {}, "name": ""},
+        "skeleton": _skeleton_json(skel, set()), "seq": {"duration_ms": 1000, "limbs": []},
+        "avatar": _rwx_json(model) if model is not None else None,
+        "limbMap": {k: v for k, v in DEFAULT_MAP.items()}, "slToAw": list(SL_TO_AW), "scale": 1.0,
+        "sourceHeight": 1.76, "targetHeight": model.height_m() if model is not None else 1.76,
+        "notes": ["standing still: add an animation or pick an official sequence"], "names": "", "limbs": [],
+    }
+
+
 # --- export ------------------------------------------------------------------------------
 
 def _seq_from_json(limbs_json, duration_ms: int) -> SeqAnimation:

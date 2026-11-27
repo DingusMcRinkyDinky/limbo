@@ -247,7 +247,7 @@
   requestAnimationFrame(frame);
   function resetWorst() { worstLow = Infinity; worstHigh = -Infinity; }
   function sequenceVerdict() {
-    if (!V.D) return;
+    if (!V.D || !V.D.seq.limbs.length) { $('verdict').textContent = ''; return; }
     const n = 90, dur = V.duration; let low = Infinity, high = -Infinity, lowT = 0;
     for (let i = 0; i <= n; i++) { const ts = dur * i / n; V.update(ts); const c = V.clearance(); if (c < low) { low = c; lowT = ts; } if (c > high) high = c; }
     if ($('autoground').checked && isFinite(low)) { const d = -low; V.P.lift += d; low += d; high += d; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); }
@@ -266,7 +266,7 @@
     V.P.bob = saved; V.P.plantCurve = savedPlant; const m = s1 / (n + 1); return Math.sqrt(Math.max(0, s2 / (n + 1) - m * m));
   }
   function computeHint() {
-    const el = $('hint'); if (!V.D) return;
+    const el = $('hint'); if (!V.D || !V.D.seq.limbs.length) return;
     if (!V.pelvisMoves) { el.textContent = 'No up and down motion to fit.'; hintValue = null; return; }
     let best = 1, bestS = Infinity;
     for (let f = 0.2; f <= 3.0001; f += 0.1) { const s = clearanceSpread(f); if (s < bestS) { bestS = s; best = f; } }
@@ -403,7 +403,16 @@
     const a = S.avatars[S.avatarId];
     $('avatar-meta').textContent = a ? `${a.height_m.toFixed(2)} m tall, hip ${a.hip_m.toFixed(2)} m, ${a.limbs.length} limbs, ${a.faces} faces` : 'A stick figure of the Second Life skeleton stands in for the avatar.';
     $('step-avatar').classList.toggle('done', !!a);
-    if (S.source) await run();
+    if (S.source) await run(); else await showIdle();
+  }
+  async function showIdle() {
+    try {
+      const w = await python(); await ensureAvatar();
+      const D = toJs(w.show_avatar(S.avatarId || null));
+      show(D); $('save').disabled = true; $('fit-live').hidden = true; $('step-fit').classList.remove('done');
+      $('cap-aw').textContent = (S.avatars[S.avatarId] ? S.avatars[S.avatarId].name : 'stick figure') + ', standing still';
+      status('');
+    } catch (e) { status(pyErr(e), true); }
   }
   async function run() {
     if (!S.source) return;
@@ -454,9 +463,10 @@
   if (embedded) { S.direction = 'embedded'; show(embedded); $('cap-aw').textContent = embedded.avatar ? 'Active Worlds result on the avatar' : 'Active Worlds result on a stick figure'; }
   else {
     // demo on open: the first bundled avatar doing its own official walk
-    loadBundledSeqs().then(() => {
+    loadBundledSeqs().then(async () => {
       const first = S.bundledAvatars && S.bundledAvatars[0];
-      if (first && first.walk) loadBundledSeq(first.walk + '.seq');
+      if (first && first.walk) await loadBundledSeq(first.walk + '.seq');
+      if (!S.source) await showIdle();
     });
   }
 })();

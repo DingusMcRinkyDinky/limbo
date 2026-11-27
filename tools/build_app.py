@@ -15,7 +15,15 @@ def main():
             if p.is_dir() or "__pycache__" in p.parts or p.suffix in (".pyc", ".html"):
                 continue
             zf.write(p, p.relative_to(ROOT).as_posix())
-    print(OUT, OUT.stat().st_size, "bytes")
+    # stamp script/style URLs so browsers never pair a new page with a cached old script
+    import hashlib, re
+    stamp = hashlib.sha1(OUT.read_bytes() + (ROOT / "app" / "app.js").read_bytes() + (ROOT / "app" / "style.css").read_bytes()).hexdigest()[:10]
+    index = ROOT / "app" / "index.html"
+    html = index.read_text(encoding="utf-8")
+    html = re.sub(r'(href="style\.css)(\?v=[0-9a-f]+)?"', rf'\1?v={stamp}"', html)
+    html = re.sub(r'(src="app\.js)(\?v=[0-9a-f]+)?"', rf'\1?v={stamp}"', html)
+    index.write_text(html, encoding="utf-8")
+    print(OUT, OUT.stat().st_size, "bytes; stamp", stamp)
 
 
 if __name__ == "__main__":
