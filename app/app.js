@@ -374,11 +374,11 @@
   $('lift').addEventListener('input', e => { V.P.lift = parseFloat(e.target.value); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); scheduleVerdict(); });
   $('touch').addEventListener('click', () => { if (!isFinite(lastLow)) return; $('lift').value = (V.P.lift - lastLow).toFixed(3); $('lift').dispatchEvent(new Event('input')); });
   const FIT_HINTS = {
-    off: 'Nothing is adjusted; set the lift yourself.',
-    floor: 'One constant lift for the whole clip, chosen so the measured part just touches at the moment it is lowest. The motion is unchanged.',
-    first: 'One constant lift, chosen so the measured part touches in the first frame. For clips that start standing.',
-    flat: 'One constant lift, chosen so the measured part touches at the moment a foot\'s sole is closest to level. A rigid foot is nearest to real contact when it is flat.',
-    plant: 'Recomputes the pelvis height from this avatar\'s own legs whenever a foot is down, so the measured part touches at every such moment. Changes the motion.',
+    off: 'Nothing is adjusted; set the lift yourself. The choice above still drives the clearance readout and the verdict.',
+    floor: 'One constant lift for the whole clip, chosen so the part measured above just touches at the moment it is lowest. The motion is unchanged.',
+    first: 'One constant lift, chosen so the part measured above touches in the first frame. For clips that start standing.',
+    flat: 'One constant lift, chosen so the part measured above touches at the moment a foot\'s sole is closest to level. A rigid foot is nearest to real contact when it is flat.',
+    plant: 'Recomputes the pelvis height from this avatar\'s own legs whenever a foot is down, so the part measured above touches at every such moment. Changes the motion.',
   };
   const REF_HINTS = {
     all: 'Every vertex of the avatar (joints and bone ends on the stick figure), toes included: what you see.',
