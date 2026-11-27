@@ -100,13 +100,14 @@ def model_from_skinned(model, label: str = "", max_points: int = 4000) -> Model:
     stride = max(1, total // max_points)
     world_rot: list = []
     nodes: list[Node] = []
+    limbs = aw_names.assign_limbs([n.name for n in model.nodes])
     for i, n in enumerate(model.nodes):
         m = n.matrix
         rot = _quat_from_rowmajor3(m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10])
         frame = world_rot[n.parent] if n.parent is not None else Q.IDENTITY
         world_rot.append(Q.mul(frame, rot))
         nodes.append(Node(name=n.name, parent=n.parent, rest_pos=(m[3], m[7], m[11]), rest_rot=rot,
-                          limb=aw_names.to_classic(n.name), points=pts[i][::stride], frame=frame))
+                          limb=limbs[i], points=pts[i][::stride], frame=frame))
     lo, hi = model.bbox()
     out = Model(nodes=nodes, floor_y=0.0, height_m=hi[1] - lo[1], label=label or "skinned")
     out.floor_y = min(p[1] for p in _world_points(out, None, 0))

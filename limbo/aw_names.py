@@ -130,6 +130,38 @@ def to_classic(name: str) -> str | None:
     return None
 
 
+def name_rank(name: str) -> int:
+    """How directly a name spells its limb: 0 classic or aw_classic, 1 a CAV/DX spelling,
+    2 an alternative name (spine1, hips, ...). Lower wins when two bones claim one limb."""
+    n = name.strip().lower().replace(" ", "").replace("-", "_")
+    c = to_classic(name)
+    if c is None:
+        return 9
+    if n == c or n == "aw_" + c:
+        return 0
+    if n in _EXTRA_ALIASES or n[3:] in _EXTRA_ALIASES:
+        return 2
+    return 1
+
+
+def assign_limbs(names) -> list:
+    """For bone names in file order: the classic limb each one drives, or None. When several
+    bones map to one limb, only the most direct spelling gets it (aw_back2 over spine2), first
+    in file order on a tie, like a viewer that looks the limb up by name."""
+    best: dict = {}
+    for i, nm in enumerate(names):
+        c = to_classic(nm)
+        if c is None:
+            continue
+        r = name_rank(nm)
+        if c not in best or r < best[c][0]:
+            best[c] = (r, i)
+    out = [None] * len(names)
+    for c, (_, i) in best.items():
+        out[i] = c
+    return out
+
+
 _KNOWN_CLASSIC = set(CLASSIC_ORDER) | set(TAG_TO_CLASSIC.values()) | {
     "lfcheek", "rtcheek", "lfbrow", "rtbrow", "lfbrowouter", "rtbrowouter",
     "lfliplower", "rtliplower", "lflipupper", "rtlipupper", "lflid", "rtlid",

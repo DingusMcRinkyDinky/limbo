@@ -94,11 +94,12 @@ def _skinned_json(model, max_measure_points: int = 4000) -> dict:
     per-bone measuring points (each vertex rigidly on its heaviest bone) for the floor tests."""
     from .xmodel import mat_point, transpose
     clumps = []
+    limbs = aw_names.assign_limbs([n.name for n in model.nodes])
     for i, n in enumerate(model.nodes):
         m = transpose(n.matrix)                     # row-vector form, translation in m[12..14]
         m = [round(v, 6) for v in m]
         m[12], m[13], m[14] = round(m[12] / 10.0, 6), round(m[13] / 10.0, 6), round(m[14] / 10.0, 6)
-        clumps.append({"id": i, "parent": n.parent, "tag": None, "classic": aw_names.to_classic(n.name), "name": n.name,
+        clumps.append({"id": i, "parent": n.parent, "tag": None, "classic": limbs[i], "name": n.name,
                        "matrix": m, "positions": [], "indices": [], "colors": [], "measure": []})
     holders = model.mesh_nodes()
     skins = []

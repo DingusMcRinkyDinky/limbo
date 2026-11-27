@@ -155,3 +155,12 @@ def test_every_skinned_avatar_faces_forward_with_left_at_plus_x(name):
     else:                                                                  # two legs: toes ahead of the ankles
         assert p["lftoes"][2] > p["lfankle"][2]
     assert p["lfhip"][0] > 0
+
+
+def test_exact_bone_name_wins_over_an_alias():
+    from limbo import aw_names
+    names = ["aw_pelvis", "aw_back", "spine1", "spine2", "aw_back2", "Hips"]
+    assert aw_names.assign_limbs(names) == ["pelvis", "back", None, None, "back2", None]
+    from limbo.avatar import load_avatar
+    av = load_avatar(BUNDLED / "ocm_sile_oblhorse.zip")
+    assert av.model.nodes[av.limb_nodes()["back2"]].name == "aw_back2"

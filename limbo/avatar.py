@@ -50,9 +50,8 @@ class Avatar:
                 if limb and limb not in out:
                     out[limb] = c
         else:
-            for i, n in enumerate(self.model.nodes):
-                limb = aw_names.to_classic(n.name)
-                if limb and limb not in out:
+            for i, limb in enumerate(aw_names.assign_limbs([n.name for n in self.model.nodes])):
+                if limb:
                     out[limb] = i
         return out
 
