@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="c0b2af9865">
+<meta name="limbo-build" content="d0c181a158">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=c0b2af9865">
+<link rel="stylesheet" href="style.css?v=d0c181a158">
 </head>
 <body>
 <div id="app">
@@ -73,7 +73,7 @@
       <button data-view="front">front</button><button data-view="side">side</button><button data-view="top">top</button><button data-view="feet">feet</button><button data-view="reset">reset</button>
     </div>
     <div id="limb-panel" class="floatpanel" hidden>
-      <div class="fp-head" id="lp-drag" title="drag to move"><span>Adjust a limb</span><button id="lp-close" class="linkbtn" title="close (the adjustments stay)">close</button></div>
+      <div class="fp-head" id="lp-drag" title="drag to move"><span>Adjust a limb</span><span><button id="lp-orig" class="linkbtn" aria-pressed="false" title="show the clip without the limb adjustments (saving always includes them)">show original</button><button id="lp-close" class="linkbtn" title="close (the adjustments stay)">close</button></span></div>
       <p class="sentence"><b id="lp-name"></b><label class="lp-both" id="lp-both-label"><input type="checkbox" id="lp-both" checked> and its mirror, <span id="lp-mirror"></span>,</label>
         moves <input id="lp-f" type="range" min="0" max="2" step="0.01" value="1"> <input id="lp-fv" class="word num" type="number" min="0" max="3" step="0.05" value="1"> times as far, around its
         <select id="lp-about" class="word"><option value="avg">average pose</option><option value="rest">standing pose</option></select>.
@@ -130,6 +130,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=c0b2af9865"></script>
+<script src="app.js?v=d0c181a158"></script>
 </body>
 </html>

@@ -144,8 +144,8 @@
       }
     }
     function qOfKey(k) { return new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(k[1], k[2], k[3]).normalize(), k[4] * Math.PI / 180); }
-    function scaleRot(classic, q) {
-      const a = P.limbAdj[classic]; if (!a || Math.abs(a.f - 1) < 1e-6) return q;
+    function scaleRot(classic, q, forSave = false) {
+      const a = P.limbAdj[classic]; if (!a || Math.abs(a.f - 1) < 1e-6 || (P.showOriginal && !forSave)) return q;
       const ref = a.about === 'rest' ? new THREE.Quaternion() : (meanQ[classic] || new THREE.Quaternion());
       const d = ref.clone().invert().multiply(q); if (d.w < 0) { d.x = -d.x; d.y = -d.y; d.z = -d.z; d.w = -d.w; }
       const ang = 2 * Math.acos(Math.min(1, d.w)), sn = Math.sqrt(Math.max(0, 1 - d.w * d.w));
@@ -371,7 +371,7 @@
       const hs = P.heightScale;
       return D.seq.limbs.map(l => ({ name: l.name, classic: l.classic, keys: l.keys.map(k => {
         if (P.limbAdj[l.classic]) {   // bake the limb's motion scaling into the key
-          const q = scaleRot(l.classic, qOfKey(k)).normalize(), sn = Math.sqrt(Math.max(0, 1 - q.w * q.w)), sg = q.w < 0 ? -1 : 1;
+          const q = scaleRot(l.classic, qOfKey(k), true).normalize(), sn = Math.sqrt(Math.max(0, 1 - q.w * q.w)), sg = q.w < 0 ? -1 : 1;
           const ang = 2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI;
           k = sn < 1e-9 ? [k[0], 0, 1, 0, 0, k[5], k[6], k[7]] : [k[0], sg * q.x / sn, sg * q.y / sn, sg * q.z / sn, ang, k[5], k[6], k[7]];
         }
@@ -550,6 +550,11 @@
   $('lp-both').addEventListener('change', () => setLimb(parseFloat($('lp-fv').value) || 1, $('lp-about').value));
   $('lp-reset').addEventListener('click', () => { $('lp-f').value = 1; $('lp-fv').value = '1.00'; setLimb(1, $('lp-about').value); });
   $('lp-close').addEventListener('click', () => selectLimb(null));
+  $('lp-orig').addEventListener('click', e => {
+    V.P.showOriginal = !V.P.showOriginal; e.target.setAttribute('aria-pressed', String(V.P.showOriginal));
+    e.target.textContent = V.P.showOriginal ? 'showing original' : 'show original';
+    resetWorst(); if (plantOn()) computePlant(); scheduleVerdict();
+  });
   (() => {   // drag the panel by its header
     const lp = $('limb-panel'), h = $('lp-drag'); let d = null;
     h.addEventListener('pointerdown', e => { if (e.target.tagName === 'BUTTON') return; d = { x: e.clientX - lp.offsetLeft, y: e.clientY - lp.offsetTop }; h.setPointerCapture(e.pointerId); });
@@ -826,7 +831,7 @@
     if (travel) { (D.notes = D.notes || []).push('Locked in place automatically: the pelvis travels ' + travel.net.toFixed(2) + ' m in one direction over the clip (a travelling animation). Untick "lock in place" to see it travel.'); $('notes').textContent = D.notes.join('\n'); }
     $('cap-aw').textContent = D.avatar ? (($('avatar-select').selectedOptions[0] || {}).textContent || S.avatars[S.avatarId].name) : 'stick figure';
     $('save').disabled = false; $('step-fit').classList.add('done');
-    selectLimb(null); renderLimbList();
+    selectLimb(null); renderLimbList(); V.P.showOriginal = false; $('lp-orig').setAttribute('aria-pressed', 'false'); $('lp-orig').textContent = 'show original';
     t = 0; resetRange(); resetWorst(); applyAuto(); setTimeout(() => { sequenceVerdict(); computeHint(); }, 60);
   }
 
