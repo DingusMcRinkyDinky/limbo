@@ -387,7 +387,9 @@
     if (!V.D) return;
     if (!plantOn()) { V.P.plantCurve = null; V.P.srcBob = 1; setBobEnabled(V.pelvisMoves); return; }
     V.P.plantCurve = null;
-    const savedPart = V.P.part, savedMeasure = V.P.measure; V.P.part = V.P.plantPart; V.P.measure = V.P.plantMeasure;   // plant as the snapping sentence says
+    // plant exactly as the snapping sentence says; the Skip sentence's words must not leak in
+    const savedPart = V.P.part, savedMeasure = V.P.measure, savedExtreme = V.P.extreme;
+    V.P.part = V.P.plantPart; V.P.measure = V.P.plantMeasure; V.P.extreme = 'lowest';
     const n = V.P.PLANT_N, dur = V.duration;
     const useSrc = V.hasSource;
     if (useSrc) {  // fit the source figure's own amplitude so its stance plateaus sit at the minimum
@@ -413,7 +415,7 @@
       let t0 = prev, t1 = next; if (prev > i) t0 -= n; if (next < i) t1 += n;
       const u = t1 > t0 ? (i - t0) / (t1 - t0) : 0; curve[i] = need[prev] + (need[next] - need[prev]) * u;
     }
-    V.P.plantCurve = curve; V.P.part = savedPart; V.P.measure = savedMeasure; V.update(t);
+    V.P.plantCurve = curve; V.P.part = savedPart; V.P.measure = savedMeasure; V.P.extreme = savedExtreme; V.update(t);
     setBobEnabled(idx.length < n + 1 && V.pelvisMoves);
   }
   function setBobEnabled(on) { $('bob').disabled = !on; $('usehint').disabled = !on; $('bob').title = on ? '' : 'no effect here: no up-and-down motion, or planting covers the whole clip'; }
