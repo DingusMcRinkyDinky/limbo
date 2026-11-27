@@ -142,3 +142,16 @@ def test_ocm_directx_sit_reads_as_a_sit():
     k = anim.limb("aw_lfhip").keys[len(anim.limb("aw_lfhip").keys) // 2]
     thigh = Q.rotate(Q.from_axis_angle(k.axis, math.radians(k.angle_deg)), (0, -1, 0))
     assert thigh[2] > 0.8          # forward (+z), nearly horizontal
+
+
+@pytest.mark.parametrize("name", ["sile_abby.zip", "ocm_shadowgirl1.zip", "ocm_sile_oblhorse.zip", "ocm_sile_cat.zip"])
+def test_every_skinned_avatar_faces_forward_with_left_at_plus_x(name):
+    """Official files (Assimp dumps) and DirectX exports from other tools end up the same way round."""
+    from limbo.avatar import load_avatar
+    p = load_avatar(BUNDLED / name).limb_pivots()
+    head = p.get("head") or p.get("neck")
+    if abs(head[2] - p["pelvis"][2]) > abs(head[1] - p["pelvis"][1]):      # four legs: head ahead
+        assert head[2] > p["pelvis"][2]
+    else:                                                                  # two legs: toes ahead of the ankles
+        assert p["lftoes"][2] > p["lfankle"][2]
+    assert p["lfhip"][0] > 0

@@ -638,7 +638,43 @@ def _x_to_model(px: _XParser, name: str) -> SkinnedModel:
         add_meshes(fmeshes, i + root_offset)
     if px.global_meshes:
         add_meshes(px.global_meshes, 0)
-    return SkinnedModel(nodes=nodes, meshes=meshes, colors=colors, source=name or "x")
+    model = SkinnedModel(nodes=nodes, meshes=meshes, colors=colors, source=name or "x")
+    if _faces_backwards(model):
+        # Not every .x is stored like the official ones: DeltaWorldsTools / Blender / Ultimate
+        # Unwrap3D exports (the OCM avatars) already face +Z with the left side at +X, and the
+        # mirror above would turn them round. Undo it for those (checked on Shadow1, a horse
+        # and a cat with their own sequences: only unmirrored do knees and forelegs bend right).
+        for n in model.nodes:
+            n.matrix = mirror_z(n.matrix)
+        for mesh in model.meshes:
+            mesh.positions = [(x, y, -z) for x, y, z in mesh.positions]
+            mesh.faces = [list(reversed(f)) for f in mesh.faces]
+            for b in mesh.bones:
+                b.offset = mirror_z(b.offset)
+        model.source += " (stored facing forward, not mirrored)"
+    return model
+
+
+def _faces_backwards(model: SkinnedModel) -> bool:
+    """True when the avatar would face -Z: toes behind the ankles, else head behind the pelvis."""
+    from . import aw_names
+    pos = {}
+    for i, n in enumerate(model.nodes):
+        c = aw_names.to_classic(n.name)
+        if c and c not in pos:
+            m = model.world_matrix(i)
+            pos[c] = (m[3], m[7], m[11])
+    h, p = pos.get("head") or pos.get("neck"), pos.get("pelvis")
+    if h and p and abs(h[2] - p[2]) > 0.05 and abs(h[2] - p[2]) > abs(h[1] - p[1]):   # four legs: the head is well ahead
+        return h[2] < p[2]
+    votes = []
+    for side in ("lf", "rt"):
+        a, t = pos.get(side + "ankle"), pos.get(side + "toes")
+        if a and t and abs(t[2] - a[2]) > 0.01:
+            votes.append(t[2] < a[2])
+    if votes:
+        return sum(votes) > len(votes) / 2
+    return False
 
 
 # --- writer (text .x), for tests and export ----------------------------------------------
