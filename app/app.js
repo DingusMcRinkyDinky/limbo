@@ -76,7 +76,10 @@
     renderer.domElement.addEventListener('pointerup', e => {
       if (press && e.button === 0) {
         const far = Math.max(press.moved, Math.hypot(e.clientX - press.x, e.clientY - press.y));
-        if (far <= 4 && performance.now() - press.t < 350) $('play').click();
+        if (far <= 4 && performance.now() - press.t < 350) {
+          const hit = pickJoint(e.clientX, e.clientY);
+          if (hit) window.dispatchEvent(new CustomEvent('limbo-pick', { detail: hit })); else $('play').click();
+        }
       }
       press = null;
     });
@@ -125,11 +128,34 @@
     const rowMajorToMatrix4 = (m) => new THREE.Matrix4().set(m[0], m[4], m[8], m[12], m[1], m[5], m[9], m[13], m[2], m[6], m[10], m[14], m[3], m[7], m[11], m[15]);
 
     // figures
-    let D = null, srcRoot = null, awRoot = null, slNodes = {}, awNodes = {}, seqByClassic = {}, pelvisMeanY = 0, srcPelvisMeanZ = 0, hasAvatar = false, duration = 1;
+    let D = null, srcRoot = null, awRoot = null, slNodes = {}, awNodes = {}, seqByClassic = {}, meanQ = {}, jointMarks = [], boneLines = null, jointParent = {}, pelvisMeanY = 0, srcPelvisMeanZ = 0, hasAvatar = false, duration = 1;
     const jointGeom = new THREE.SphereGeometry(0.018, 10, 8);
+    const jointDotGeom = new THREE.SphereGeometry(1, 12, 9);
+    const jointMat = new THREE.MeshBasicMaterial({ color: 0xf2b134, depthTest: false, transparent: true, opacity: .95 });
+    function sceneUpdateWorld() { scene.updateMatrixWorld(true); }
+    // per-limb motion scaling: the rotation relative to a reference pose (the clip's average, or standing) times f
+    function seqMeans() {
+      meanQ = {};
+      for (const l of D.seq.limbs) {
+        if (!l.keys.length) continue;
+        const acc = new THREE.Vector4(), q0 = qOfKey(l.keys[0]);
+        for (const k of l.keys) { const q = qOfKey(k); const sg = (q.dot(q0) < 0) ? -1 : 1; acc.x += sg * q.x; acc.y += sg * q.y; acc.z += sg * q.z; acc.w += sg * q.w; }
+        meanQ[l.classic] = new THREE.Quaternion(acc.x, acc.y, acc.z, acc.w).normalize();
+      }
+    }
+    function qOfKey(k) { return new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(k[1], k[2], k[3]).normalize(), k[4] * Math.PI / 180); }
+    function scaleRot(classic, q) {
+      const a = P.limbAdj[classic]; if (!a || Math.abs(a.f - 1) < 1e-6) return q;
+      const ref = a.about === 'rest' ? new THREE.Quaternion() : (meanQ[classic] || new THREE.Quaternion());
+      const d = ref.clone().invert().multiply(q); if (d.w < 0) { d.x = -d.x; d.y = -d.y; d.z = -d.z; d.w = -d.w; }
+      const ang = 2 * Math.acos(Math.min(1, d.w)), sn = Math.sqrt(Math.max(0, 1 - d.w * d.w));
+      if (sn < 1e-9) return q;
+      const d2 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(d.x / sn, d.y / sn, d.z / sn), ang * a.f);
+      return ref.clone().multiply(d2);
+    }
     const slMat = new THREE.MeshStandardMaterial({ color: 0x3fb8af, emissive: 0x0f3b38 }), slLine = new THREE.LineBasicMaterial({ color: 0x3fb8af });
     const awMat = new THREE.MeshStandardMaterial({ color: 0xf2b134, emissive: 0x4a3410 }), awLine = new THREE.LineBasicMaterial({ color: 0xf2b134 });
-    const P = { bob: 1, lift: 0, liftActive: true, srcBob: 1, heightScale: 1, plantCurve: null, PLANT_N: 70, turn: false, lock: false };
+    const P = { bob: 1, lift: 0, liftActive: true, srcBob: 1, heightScale: 1, plantCurve: null, PLANT_N: 70, turn: false, lock: false, limbAdj: {}, selected: null, jointsOnly: false };
     function dispose(root) { if (!root) return; root.traverse(o => { if (o.geometry && o.geometry !== jointGeom) o.geometry.dispose(); }); scene.remove(root); }
 
     function load(data) {
@@ -199,11 +225,25 @@
         awRoot.userData.floor = 0;
       }
       awRoot.add(Object.assign(new THREE.AxesHelper(0.3), { userData: { isAxes: true } }));
+      // joint dots (clickable) and the lines between them; drawn on top of the surface
+      jointMarks = []; jointParent = {};
+      sceneUpdateWorld();
+      const hgt = (D.avatar && D.avatar.height_m) || 1.76, rWorld = Math.max(0.006, hgt * 0.011);
+      for (const [classic, g] of Object.entries(awNodes)) {
+        const ws = new THREE.Vector3(); g.getWorldScale(ws);
+        const m = new THREE.Mesh(jointDotGeom, jointMat.clone()); m.scale.setScalar(rWorld / (ws.x || 1)); m.renderOrder = 10;
+        m.userData = { isJoint: true, classic, noMeasure: true }; g.add(m); jointMarks.push(m);
+        let p = g.parent; while (p && p !== awRoot && !Object.values(awNodes).includes(p)) p = p.parent;
+        jointParent[classic] = (p && p !== awRoot) ? Object.keys(awNodes).find(k => awNodes[k] === p) : null;
+      }
+      boneLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xf2b134, depthTest: false, transparent: true, opacity: .9 }));
+      boneLines.renderOrder = 9; boneLines.userData.noMeasure = true; boneLines.frustumCulled = false; scene.add(boneLines);
+      seqMeans();
       // mark the two foot subtrees so the floor can be measured against the standing foot
       for (const [limb, side] of [['lfankle', 'L'], ['rtankle', 'R']]) { const g = awNodes[limb]; if (g) g.traverse(o => { o.userData.foot = side; }); }
       seqByClassic = {}; for (const l of D.seq.limbs) seqByClassic[l.classic] = l;
       const pl = seqByClassic['pelvis']; pelvisMeanY = (pl && pl.keys.length) ? pl.keys.reduce((a, k) => a + k[6], 0) / pl.keys.length : 0;
-      P.bob = 1; P.lift = 0; P.srcBob = 1; P.heightScale = 1;
+      P.bob = 1; P.lift = 0; P.srcBob = 1; P.heightScale = 1; P.limbAdj = {}; P.selected = null;
       layout();
     }
     function layout() {
@@ -213,7 +253,10 @@
       awRoot.rotation.y = P.turn ? Math.PI : 0;
       const ax = $('axes').checked, bn = $('bones').checked;
       srcRoot.traverse(o => { if (o.userData.isAxes) o.visible = ax; });
-      awRoot.traverse(o => { if (o.userData.isAxes) o.visible = o.userData.pivot ? bn : ax; });
+      awRoot.traverse(o => { if (o.userData.isAxes) o.visible = o.userData.pivot ? (bn && ax) : ax; });
+      P.showJoints = bn; P.jointsOnly = $('skelonly').checked;
+      awRoot.traverse(o => { if ((o.isMesh || o.isSkinnedMesh) && !o.userData.isJoint && o.geometry !== jointGeom) o.visible = !P.jointsOnly; });
+      drawJoints();
     }
     function plantLift(ts) {
       if (!P.plantCurve) return 0;
@@ -231,13 +274,32 @@
       const tms = ts * 1000, unit = hasAvatar ? 0.1 : 1.0;
       for (const [classic, g] of Object.entries(awNodes)) {
         const l = seqByClassic[classic]; if (!l) continue;
-        const s = sampleSeq(l.keys, tms);
+        const s = sampleSeq(l.keys, tms); s.q = scaleRot(classic, s.q);
         if (classic === 'pelvis') { s.p.y = pelvisMeanY + (s.p.y - pelvisMeanY) * P.bob; if (P.lock) { s.p.x = 0; s.p.z = 0; } }
         s.p.multiplyScalar(unit * P.heightScale);
         if (classic === 'pelvis') s.p.y += ((P.liftActive ? P.lift : 0) + plantLift(ts)) * unit;   // under snapping the lift does not apply
         if (hasAvatar) { g.matrix.copy(new THREE.Matrix4().compose(g.userData.restPos.clone().add(s.p), s.q, new THREE.Vector3(1, 1, 1)).multiply(new THREE.Matrix4().extractRotation(g.userData.rest))); }
         else { g.quaternion.copy(s.q); g.position.copy(g.userData.restPos).add(s.p); }
       }
+    }
+    function drawJoints() {   // the lines between joint dots follow the pose; dots ride on their limbs
+      const show = P.showJoints || P.jointsOnly; if (!boneLines) return;
+      boneLines.visible = show; for (const m of jointMarks) { m.visible = show; m.material.color.setHex(m.userData.classic === P.selected ? 0xffffff : (P.limbAdj[m.userData.classic] ? 0x7fd4ff : 0xf2b134)); }
+      if (!show) return;
+      awRoot.updateMatrixWorld(true);
+      const pts = [], a = new THREE.Vector3(), b = new THREE.Vector3();
+      for (const [c, pc] of Object.entries(jointParent)) { if (!pc) continue; awNodes[c].getWorldPosition(a); awNodes[pc].getWorldPosition(b); pts.push(a.x, a.y, a.z, b.x, b.y, b.z); }
+      boneLines.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    }
+    function pickJoint(clientX, clientY, maxPx = 12) {   // nearest joint dot on screen
+      if (!(P.showJoints || P.jointsOnly) || !jointMarks.length) return null;
+      const rect = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let best = null, bd = maxPx;
+      for (const m of jointMarks) {
+        m.getWorldPosition(v); v.project(camera); if (v.z > 1) continue;
+        const x = rect.left + (v.x + 1) / 2 * rect.width, y = rect.top + (1 - v.y) / 2 * rect.height, d = Math.hypot(x - clientX, y - clientY);
+        if (d < bd) { bd = d; best = m.userData.classic; }
+      }
+      return best;
     }
     const _v = new THREE.Vector3();
     function lowestPoint(root) {   // lowest world y of the measured geometry under root, at its current pose
@@ -304,10 +366,15 @@
       return footVal(downFoot);
     }
     const srcLowest = () => lowestOf(srcRoot);
-    function render() { renderer.render(scene, camera); }
+    function render() { drawJoints(); renderer.render(scene, camera); }
     function adjustedLimbs() {
       const hs = P.heightScale;
       return D.seq.limbs.map(l => ({ name: l.name, classic: l.classic, keys: l.keys.map(k => {
+        if (P.limbAdj[l.classic]) {   // bake the limb's motion scaling into the key
+          const q = scaleRot(l.classic, qOfKey(k)).normalize(), sn = Math.sqrt(Math.max(0, 1 - q.w * q.w)), sg = q.w < 0 ? -1 : 1;
+          const ang = 2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI;
+          k = sn < 1e-9 ? [k[0], 0, 1, 0, 0, k[5], k[6], k[7]] : [k[0], sg * q.x / sn, sg * q.y / sn, sg * q.z / sn, ang, k[5], k[6], k[7]];
+        }
         let tx = k[5] * hs, ty = k[6] * hs, tz = k[7] * hs;
         if (l.classic === 'pelvis') { ty = (pelvisMeanY + (k[6] - pelvisMeanY) * P.bob) * hs + (P.liftActive ? P.lift : 0) + plantLift(k[0] / 1000); if (P.lock) { tx = 0; tz = 0; } }
         return [k[0], k[1], k[2], k[3], k[4], tx, ty, tz];
@@ -325,7 +392,14 @@
     }
     function keyTimes() { const s = new Set([0, Math.round(duration * 1000)]); for (const l of D.seq.limbs) for (const k of l.keys) s.add(k[0]); return [...s].sort((a, b) => a - b).map(x => x / 1000); }
     function sample(keys, tms) { return sampleSeq(keys, tms); }
-    return { P, load, layout, update, render, clearance, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
+    function limbNow(classic, tms) {   // tilt forward/back, tilt sideways and turn, degrees, as played (scaling included)
+      const l = seqByClassic[classic]; if (!l || !l.keys.length) return null;
+      const q = scaleRot(classic, sampleSeq(l.keys, tms).q);
+      const e = new THREE.Euler().setFromQuaternion(q, 'ZXY');   // x: about the side-to-side axis, z: about the front-to-back axis, y: about the up axis
+      const d = (r) => r * 180 / Math.PI;
+      return { fwd: -d(e.x), side: d(e.z), turn: d(e.y), total: 2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI };
+    }
+    return { P, load, layout, update, render, clearance, pickJoint, drawJoints, limbNow, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
              get hasSource() { return !!(D && D.source && D.source.duration > 0); }, get pelvisMoves() { const l = seqByClassic['pelvis']; return !!(l && l.keys.some(k => Math.abs(k[6] - pelvisMeanY) > 1e-4)); } };
   })();
 
@@ -344,6 +418,10 @@
     $('playhead').style.left = (t / dur * 100) + '%';
     $('time').textContent = String(Math.round(t * 1000)).padStart(5, ' ') + ' / ' + Math.round(dur * 1000) + ' ms';
     V.layout(); V.update(t);
+    if (V.P.selected && !$('limb-panel').hidden) {
+      const n = V.limbNow(V.P.selected, t * 1000), f = (x) => (x >= 0 ? '+' : '\u2212') + Math.abs(x).toFixed(1).padStart(4, ' ') + '°';
+      $('lp-now').textContent = n ? `At ${Math.round(t * 1000)} ms: tilted ${f(n.fwd)} forward, ${f(n.side)} to its left, turned ${f(n.turn)}; ${n.total.toFixed(1)}° from standing.` : 'This limb has no keys in the clip.';
+    }
     const c = V.clearance();
     if (isFinite(c)) { worstLow = Math.min(worstLow, c); worstHigh = Math.max(worstHigh, c);
     }
@@ -442,7 +520,44 @@
     });
     return { limbs: out, duration_ms: bms - ams };
   }
-  window.limboDebug = { V, state: S, seek: (ts) => seek(ts), range: R, setEdge };   // for troubleshooting from the console
+  // ------------------------------------------------------------------ limb panel: scale how far one limb moves
+  const mirrorOf = (c) => c.startsWith('lf') ? 'rt' + c.slice(2) : (c.startsWith('rt') ? 'lf' + c.slice(2) : null);
+  function selectLimb(c) {
+    V.P.selected = c; const lp = $('limb-panel'); lp.hidden = !c; if (!c) { V.drawJoints(); return; }
+    const a = V.P.limbAdj[c] || { f: 1, about: 'avg' }, mir = mirrorOf(c), hasMir = mir && V.limbs.includes(mir);
+    $('lp-name').textContent = c; $('lp-both-label').hidden = !hasMir; $('lp-mirror').textContent = mir || '';
+    if (hasMir) $('lp-both').checked = !V.P.limbAdj[c] || !!V.P.limbAdj[mir] === !!V.P.limbAdj[c];
+    $('lp-f').value = a.f; $('lp-fv').value = a.f.toFixed(2); $('lp-about').value = a.about;
+    renderLimbList(); V.drawJoints();
+  }
+  function setLimb(f, about) {
+    const c = V.P.selected; if (!c) return;
+    const targets = [c]; const mir = mirrorOf(c); if (mir && V.limbs.includes(mir) && $('lp-both').checked) targets.push(mir);
+    for (const x of targets) { if (Math.abs(f - 1) < 1e-6) delete V.P.limbAdj[x]; else V.P.limbAdj[x] = { f, about }; }
+    renderLimbList(); V.drawJoints(); resetWorst(); justSet = false;
+    if (plantOn()) computePlant(); scheduleVerdict(); scheduleHint();
+  }
+  function renderLimbList() {
+    const el = $('lp-list'); el.innerHTML = '';
+    const items = Object.entries(V.P.limbAdj); if (!items.length) return;
+    el.append('Adjusted:');
+    for (const [c, a] of items) { const b = document.createElement('button'); b.textContent = `${c} ×${a.f.toFixed(2)}${a.about === 'rest' ? ' (standing)' : ''}`; if (c === V.P.selected) b.className = 'on'; b.onclick = () => selectLimb(c); el.append(b); }
+  }
+  window.addEventListener('limbo-pick', e => selectLimb(e.detail));
+  $('lp-f').addEventListener('input', e => { const f = parseFloat(e.target.value); $('lp-fv').value = f.toFixed(2); setLimb(f, $('lp-about').value); });
+  $('lp-fv').addEventListener('change', e => { const f = Math.max(0, parseFloat(e.target.value) || 0); $('lp-f').value = Math.min(2, f); setLimb(f, $('lp-about').value); });
+  $('lp-about').addEventListener('change', () => setLimb(parseFloat($('lp-fv').value) || 1, $('lp-about').value));
+  $('lp-both').addEventListener('change', () => setLimb(parseFloat($('lp-fv').value) || 1, $('lp-about').value));
+  $('lp-reset').addEventListener('click', () => { $('lp-f').value = 1; $('lp-fv').value = '1.00'; setLimb(1, $('lp-about').value); });
+  $('lp-close').addEventListener('click', () => selectLimb(null));
+  (() => {   // drag the panel by its header
+    const lp = $('limb-panel'), h = $('lp-drag'); let d = null;
+    h.addEventListener('pointerdown', e => { if (e.target.tagName === 'BUTTON') return; d = { x: e.clientX - lp.offsetLeft, y: e.clientY - lp.offsetTop }; h.setPointerCapture(e.pointerId); });
+    h.addEventListener('pointermove', e => { if (!d) return; const st = $('stage').getBoundingClientRect();
+      lp.style.left = Math.min(Math.max(0, e.clientX - d.x), st.width - lp.offsetWidth) + 'px'; lp.style.top = Math.min(Math.max(0, e.clientY - d.y), st.height - 60) + 'px'; });
+    h.addEventListener('pointerup', () => { d = null; });
+  })();
+  window.limboDebug = { V, state: S, seek: (ts) => seek(ts), range: R, setEdge, selectLimb, setLimb };   // for troubleshooting from the console
   function resetWorst() { worstLow = Infinity; worstHigh = -Infinity; }
   const pillValue = (id) => { const b = document.querySelector('#' + id + ' button[aria-pressed="true"]'); return b ? b.dataset.value : null; };
   function setPill(id, value) { document.querySelectorAll('#' + id + ' button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === value))); }
@@ -632,7 +747,7 @@
   $('play').addEventListener('click', () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; });
 
   $('speed').addEventListener('input', e => { speed = parseFloat(e.target.value); $('speedv').textContent = speed.toFixed(1) + 'x'; });
-  for (const id of ['overlay', 'axes', 'bones']) $(id).addEventListener('change', () => V.layout());
+  for (const id of ['overlay', 'axes', 'bones', 'skelonly']) $(id).addEventListener('change', () => V.layout());
   $('turn').addEventListener('change', e => { V.P.turn = e.target.checked; V.layout(); });
   $('lock').addEventListener('change', e => { V.P.lock = e.target.checked; resetWorst(); scheduleVerdict(); });
   const heightEl = $('height');
@@ -711,6 +826,7 @@
     if (travel) { (D.notes = D.notes || []).push('Locked in place automatically: the pelvis travels ' + travel.net.toFixed(2) + ' m in one direction over the clip (a travelling animation). Untick "lock in place" to see it travel.'); $('notes').textContent = D.notes.join('\n'); }
     $('cap-aw').textContent = D.avatar ? (($('avatar-select').selectedOptions[0] || {}).textContent || S.avatars[S.avatarId].name) : 'stick figure';
     $('save').disabled = false; $('step-fit').classList.add('done');
+    selectLimb(null); renderLimbList();
     t = 0; resetRange(); resetWorst(); applyAuto(); setTimeout(() => { sequenceVerdict(); computeHint(); }, 60);
   }
 
@@ -843,7 +959,7 @@
   $('save').addEventListener('click', async () => {
     if (!V.D) return;
     const fmt = $('fmt').value, stem = (V.D.title || 'animation').replace(/[^A-Za-z0-9_.-]+/g, '_');
-    const comment = 'limbo: height ' + parseFloat(heightEl.value).toFixed(2) + ' m, bounce x' + V.P.bob.toFixed(2) + ', lift ' + V.P.lift.toFixed(3) + ' m' + (isAuto() ? ', feet kept on the floor' : '') + (V.P.lock ? ', locked in place' : '');
+    const comment = 'limbo: height ' + parseFloat(heightEl.value).toFixed(2) + ' m, bounce x' + V.P.bob.toFixed(2) + ', lift ' + V.P.lift.toFixed(3) + ' m' + (isAuto() ? ', feet kept on the floor' : '') + (V.P.lock ? ', locked in place' : '') + (Object.keys(V.P.limbAdj).length ? ', limb motion ' + Object.entries(V.P.limbAdj).map(([c, a]) => c + ' x' + a.f.toFixed(2) + (a.about === 'rest' ? ' (standing)' : '')).join(' ') : '');
     try {
       const w = await python(); status('Writing…');
       const cut = cropLimbs(V.adjustedLimbs(), R.a, rangeEnd());

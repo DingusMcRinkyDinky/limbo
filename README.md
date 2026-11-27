@@ -38,6 +38,12 @@ time, or type the times). Saving cuts the clip there, with exact keys at the cut
 time starting at 0; the line under the track says how far the pose jumps where the
 loop restarts. A click on the view starts and stops playback; a drag turns the camera.
 
+Ticking "joints" shows a dot on every limb's joint ("joints only" hides the surface).
+Clicking a dot opens a small panel over the view: the limb (and, ticked by default, its
+mirror) moves [×0.6] times as far around its average or standing pose, with its
+rotation at the current moment shown live. Adjusted limbs are listed in the panel,
+drawn in blue, and baked into the saved file.
+
 Nothing is dropped between the two worlds: Second Life joints without a limb on
 the avatar (fingers, face, chest and collars when the avatar lacks them) travel in
 the `.seq` under their Second Life names, which Active Worlds ignores, and come back

@@ -176,3 +176,16 @@ button.small { padding: 2px 9px; font-size: 12px; }
 #seam.jump { color: #f0c36a; }
 .linkbtn { background: none; border: 0; padding: 0 0 0 10px; color: var(--muted); text-decoration: underline dotted; cursor: pointer; font: inherit; }
 .linkbtn:hover { color: var(--fg); }
+
+/* floating limb panel */
+.floatpanel { position: absolute; top: 56px; left: 14px; z-index: 5; width: min(430px, calc(100% - 28px)); background: rgba(27,34,48,.96); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: 13px; }
+.fp-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); cursor: move; user-select: none; color: var(--muted); }
+.floatpanel .sentence { margin: 8px 10px; line-height: 2; }
+.floatpanel #lp-name { color: var(--aw); }
+.floatpanel #lp-f { width: 120px; vertical-align: middle; }
+.floatpanel input.num { width: 8ch; }
+#lp-list { padding: 0 10px 8px; display: flex; flex-wrap: wrap; gap: 6px; color: var(--muted); font-size: 12px; }
+#lp-list:empty { display: none; }
+#lp-list button { background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; color: var(--fg); font-size: 12px; cursor: pointer; }
+#lp-list button.on { border-color: var(--aw); }
+#lp-now { margin: 0 10px 8px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
