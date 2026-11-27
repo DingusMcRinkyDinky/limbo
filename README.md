@@ -40,8 +40,10 @@ loop restarts. A click on the view starts and stops playback; a drag turns the c
 
 Ticking "joints" shows a dot on every limb's joint ("joints only" hides the surface).
 Clicking a dot opens a small panel over the view: the limb (and, ticked by default, its
-mirror) moves [×0.6] times as far around its average or standing pose, with its
-rotation at the current moment shown live. Adjusted limbs are listed in the panel,
+mirror, with left and right reversed) turns [×0.6] times as far around its average or
+standing pose, then tilted by fixed angles; and moves [×1] times as far around its average
+or standing place, then shifted by fixed centimetres. Its rotation and position at the
+current moment are shown live; "show original" flips the view to the unadjusted clip. Adjusted limbs are listed in the panel,
 drawn in blue, and baked into the saved file.
 
 Nothing is dropped between the two worlds: Second Life joints without a limb on

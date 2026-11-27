@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="d0c181a158">
+<meta name="limbo-build" content="2e2dd9d21c">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=d0c181a158">
+<link rel="stylesheet" href="style.css?v=2e2dd9d21c">
 </head>
 <body>
 <div id="app">
@@ -74,11 +74,18 @@
     </div>
     <div id="limb-panel" class="floatpanel" hidden>
       <div class="fp-head" id="lp-drag" title="drag to move"><span>Adjust a limb</span><span><button id="lp-orig" class="linkbtn" aria-pressed="false" title="show the clip without the limb adjustments (saving always includes them)">show original</button><button id="lp-close" class="linkbtn" title="close (the adjustments stay)">close</button></span></div>
-      <p class="sentence"><b id="lp-name"></b><label class="lp-both" id="lp-both-label"><input type="checkbox" id="lp-both" checked> and its mirror, <span id="lp-mirror"></span>,</label>
-        moves <input id="lp-f" type="range" min="0" max="2" step="0.01" value="1"> <input id="lp-fv" class="word num" type="number" min="0" max="3" step="0.05" value="1"> times as far, around its
-        <select id="lp-about" class="word"><option value="avg">average pose</option><option value="rest">standing pose</option></select>.
-        <button id="lp-reset" class="linkbtn">reset</button></p>
+      <p class="sentence"><b id="lp-name"></b><label class="lp-both" id="lp-both-label"><input type="checkbox" id="lp-both" checked> and its mirror, <span id="lp-mirror"></span>, mirrored</label>
+        <button id="lp-reset" class="linkbtn" title="undo every adjustment of this limb">reset</button></p>
+      <p class="sentence">Turns <input id="lp-f" type="range" min="0" max="2" step="0.01" value="1"> <input id="lp-fv" class="word num" type="number" min="0" max="5" step="0.05" value="1"> times as far around its
+        <select id="lp-about" class="word"><option value="avg">average pose</option><option value="rest">standing pose</option></select>,
+        then tilted <input id="lp-rf" class="word num" type="number" step="1" value="0">° forward,
+        <input id="lp-rs" class="word num" type="number" step="1" value="0">° to the left and turned <input id="lp-rt" class="word num" type="number" step="1" value="0">°.</p>
       <p id="lp-now" title="the limb's rotation at this moment, relative to its standing pose, in the avatar's own directions"></p>
+      <p class="sentence">Moves <input id="lp-tf" class="word num" type="number" min="0" max="5" step="0.05" value="1"> times as far around its
+        <select id="lp-tabout" class="word"><option value="avg">average place</option><option value="rest">standing place</option></select>,
+        then shifted <input id="lp-px" class="word num" type="number" step="0.5" value="0"> cm to the left,
+        <input id="lp-py" class="word num" type="number" step="0.5" value="0"> cm up and <input id="lp-pz" class="word num" type="number" step="0.5" value="0"> cm forward.</p>
+      <p id="lp-pnow" title="the limb's position at this moment, relative to its standing place, in the avatar's own directions"></p>
       <div id="lp-list"></div>
     </div>
     <div id="captions"><span class="sl" id="cap-sl"></span><span class="aw" id="cap-aw"></span></div>
@@ -130,6 +137,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=d0c181a158"></script>
+<script src="app.js?v=2e2dd9d21c"></script>
 </body>
 </html>
