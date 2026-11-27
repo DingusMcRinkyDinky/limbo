@@ -147,7 +147,8 @@
     function qOfKey(k) { return new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(k[1], k[2], k[3]).normalize(), k[4] * Math.PI / 180); }
     // per-limb adjustments: rotation scaled around a reference pose, then a fixed tilt; position likewise
     const offsetQ = (r) => new THREE.Quaternion().setFromEuler(new THREE.Euler(-r[0] * Math.PI / 180, r[2] * Math.PI / 180, r[1] * Math.PI / 180, 'ZXY'));
-    function scaleRot(classic, q, forSave = false) {
+    const fade = (d, w) => (d >= w ? 0 : 0.5 * (1 + Math.cos(Math.PI * d / w)));   // 1 at the moment, 0 at ±w
+    function scaleRot(classic, q, forSave = false, tms = null) {
       const a = P.limbAdj[classic]; if (!a || (P.showOriginal && !forSave)) return q;
       let out = q;
       if (Math.abs(a.f - 1) > 1e-6) {
@@ -157,6 +158,10 @@
         if (sn > 1e-9) out = ref.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(d.x / sn, d.y / sn, d.z / sn), ang * a.f));
       }
       if (a.rot && (a.rot[0] || a.rot[1] || a.rot[2])) out = offsetQ(a.rot).multiply(out);
+      if (a.nudges && tms != null) for (const n of a.nudges) {   // corrections at one moment, fading out on both sides
+        const wgt = fade(Math.abs(tms - n.t), n.w); if (wgt <= 0) continue;
+        out = new THREE.Quaternion().slerp(offsetQ(n.rot), wgt).multiply(out);
+      }
       return out;
     }
     function adjPos(classic, p, forSave = false) {   // p: the key's translation in metres, avatar file axes (+x left, +y up, +z forward)
@@ -288,7 +293,7 @@
       const tms = ts * 1000, unit = hasAvatar ? 0.1 : 1.0;
       for (const [classic, g] of Object.entries(awNodes)) {
         const l = seqByClassic[classic]; if (!l) continue;
-        const s = sampleSeq(l.keys, tms); s.q = scaleRot(classic, s.q); s.p = adjPos(classic, s.p);
+        const s = sampleSeq(l.keys, tms); s.q = scaleRot(classic, s.q, false, tms); s.p = adjPos(classic, s.p);
         if (classic === 'pelvis') { s.p.y = pelvisMeanY + (s.p.y - pelvisMeanY) * P.bob; if (P.lock) { s.p.x = 0; s.p.z = 0; } }
         s.p.multiplyScalar(unit * P.heightScale);
         if (classic === 'pelvis') s.p.y += ((P.liftActive ? P.lift : 0) + plantLift(ts)) * unit;   // under snapping the lift does not apply
@@ -383,9 +388,17 @@
     function render() { drawJoints(); renderer.render(scene, camera); }
     function adjustedLimbs() {
       const hs = P.heightScale;
-      return D.seq.limbs.map(l => ({ name: l.name, classic: l.classic, keys: l.keys.map(k => {
-        if (P.limbAdj[l.classic]) {   // bake the limb's motion scaling into the key
-          const q = scaleRot(l.classic, qOfKey(k), true).normalize(), sn = Math.sqrt(Math.max(0, 1 - q.w * q.w)), sg = q.w < 0 ? -1 : 1;
+      const withNudgeKeys = (l) => {   // a correction's fade needs keys inside its window, every 1/30 s
+        const a = P.limbAdj[l.classic]; if (!a || !a.nudges || !a.nudges.length || !l.keys.length) return l.keys;
+        const ts = new Set(l.keys.map(k => k[0]));
+        for (const n of a.nudges) for (let x = Math.max(0, n.t - n.w); x <= Math.min(duration * 1000, n.t + n.w); x += 1000 / 30) ts.add(Math.round(x));
+        return [...ts].sort((x, y) => x - y).map(tm => { const k0 = l.keys.find(k => k[0] === tm); if (k0) return k0;
+          const s = sampleSeq(l.keys, tm), q = s.q.clone().normalize(), sn = Math.sqrt(Math.max(0, 1 - q.w * q.w)), sg = q.w < 0 ? -1 : 1;
+          return sn < 1e-9 ? [tm, 0, 1, 0, 0, s.p.x, s.p.y, s.p.z] : [tm, sg * q.x / sn, sg * q.y / sn, sg * q.z / sn, 2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI, s.p.x, s.p.y, s.p.z]; });
+      };
+      return D.seq.limbs.map(l => ({ name: l.name, classic: l.classic, keys: withNudgeKeys(l).map(k => {
+        if (P.limbAdj[l.classic]) {   // bake the limb's adjustments into the key
+          const q = scaleRot(l.classic, qOfKey(k), true, k[0]).normalize(), sn = Math.sqrt(Math.max(0, 1 - q.w * q.w)), sg = q.w < 0 ? -1 : 1;
           const ang = 2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI;
           const pp = adjPos(l.classic, new THREE.Vector3(k[5], k[6], k[7]), true);
           k = sn < 1e-9 ? [k[0], 0, 1, 0, 0, pp.x, pp.y, pp.z] : [k[0], sg * q.x / sn, sg * q.y / sn, sg * q.z / sn, ang, pp.x, pp.y, pp.z];
@@ -409,18 +422,19 @@
     function sample(keys, tms) { return sampleSeq(keys, tms); }
     function limbNow(classic, tms) {   // tilt forward/back, tilt sideways and turn, degrees, as played (scaling included)
       const l = seqByClassic[classic]; if (!l || !l.keys.length) return null;
-      const smp = sampleSeq(l.keys, tms), q = scaleRot(classic, smp.q), pp = adjPos(classic, smp.p);
+      const smp = sampleSeq(l.keys, tms), q = scaleRot(classic, smp.q, false, tms), pp = adjPos(classic, smp.p);
       const e = new THREE.Euler().setFromQuaternion(q, 'ZXY');   // x: about the side-to-side axis, z: about the front-to-back axis, y: about the up axis
       const d = (r) => r * 180 / Math.PI;
       return { fwd: -d(e.x), side: d(e.z), turn: d(e.y), total: 2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI,
                left: pp.x * 100, up: pp.y * 100, ahead: pp.z * 100 };
     }
-    return { P, load, layout, update, render, clearance, pickJoint, drawJoints, limbNow, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
+    function limbKeyTimes(classic) { const l = seqByClassic[classic]; return l ? l.keys.map(k => k[0] / 1000) : []; }
+    return { P, load, layout, update, render, clearance, pickJoint, drawJoints, limbNow, limbKeyTimes, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
              get hasSource() { return !!(D && D.source && D.source.duration > 0); }, get pelvisMoves() { const l = seqByClassic['pelvis']; return !!(l && l.keys.some(k => Math.abs(k[6] - pelvisMeanY) > 1e-4)); } };
   })();
 
   // ------------------------------------------------------------------ playback + checks
-  let playing = true, speed = 1, t = 0, last = performance.now();
+  let playing = true, speed = 1, t = 0, last = performance.now(), lastMomentKey = '';
   let worstLow = Infinity, worstHigh = -Infinity, lastLow = Infinity, worstT = 0, bestT = 0, verdictTimer = null, hintTimer = null, hintValue = null, lastShownMs = -1;
   const sg = (x) => (x >= 0 ? '+' : '\u2212') + Math.abs(x).toFixed(3);
   function frame(now) {
@@ -434,6 +448,7 @@
     $('playhead').style.left = (t / dur * 100) + '%';
     $('time').textContent = String(Math.round(t * 1000)).padStart(5, ' ') + ' / ' + Math.round(dur * 1000) + ' ms';
     V.layout(); V.update(t);
+    if (V.P.selected && !$('limb-panel').hidden) { const key = (playing ? 'p' : 's') + Math.round(t * 1000); if (key !== lastMomentKey) { lastMomentKey = key; showMoment(); } }
 
     const c = V.clearance();
     if (isFinite(c)) { worstLow = Math.min(worstLow, c); worstHigh = Math.max(worstHigh, c);
@@ -454,6 +469,15 @@
     const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
     g.fillStyle = 'rgba(141,153,171,.75)'; const dur = V.duration, seen = new Set();
     for (const k of R.keys) { const x = Math.round(k / dur * w); if (seen.has(x)) continue; seen.add(x); g.fillRect(x, 15, 1, 5); }
+    const sel = V.P.selected; if (!sel) return;
+    g.fillStyle = 'rgba(232,236,242,.9)';   // the selected limb's own keyframes
+    for (const k of V.limbKeyTimes(sel)) g.fillRect(Math.round(k / dur * w), 13, 1, 8);
+    const a = V.P.limbAdj[sel];
+    if (a && a.nudges) for (const n of a.nudges) {   // its corrections: a diamond and the fade span
+      const x = n.t / 1000 / dur * w, half = n.w / 1000 / dur * w;
+      g.fillStyle = 'rgba(127,212,255,.25)'; g.fillRect(x - half, 9, 2 * half, 4);
+      g.fillStyle = '#7fd4ff'; g.beginPath(); g.moveTo(x, 3); g.lineTo(x + 4, 7); g.lineTo(x, 11); g.lineTo(x - 4, 7); g.closePath(); g.fill();
+    }
   }
   new ResizeObserver(drawTicks).observe($('track'));
   function updateRange(changed = true) {
@@ -535,12 +559,12 @@
   }
   // ------------------------------------------------------------------ limb panel: scale how far one limb moves
   const mirrorOf = (c) => c.startsWith('lf') ? 'rt' + c.slice(2) : (c.startsWith('rt') ? 'lf' + c.slice(2) : null);
-  const NEUTRAL = { f: 1, about: 'avg', rot: [0, 0, 0], tf: 1, tabout: 'avg', pos: [0, 0, 0] };
-  const isNeutral = (a) => Math.abs(a.f - 1) < 1e-6 && Math.abs(a.tf - 1) < 1e-6 && !a.rot.some(v => Math.abs(v) > 1e-6) && !a.pos.some(v => Math.abs(v) > 1e-6);
-  const mirrored = (a) => ({ ...a, rot: [a.rot[0], -a.rot[1], -a.rot[2]], pos: [-a.pos[0], a.pos[1], a.pos[2]] });   // left-right reversed
+  const NEUTRAL = { f: 1, about: 'avg', rot: [0, 0, 0], tf: 1, tabout: 'avg', pos: [0, 0, 0], nudges: [] };
+  const isNeutral = (a) => Math.abs(a.f - 1) < 1e-6 && Math.abs(a.tf - 1) < 1e-6 && !a.rot.some(v => Math.abs(v) > 1e-6) && !a.pos.some(v => Math.abs(v) > 1e-6) && !(a.nudges && a.nudges.length);
+  const mirrored = (a) => ({ ...a, rot: [a.rot[0], -a.rot[1], -a.rot[2]], pos: [-a.pos[0], a.pos[1], a.pos[2]], nudges: (a.nudges || []).map(n => ({ ...n, rot: [n.rot[0], -n.rot[1], -n.rot[2]] })) });   // left-right reversed
   const num = (id, dflt = 0) => { const v = parseFloat($(id).value); return isFinite(v) ? v : dflt; };
   function selectLimb(c) {
-    V.P.selected = c; const lp = $('limb-panel'); lp.hidden = !c; if (!c) { V.drawJoints(); return; }
+    V.P.selected = c; const lp = $('limb-panel'); lp.hidden = !c; if (!c) { V.drawJoints(); drawTicks(); return; }
     const a = { ...NEUTRAL, ...(V.P.limbAdj[c] || {}) }, mir = mirrorOf(c), hasMir = mir && V.limbs.includes(mir);
     $('lp-name').textContent = c; $('lp-both-label').hidden = !hasMir; $('lp-mirror').textContent = mir || '';
     if (hasMir) $('lp-both').checked = !V.P.limbAdj[c] || !!V.P.limbAdj[mir] === !!V.P.limbAdj[c];
@@ -548,11 +572,47 @@
     $('lp-rf').value = a.rot[0]; $('lp-rs').value = a.rot[1]; $('lp-rt').value = a.rot[2];
     $('lp-tf').value = a.tf.toFixed(2); $('lp-tabout').value = a.tabout;
     $('lp-px').value = a.pos[0]; $('lp-py').value = a.pos[1]; $('lp-pz').value = a.pos[2];
-    renderLimbList(); V.drawJoints();
+    renderLimbList(); V.drawJoints(); drawTicks(); showMoment();
   }
   function readPanel() {
+    const prev = V.P.limbAdj[V.P.selected];
     return { f: Math.max(0, num('lp-fv', 1)), about: $('lp-about').value, rot: [num('lp-rf'), num('lp-rs'), num('lp-rt')],
-             tf: Math.max(0, num('lp-tf', 1)), tabout: $('lp-tabout').value, pos: [num('lp-px'), num('lp-py'), num('lp-pz')] };
+             tf: Math.max(0, num('lp-tf', 1)), tabout: $('lp-tabout').value, pos: [num('lp-px'), num('lp-py'), num('lp-pz')],
+             nudges: prev && prev.nudges ? prev.nudges.map(n => ({ ...n, rot: [...n.rot] })) : [] };
+  }
+  // corrections at one moment: the fields edit the correction at the paused moment (within one frame), or start one
+  const NUDGE_SNAP = 1000 / 30;
+  const nudgeHere = (a) => (a && a.nudges || []).find(n => Math.abs(n.t - t * 1000) <= NUDGE_SNAP / 2 + 0.5);
+  function showMoment() {
+    const c = V.P.selected; if (!c) return;
+    $('lp-at').textContent = '(' + Math.round(t * 1000) + ' ms)';
+    $('lp-paused').hidden = playing; $('lp-playing').hidden = !playing;
+    const n = nudgeHere(V.P.limbAdj[c]);
+    if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#lp-paused')) { renderNudges(); return; }
+    $('lp-nt').value = n ? n.rot[2] : 0; $('lp-nf').value = n ? n.rot[0] : 0; $('lp-ns').value = n ? n.rot[1] : 0;
+    if (n) $('lp-nw').value = n.w; $('lp-ndel').hidden = !n; renderNudges();
+  }
+  function setNudge(remove = false) {
+    const c = V.P.selected; if (!c) return;
+    const a = readPanel(), rot = [num('lp-nf'), num('lp-ns'), num('lp-nt')], w = Math.max(33, num('lp-nw', 200));
+    const here = a.nudges.findIndex(n => Math.abs(n.t - t * 1000) <= NUDGE_SNAP / 2 + 0.5);
+    if (remove || !rot.some(v => v)) { if (here >= 0) a.nudges.splice(here, 1); }
+    else if (here >= 0) a.nudges[here] = { t: a.nudges[here].t, rot, w };
+    else a.nudges.push({ t: Math.round(t * 1000), rot, w });
+    a.nudges.sort((x, y) => x.t - y.t);
+    const mir = mirrorOf(c), both = mir && V.limbs.includes(mir) && $('lp-both').checked;
+    if (isNeutral(a)) delete V.P.limbAdj[c]; else V.P.limbAdj[c] = a;
+    if (both) { if (isNeutral(a)) delete V.P.limbAdj[mir]; else V.P.limbAdj[mir] = mirrored(a); }
+    renderLimbList(); V.drawJoints(); drawTicks(); resetWorst(); justSet = false;
+    if (plantOn()) computePlant(); scheduleVerdict(); scheduleHint(); $('lp-ndel').hidden = !nudgeHere(V.P.limbAdj[c]); renderNudges();
+  }
+  function renderNudges() {
+    const el = $('lp-nudges'), a = V.P.limbAdj[V.P.selected]; el.innerHTML = '';
+    if (!a || !a.nudges || !a.nudges.length) return;
+    el.append('Corrections:');
+    for (const n of a.nudges) { const b = document.createElement('button'); b.textContent = Math.round(n.t) + ' ms';
+      b.title = `yaw ${n.rot[2]}°, tilt ${n.rot[0]}°, roll ${n.rot[1]}°, fading out over ±${n.w} ms`; if (Math.abs(n.t - t * 1000) <= NUDGE_SNAP / 2 + 0.5) b.className = 'on';
+      b.onclick = () => { seek(n.t / 1000); showMoment(); }; el.append(b); }
   }
   function applyPanel() {
     const c = V.P.selected; if (!c) return;
@@ -565,9 +625,10 @@
   const describe = (a) => {
     const bits = [];
     if (Math.abs(a.f - 1) > 1e-6) bits.push('turns x' + a.f.toFixed(2) + (a.about === 'rest' ? ' (standing)' : ''));
-    if (a.rot.some(v => v)) bits.push('tilt ' + a.rot.map(v => (v >= 0 ? '+' : '') + v).join('/') + '°');
+    if (a.rot.some(v => v)) bits.push(`yaw ${a.rot[2]}°, tilt ${a.rot[0]}°, roll ${a.rot[1]}°`);
     if (Math.abs(a.tf - 1) > 1e-6) bits.push('moves x' + a.tf.toFixed(2) + (a.tabout === 'rest' ? ' (standing)' : ''));
-    if (a.pos.some(v => v)) bits.push('shift ' + a.pos.map(v => (v >= 0 ? '+' : '') + v).join('/') + ' cm');
+    if (a.pos.some(v => v)) bits.push(`offset ${a.pos[0]}/${a.pos[1]}/${a.pos[2]} cm left/up/forward`);
+    if (a.nudges && a.nudges.length) bits.push(a.nudges.length + ' correction' + (a.nudges.length > 1 ? 's' : '') + ' at ' + a.nudges.map(n => Math.round(n.t) + ' ms').join(', '));
     return bits.join(', ');
   };
   function renderLimbList() {
@@ -581,6 +642,8 @@
   $('lp-fv').addEventListener('change', e => { $('lp-f').value = Math.min(2, Math.max(0, num('lp-fv', 1))); applyPanel(); });
   for (const id of ['lp-about', 'lp-both', 'lp-tabout']) $(id).addEventListener('change', applyPanel);
   for (const id of ['lp-rf', 'lp-rs', 'lp-rt', 'lp-tf', 'lp-px', 'lp-py', 'lp-pz']) { $(id).addEventListener('input', applyPanel); $(id).addEventListener('change', applyPanel); }
+  for (const id of ['lp-nf', 'lp-ns', 'lp-nt', 'lp-nw']) { $(id).addEventListener('input', () => setNudge()); $(id).addEventListener('change', () => setNudge()); }
+  $('lp-ndel').addEventListener('click', () => { setNudge(true); showMoment(); });
   $('lp-reset').addEventListener('click', () => {
     const c = V.P.selected; if (!c) return; delete V.P.limbAdj[c];
     const mir = mirrorOf(c); if (mir && $('lp-both').checked) delete V.P.limbAdj[mir];

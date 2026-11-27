@@ -178,7 +178,7 @@ button.small { padding: 2px 9px; font-size: 12px; }
 .linkbtn:hover { color: var(--fg); }
 
 /* floating limb panel */
-.floatpanel { position: absolute; top: 56px; left: 14px; z-index: 5; width: min(470px, calc(100% - 28px)); background: rgba(27,34,48,.96); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: 13px; }
+.floatpanel { position: absolute; top: 56px; left: 14px; z-index: 5; width: min(560px, calc(100% - 28px)); background: rgba(27,34,48,.96); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: 13px; }
 .fp-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); cursor: move; user-select: none; color: var(--muted); }
 .floatpanel .sentence { margin: 8px 10px; line-height: 2.1; }
 .floatpanel .sentence + .sentence { border-top: 1px solid var(--line); padding-top: 6px; }
@@ -192,3 +192,18 @@ button.small { padding: 2px 9px; font-size: 12px; }
 #lp-list button.on { border-color: var(--aw); }
 #lp-now, #lp-pnow { margin: -4px 10px 8px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 #lp-orig[aria-pressed="true"] { color: var(--aw); text-decoration: none; font-weight: 600; }
+
+.floatpanel .lp-title { margin: 8px 10px 4px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.floatpanel .lp-title label { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
+.lp-group { margin: 0 10px 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; }
+.lp-group h4 { margin: 0 0 4px; font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+.lp-group h4 span { font-weight: 400; }
+.lp-group p { margin: 3px 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.lp-group .trio { display: inline-flex; gap: 12px; flex-wrap: wrap; }
+.lp-group .trio label { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+.lp-group select { padding: 1px 6px; }
+#lp-nudges { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--muted); }
+#lp-nudges:empty { display: none; }
+#lp-nudges button { background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; color: var(--fg); font-size: 12px; cursor: pointer; }
+#lp-nudges button.on { border-color: var(--aw); }
+.lp-group p[hidden], .floatpanel [hidden] { display: none !important; }

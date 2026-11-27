@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="4d57dbe5f3">
+<meta name="limbo-build" content="0da52663ca">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=4d57dbe5f3">
+<link rel="stylesheet" href="style.css?v=0da52663ca">
 </head>
 <body>
 <div id="app">
@@ -73,16 +73,30 @@
     </div>
     <div id="limb-panel" class="floatpanel" hidden>
       <div class="fp-head" id="lp-drag" title="drag to move"><span>Adjust a limb</span><span><button id="lp-orig" class="linkbtn" aria-pressed="false" title="show the clip without the limb adjustments (saving always includes them)">show original</button><button id="lp-close" class="linkbtn" title="close (the adjustments stay)">close</button></span></div>
-      <p class="sentence"><b id="lp-name"></b><label class="lp-both" id="lp-both-label"><input type="checkbox" id="lp-both" checked> and its mirror, <span id="lp-mirror"></span>, mirrored</label>
+      <p class="lp-title"><b id="lp-name"></b><label class="lp-both" id="lp-both-label"><input type="checkbox" id="lp-both" checked> and its mirror, <span id="lp-mirror"></span>, mirrored</label>
         <button id="lp-reset" class="linkbtn" title="undo every adjustment of this limb">reset</button></p>
-      <p class="sentence">Turns <input id="lp-f" type="range" min="0" max="2" step="0.01" value="1"> <input id="lp-fv" class="word num" type="number" min="0" max="5" step="0.05" value="1"> times as far around its
-        <select id="lp-about" class="word"><option value="avg">average pose</option><option value="rest">standing pose</option></select>,
-        then tilted <input id="lp-rf" class="word num" type="number" step="1" value="0">° forward,
-        <input id="lp-rs" class="word num" type="number" step="1" value="0">° to the left and turned <input id="lp-rt" class="word num" type="number" step="1" value="0">°.</p>
-      <p class="sentence">Moves <input id="lp-tf" class="word num" type="number" min="0" max="5" step="0.05" value="1"> times as far around its
-        <select id="lp-tabout" class="word"><option value="avg">average place</option><option value="rest">standing place</option></select>,
-        then shifted <input id="lp-px" class="word num" type="number" step="0.5" value="0"> cm to the left,
-        <input id="lp-py" class="word num" type="number" step="0.5" value="0"> cm up and <input id="lp-pz" class="word num" type="number" step="0.5" value="0"> cm forward.</p>
+      <div class="lp-group"><h4>Rotation</h4>
+        <p>Scale <input id="lp-f" type="range" min="0" max="2" step="0.01" value="1"> <input id="lp-fv" class="num" type="number" min="0" max="5" step="0.05" value="1"> around its
+          <select id="lp-about"><option value="avg">average pose</option><option value="rest">standing pose</option></select></p>
+        <p>Rotate <span class="trio"><label title="turn about the up axis; + turns toward the avatar's left">yaw <input id="lp-rt" class="num" type="number" step="1" value="0">°</label>
+          <label title="about the side-to-side axis; + tips forward">tilt <input id="lp-rf" class="num" type="number" step="1" value="0">°</label>
+          <label title="about the front-to-back axis; + leans to the avatar's left">roll <input id="lp-rs" class="num" type="number" step="1" value="0">°</label></span></p>
+      </div>
+      <div class="lp-group"><h4>Position</h4>
+        <p>Scale <input id="lp-tf" class="num" type="number" min="0" max="5" step="0.05" value="1"> around its
+          <select id="lp-tabout"><option value="avg">average place</option><option value="rest">standing place</option></select></p>
+        <p>Offset <span class="trio"><label title="+ is the avatar's left">left <input id="lp-px" class="num" type="number" step="0.5" value="0"> cm</label>
+          <label>up <input id="lp-py" class="num" type="number" step="0.5" value="0"> cm</label>
+          <label>forward <input id="lp-pz" class="num" type="number" step="0.5" value="0"> cm</label></span></p>
+      </div>
+      <div class="lp-group" id="lp-moment"><h4>At this moment <span id="lp-at"></span></h4>
+        <p id="lp-paused">Rotate <span class="trio"><label>yaw <input id="lp-nt" class="num" type="number" step="1" value="0">°</label>
+          <label>tilt <input id="lp-nf" class="num" type="number" step="1" value="0">°</label>
+          <label>roll <input id="lp-ns" class="num" type="number" step="1" value="0">°</label></span>
+          fading out over ± <input id="lp-nw" class="num" type="number" min="33" step="10" value="200"> ms <button id="lp-ndel" class="linkbtn" hidden>remove</button></p>
+        <p id="lp-playing" class="hint">Pause to correct this limb at one moment.</p>
+        <div id="lp-nudges"></div>
+      </div>
       <div id="lp-list"></div>
     </div>
     <div id="captions"><span class="sl" id="cap-sl"></span><span class="aw" id="cap-aw"></span></div>
@@ -134,6 +148,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=4d57dbe5f3"></script>
+<script src="app.js?v=0da52663ca"></script>
 </body>
 </html>
