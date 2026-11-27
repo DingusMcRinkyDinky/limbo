@@ -6,11 +6,13 @@ import pytest
 from limbo import aw_names
 from limbo.xmodel import (ModelFormatError, mat_mul, mszip_compress, mszip_decompress, read_assbin, read_model,
                           read_x, write_x_text, x_text_to_binary)
-from conftest import sample
+from pathlib import Path
+
+BUNDLED = Path(__file__).resolve().parent.parent / "app" / "avatars"   # official avatars shipped with the app
 
 
 def _assbin(name):
-    z = zipfile.ZipFile(io.BytesIO(sample(name).read_bytes()))
+    z = zipfile.ZipFile(io.BytesIO((BUNDLED / name).read_bytes()))
     return z.read(z.namelist()[0])
 
 
