@@ -354,25 +354,32 @@
     }
     const vbest = Math.min(...found.map(f => f[1]));
     const ties = found.filter(f => f[1] <= vbest + TIE).sort((a, b) => a[0] - b[0]);
-    let pick = ties[0], byRaw = false;
-    // Snapping pins a foot at the floor for a whole footfall, so many moments tie. Among them, take the one
-    // that is lowest (or highest) in the motion without snapping: the same moment Skip finds with snapping off.
+    let pick = ties[0], rule = '';
+    // Snapping pins a foot at the floor for a whole footfall, so many moments tie.
+    // Lowest: take the one where the measured foot is flattest; among equally flat ones, the one that is
+    // lowest without snapping; then the earliest. Highest: the one that is highest without snapping.
     if (V.P.plantCurve && ties.length > 1) {
       const saved = V.P.plantCurve;
       const raw = (ts) => { V.P.plantCurve = null; V.update(ts); const v = sgn * V.clearance(); V.P.plantCurve = saved; return v; };
-      let bi = -1, brv = Infinity;
-      for (let i = 0; i <= n; i++) { if (cs[i] > vbest + TIE + 0.001) continue; const rv = raw(dur * i / n); if (rv < brv) { brv = rv; bi = i; } }
-      if (bi >= 0) {
-        let lo = Math.max(0, (bi - 1) * step), hi = Math.min(dur, (bi + 1) * step), bt = bi * step, bv = brv;
-        while (hi - lo > 0.0005) {
-          for (let k = 0; k <= 8; k++) { const ts = lo + (hi - lo) * k / 8; if (val(ts) > vbest + TIE) continue; const v = raw(ts); if (v < bv) { bv = v; bt = ts; } }
-          const w = (hi - lo) / 8; lo = Math.max(0, bt - w); hi = Math.min(dur, bt + w);
-        }
-        pick = [bt, val(bt)]; byRaw = true;
+      const footTilt = () => { const L = V.last; const f = V.P.part === 'left' ? 'L' : V.P.part === 'right' ? 'R' : V.downFoot; return L['tilt' + f]; };
+      // candidates: the precisely located tied extremes (sharp peaks) plus every scan sample on a tied plateau
+      const win = [];
+      const addCand = (ts) => { if (val(ts) > vbest + TIE) return; const tilt = footTilt(); win.push({ ts, tilt, rv: raw(ts) }); };
+      for (const f of ties) addCand(f[0]);
+      for (let i = 0; i <= n; i++) { if (cs[i] <= vbest + TIE + 0.001) addCand(dur * i / n); }
+      win.sort((a, b) => a.ts - b.ts);
+      if (win.length) {
+        const lowestRaw = (list) => list.reduce((a, b) => (b.rv < a.rv - 1e-6 ? b : a));   // earliest on equal
+        let chosen;
+        if (kind === 'low' && V.P.part !== 'all') {
+          const minTilt = Math.min(...win.map(w => w.tilt)), FLAT = Math.sin(0.5 * Math.PI / 180);
+          chosen = lowestRaw(win.filter(w => w.tilt <= minTilt + FLAT)); rule = 'flat';
+        } else { chosen = lowestRaw(win); rule = 'raw'; }
+        pick = [chosen.ts, val(chosen.ts)];
       }
     }
     V.P.extreme = savedExtreme;
-    return { t: pick[0], v: sgn * pick[1], ties: ties.length, byRaw };
+    return { t: pick[0], v: sgn * pick[1], ties: ties.length, rule };
   }
   function sequenceVerdict() {
     if (!V.D || !V.D.seq.limbs.length) { $('result').textContent = ''; return; }
@@ -380,7 +387,7 @@
     const lo = findExtreme('low'), hi = findExtreme('high');
     V.update(t);
     worstT = lo.t; bestT = hi.t; lastLow = lo.v;
-    extremes = { low: lo.v, high: hi.v, lowT: lo.t, highT: hi.t, lowTies: lo.ties, highTies: hi.ties, lowByRaw: lo.byRaw, highByRaw: hi.byRaw };
+    extremes = { low: lo.v, high: hi.v, lowT: lo.t, highT: hi.t, lowTies: lo.ties, highTies: hi.ties, lowRule: lo.rule, highRule: hi.rule };
     renderResult();
   }
   function renderResult() {
@@ -397,9 +404,10 @@
     }
     const tie = (k) => {
       if (extremes[k] <= 1) return '';
-      const raw = extremes[k === 'lowTies' ? 'lowByRaw' : 'highByRaw'];
-      return raw ? ' (snapping makes ' + extremes[k] + ' moments equal; this is the one that is ' + (k === 'lowTies' ? 'lowest' : 'highest') + ' without snapping)'
-                 : ' (the first of ' + extremes[k] + ' equal moments)';
+      const rule = extremes[k === 'lowTies' ? 'lowRule' : 'highRule'];
+      if (rule === 'flat') return ' (snapping makes ' + extremes[k] + ' moments equally low; this is the one where the foot is flattest)';
+      if (rule === 'raw') return ' (snapping makes ' + extremes[k] + ' moments equal; this is the one that is ' + (k === 'lowTies' ? 'lowest' : 'highest') + ' without snapping)';
+      return ' (the first of ' + extremes[k] + ' equal moments)';
     };
     const clip = ' Over the clip: lowest ' + rel(low) + ' at ' + ms(lowT) + tie('lowTies') + ', highest ' + rel(high) + ' at ' + ms(highT) + tie('highTies') + '.';
     const auto = isAuto();
