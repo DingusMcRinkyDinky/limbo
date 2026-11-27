@@ -619,7 +619,8 @@
     const tr = $('track'); tr.setPointerCapture(e.pointerId);
     const orig = V.keyTimesOrig(c)[hit];
     const mv = (ev) => { moveKey(c, orig, timeAt(ev.clientX) * 1000); };
-    const up = () => { tr.removeEventListener('pointermove', mv); tr.removeEventListener('pointerup', up); showMoment(); };
+    const up = () => { tr.removeEventListener('pointermove', mv); tr.removeEventListener('pointerup', up);
+      if (document.activeElement) document.activeElement.blur(); seek(V.unwarp(c, orig) / 1000); showMoment(); };   // the playhead follows the dragged key
     tr.addEventListener('pointermove', mv); tr.addEventListener('pointerup', up);
   }, true);
   function updateRange(changed = true) {
