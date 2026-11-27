@@ -235,7 +235,7 @@
       });
       return { low, ankle, tilt };
     }
-    P.part = 'either'; P.measure = 'geometry'; P.extreme = 'lowest'; P.plantPart = 'either';
+    P.part = 'either'; P.measure = 'joint'; P.extreme = 'lowest'; P.plantPart = 'either';
     let soleOffset = { L: 0, R: 0 };   // ankle height above the foot's lowest vertex at rest
     function restSoleOffsets() {
       const saved = { bob: P.bob, lift: P.lift, plant: P.plantCurve, lock: P.lock };
@@ -323,6 +323,7 @@
   const rel = (v) => Math.abs(v) < 0.0005 ? 'on ' + refName() : Math.abs(v).toFixed(3) + ' m ' + (v < 0 ? 'below' : 'above') + ' ' + refName();
   const ms = (x) => '<a class="jump" data-t="' + x + '" title="scrub to this moment">' + Math.round(x * 1000) + ' ms</a>';
   let extremes = { low: Infinity, high: -Infinity, lowT: 0, highT: 0 };
+  let justSet = false;
   function sequenceVerdict() {
     if (!V.D || !V.D.seq.limbs.length) { $('result').textContent = ''; return; }
     readWords();
@@ -337,9 +338,17 @@
     if (!isFinite(low)) { el.textContent = 'Nothing to measure for this part.'; el.className = ''; return; }
     V.update(t); const c = V.clearance(); const subj = subjectAt();
     const here = 'At ' + Math.round(t * 1000) + ' ms ' + subj + ' is <b>' + rel(c) + '</b>.';
+    // with the joint measure, say where the foot's geometry actually is (a pitched foot dips below its rest height)
+    let geo = '';
+    if (V.P.measure === 'joint' && V.P.part !== 'all') {
+      const f = footNow(); const L = V.last; const g = f === 'L' ? L.L : f === 'R' ? L.R : Math.min(L.L, L.R);
+      if (isFinite(g) && g < -0.005) geo = ' Its geometry reaches <b>' + Math.abs(g).toFixed(3) + ' m below the floor</b> here, because the foot is pitched.';
+    }
     const clip = ' Over the clip: lowest ' + rel(low) + ' at ' + ms(lowT) + ', highest ' + rel(high) + ' at ' + ms(highT) + '.';
     const auto = $('mode').value === 'auto';
-    el.innerHTML = here + clip + (auto ? ' The pelvis is being moved to keep the feet on the floor.' : '');
+    const action = auto ? ' The pelvis is being moved to keep the feet on the floor.'
+      : (justSet ? ' <b>Lift set to ' + sg(V.P.lift) + ' m.</b>' : (Math.abs(c) < 0.0005 ? '' : ' Pressing <b>here</b> sets the lift to <b>' + sg(V.P.lift - c) + ' m</b>.'));
+    el.innerHTML = here + geo + clip + action;
     el.className = low < -0.005 ? 'bad' : (low > 0.02 ? 'hover' : 'ok');
     el.querySelectorAll('a.jump').forEach(a => a.addEventListener('click', () => jumpTo(parseFloat(a.dataset.t))));
     $('setfloor').title = 'put ' + subj.replace(/<\/?b>/g, '') + ' on ' + refName() + ' at ' + Math.round(t * 1000) + ' ms';
@@ -432,8 +441,10 @@
   $('skip').addEventListener('click', () => { readWords(); sequenceVerdict(); jumpTo(V.P.extreme === 'lowest' ? extremes.lowT : extremes.highT); renderResult(); });
   $('setfloor').addEventListener('click', () => {
     readWords(); V.update(t); const c = V.clearance(); if (!isFinite(c)) return;
-    V.P.lift -= c; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); scheduleVerdict();
+    V.P.lift -= c; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; justSet = true; resetWorst(); scheduleVerdict();
   });
+  $('skip').addEventListener('click', () => { justSet = false; });
+  for (const id of ['s-part', 's-extreme', 's-measure', 'lift']) $(id).addEventListener(id === 'lift' ? 'input' : 'change', () => { justSet = false; });
 
 
   // ------------------------------------------------------------------ show a conversion result
