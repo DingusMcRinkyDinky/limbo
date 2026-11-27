@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="93734796e8">
+<meta name="limbo-build" content="3928ddda99">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=93734796e8">
+<link rel="stylesheet" href="style.css?v=3928ddda99">
 </head>
 <body>
 <div id="app">
@@ -71,24 +71,33 @@
     </div>
     <div id="captions"><span class="sl" id="cap-sl"></span><span class="aw" id="cap-aw"></span></div>
     <div id="floorbar" hidden>
-      <div class="pillrow"><span class="pilllabel" title="which part of the avatar counts as touching the floor; drives the readout and the verdict">Contact</span>
-        <div class="pills" id="contact">
-          <button data-value="all" aria-pressed="true" title="every vertex of the avatar, toes included: what you see">All</button>
-          <button data-value="stance" aria-pressed="false" title="the foot with the lower ankle, plus the body; a pitched swing foot is reported, not counted">Standing foot</button>
-          <button data-value="flat" aria-pressed="false" title="among feet within 10° of level the lower one, else the flatter one, plus the body">Flat foot</button>
+      <p id="sentence"></p>
+      <div class="pillrow">
+        <span class="pilllabel">Part</span>
+        <div class="pills" id="part">
+          <button data-value="either" aria-pressed="true">either foot</button>
+          <button data-value="left" aria-pressed="false">left foot</button>
+          <button data-value="right" aria-pressed="false">right foot</button>
+          <button data-value="all" aria-pressed="false">whole avatar</button>
         </div>
-        <span id="clear">clearance <b class="num" id="c-now"></b> m<span id="c-abs-wrap">, lowest point <b class="num" id="c-abs"></b></span></span></div>
-      <div class="pillrow"><span class="pilllabel" title="jump to a moment of the clip to look at it">Find</span>
+        <span class="pilllabel">Measure</span>
+        <div class="pills" id="measure">
+          <button data-value="lowest" aria-pressed="true" title="the lowest vertex of the part: what you see; a pitched toe counts">lowest point</button>
+          <button data-value="sole" aria-pressed="false" title="the ankle joint lowered by the foot's height at rest: the underside as if the foot were flat; a pitched toe does not count">sole</button>
+        </div>
+        <span id="clear" title="height of the part above the floor right now">now <b class="num" id="c-now"></b> m</span>
+      </div>
+      <div class="pillrow">
+        <span class="pilllabel">Go to</span>
         <div class="pills" id="find">
-          <button data-value="lowest" title="the moment the contact is lowest">Lowest</button>
-          <button data-value="highest" title="the moment the contact is highest">Highest</button>
-          <button data-value="first" title="the first frame">First frame</button>
-          <button data-value="flattest" title="the moment a foot's sole is closest to level">Flattest</button>
+          <button data-value="lowest" title="the moment the part is lowest">lowest</button>
+          <button data-value="highest" title="the moment the part is highest">highest</button>
+          <button data-value="first" title="the first frame">first frame</button>
+          <button data-value="flat" title="the moment the foot's sole is closest to level">flat</button>
         </div>
-        <button id="setfloor" class="primary" title="set the lift so the contact touches the floor at the current moment; nothing is applied by itself">Set floor here</button>
-        <label class="pilltoggle" title="recompute the pelvis height from this avatar's legs whenever a foot is down; this changes the motion"><input type="checkbox" id="plant"> plant feet</label>
-        <span class="hint" id="plantv"></span>
-        <button id="floorhelp" title="what these rules mean">?</button>
+        <button id="setfloor" class="primary"></button>
+        <label class="pilltoggle" id="plant-label"><input type="checkbox" id="plant"> keep feet on the floor</label>
+        <button id="floorhelp" title="what these words mean">?</button>
       </div>
       <div id="floorhelp-text" hidden></div>
     </div>
@@ -108,6 +117,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=93734796e8"></script>
+<script src="app.js?v=3928ddda99"></script>
 </body>
 </html>

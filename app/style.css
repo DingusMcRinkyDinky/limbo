@@ -109,9 +109,13 @@ button.small { padding: 2px 9px; font-size: 12px; }
 #captions span { padding: 3px 9px; border-radius: var(--radius); background: rgba(27,34,48,.75); }
 #captions .sl { color: var(--sl); } #captions .aw { color: var(--aw); }
 #floorbar { position: absolute; left: 14px; right: 14px; bottom: 60px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+#sentence { margin: 0 0 2px; padding: 6px 12px; border-radius: var(--radius); background: rgba(27,34,48,.92); color: var(--fg); max-width: 90ch; }
+#sentence b { color: var(--aw); font-weight: 600; }
+#sentence.bad { border-left: 4px solid var(--bad); } #sentence.hover { border-left: 4px solid var(--aw); } #sentence.ok { border-left: 4px solid var(--ok); }
+#captions { display: none; }
 #floorbar[hidden] { display: none; }
 .pillrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.pilllabel { width: 7ch; color: var(--muted); }
+.pilllabel { min-width: 6ch; color: var(--muted); }
 .pills { display: inline-flex; background: rgba(27,34,48,.92); border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
 .pills button { border: 0; background: transparent; border-radius: 999px; padding: 3px 11px; color: var(--muted); }
 .pills button[aria-pressed="true"] { background: var(--aw); color: #1b1407; font-weight: 600; }
