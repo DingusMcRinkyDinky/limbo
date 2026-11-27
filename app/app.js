@@ -1228,9 +1228,10 @@
     $('overlay-label').hidden = !V.hasSource;   // only meaningful with a Second Life figure to overlay
     if (!V.hasSource) $('overlay').checked = false;
     const travel = travelsInOneDirection(D);
-    $('lock').checked = !!travel; V.P.lock = !!travel;
-    $('lock-label').title = travel ? 'locked automatically: the pelvis travels ' + travel.net.toFixed(2) + ' m in one direction over the clip' : 'drop the sideways and forward pelvis travel so the avatar stays on the spot';
-    if (travel) { (D.notes = D.notes || []).push('Locked in place automatically: the pelvis travels ' + travel.net.toFixed(2) + ' m in one direction over the clip (a travelling animation). Untick "lock in place" to see it travel.'); $('notes').textContent = D.notes.join('\n'); }
+    if (sameClip || fromBake) { V.P.lock = $('lock').checked; }   // same animation (another avatar, an applied bridge): keep the user's choice
+    else { $('lock').checked = !!travel; V.P.lock = !!travel; }
+    if (!(sameClip || fromBake)) $('lock-label').title = travel ? 'locked automatically: the pelvis travels ' + travel.net.toFixed(2) + ' m in one direction over the clip' : 'drop the sideways and forward pelvis travel so the avatar stays on the spot';
+    if (travel && !(sameClip || fromBake)) { (D.notes = D.notes || []).push('Locked in place automatically: the pelvis travels ' + travel.net.toFixed(2) + ' m in one direction over the clip (a travelling animation). Untick "lock in place" to see it travel.'); $('notes').textContent = D.notes.join('\n'); }
     $('cap-aw').textContent = D.avatar ? (($('avatar-select').selectedOptions[0] || {}).textContent || S.avatars[S.avatarId].name) : 'stick figure';
     $('save').disabled = false; $('step-fit').classList.add('done');
     // a new animation starts clean; another avatar for the same animation keeps the limb adjustments, the cut and the moment
