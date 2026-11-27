@@ -1351,17 +1351,17 @@
   // which standing pose an Active Worlds sequence was made for: arms down (classic) or T-pose (skinned)
   const KIND = { down: 'arms-down', tpose: 'T-pose' };
   function showMadeFor(m) {
-    $('madefor-line').hidden = !m; if (!m) return;
+    $('madefor-line').hidden = !m; $('madefor-note').hidden = !m; if (!m) return;
     $('made-for').value = m.used;
     const guessed = !S.madeFor || S.madeFor === 'auto';
-    let note = '';
-    if (guessed) note = m.guess === 'asis' ? (m.reason === 'no shoulder limbs' ? ' (no arms in it)' : ' (could not tell)') : ' (guessed)';
-    if (m.used !== 'asis') {
-      if (m.avatar === 'none') note += '. This avatar has no arms to convert.';
-      else if (m.avatar === m.used) note += '. Matches this avatar.';
-      else note += `. Arms converted for this ${KIND[m.avatar]} avatar.`;
-    }
-    $('madefor-note').textContent = note;
+    let how = '';
+    if (guessed) how = m.guess === 'asis' ? (m.reason === 'no shoulder limbs' ? ' (no arms in it)' : ' (could not tell)') : ' (guessed)';
+    let what;
+    if (m.used === 'asis') what = 'Played as stored';
+    else if (m.avatar === 'none') what = 'This avatar has no arms to convert';
+    else if (m.avatar === m.used) what = 'Matches this avatar';
+    else what = `Arms converted for this ${KIND[m.avatar]} avatar`;
+    $('madefor-note').textContent = what + how + '.';
   }
   $('made-for').addEventListener('change', e => { S.madeFor = e.target.value; run(); });
   dropzone('drop-source', 'file-source', loadSource);
