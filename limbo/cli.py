@@ -486,7 +486,7 @@ def _add_convert_args(p, preview_only=False):
     p.add_argument("--scale", type=float, help="explicit translation scale factor (overrides heights)")
     p.add_argument("--scale-by", choices=["height", "hip"], help="derive the scale from total height or from pelvis height (default: hip when an avatar is given, else height)")
     p.add_argument("--ground", default="none", choices=["none", "offset", "flat", "plant", "contact", "fit"],
-                   help="offset: lift the pelvis so the lowest point just touches the floor; flat: constant lift taken where a foot is flattest; plant: glue the lowest point to the floor at every key; "
+                   help="offset: lift the pelvis so the lowest point just touches the floor; flat: constant lift taken at the moment a foot is flattest (what touches per --floor-ref); plant: glue the lowest point to the floor at every key; "
                         "contact: plant only while the SL figure has a foot down, flight phases keep their arc (recommended); "
                         "fit: find the vertical-motion scale that keeps the feet steadiest, then lift")
     p.add_argument("--bob", type=float, default=1.0, help="extra scale on the pelvis's up/down motion (taste; 1.0 = as scaled by height)")

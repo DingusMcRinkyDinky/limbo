@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=0fb3ec524e">
+<link rel="stylesheet" href="style.css?v=7ff8b11305">
 </head>
 <body>
 <div id="app">
@@ -51,22 +51,22 @@
         <div class="field"><label for="lift">Lift <span class="val" id="liftv">+0.000 m</span></label><input id="lift" type="range" min="-0.5" max="0.5" step="0.005" value="0">
           <p class="hint">Moves the whole clip up or down by a constant.</p>
           <div class="inline"><button id="touch">Touch floor</button></div></div>
+        <div class="row"><label for="floorref">What touches the floor</label>
+          <select id="floorref">
+            <option value="all" selected>all of the avatar</option>
+            <option value="stance">the standing foot and the body</option>
+            <option value="flat">the flatter foot and the body</option>
+          </select></div>
+        <p class="hint" id="floorref-hint" style="margin:-2px 0 8px 0"></p>
         <div class="row"><label for="fitmode">Floor fit</label>
           <select id="fitmode">
             <option value="off" selected>off (lift by hand)</option>
-            <option value="floor">keep on the floor</option>
-            <option value="first">ground the first frame</option>
-            <option value="flat">ground the flattest foot</option>
-            <option value="plant">plant the feet</option>
+            <option value="floor">lift once: the lowest moment touches</option>
+            <option value="first">lift once: the first frame touches</option>
+            <option value="flat">lift once: the flattest-foot moment touches</option>
+            <option value="plant">plant every moment (changes the motion)</option>
           </select></div>
         <p class="hint" id="fitmode-hint" style="margin:-2px 0 8px 0"></p>
-        <div class="row"><label for="floorref">Measure against</label>
-          <select id="floorref">
-            <option value="all" selected>the lowest point of anything</option>
-            <option value="stance">the standing foot</option>
-            <option value="flat">the flatter foot</option>
-          </select></div>
-        <p class="hint" id="floorref-hint" style="margin:-2px 0 8px 0"></p>
         <span class="hint" id="plantv"></span>
         <div id="notes"></div>
       </div>
@@ -111,6 +111,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=0fb3ec524e"></script>
+<script src="app.js?v=7ff8b11305"></script>
 </body>
 </html>

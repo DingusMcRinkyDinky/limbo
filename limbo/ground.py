@@ -399,8 +399,9 @@ def apply_fix(anim: SeqAnimation, model: Model, mode: str, trans_scale: float = 
         rep.fix, rep.applied_offset = "offset", lift + offset
         return rep
     if mode == "flat":
-        low, t_flat, side = flattest_contact(model, anim, trans_scale=trans_scale)
-        lift = -low if math.isfinite(low) else 0.0
+        _, t_flat, side = flattest_contact(model, anim, trans_scale=trans_scale)
+        c, _ = clearance_at(model, anim, t_flat, REFERENCE, trans_scale)   # what touches: per --floor-ref
+        lift = -c if math.isfinite(c) else 0.0
         for k in pelvis.keys:
             k.trans = (k.trans[0], k.trans[1] + lift, k.trans[2])
         rep = analyse(anim, model, trans_scale=trans_scale)

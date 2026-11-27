@@ -79,16 +79,16 @@ scales the up/down motion by taste; `--guess-source` estimates the leg length th
 animation was made for (walks/idles only). The page checks the whole sequence and
 shows one verdict (through the floor / never touches / grounded) and the two
 extremes, the deepest and the highest moment, each with a button that jumps there. The page also guesses the bounce scale that keeps the
-feet steadiest ("Use guess" applies it). "Floor fit" chooses what is adjusted: off
-(default, lift by hand), keep on the floor (one constant lift so the lowest point
-touches), ground the first frame (constant lift from frame 0, for clips that start
-standing), ground the flattest foot (constant lift taken where a foot's sole is
-closest to level, the nearest thing a rigid foot has to real contact), or plant the
-feet (pelvis height from this avatar's legs whenever a foot is down). "Measure
-against" chooses what counts as touching: the lowest point of anything (default,
-what you see), the standing foot (lower ankle) or the flatter foot; with a foot
-rule the other foot's toe dip is reported, not counted, and the live line also
-shows the absolute lowest point. When the result looks right, "download .seq"
+feet steadiest ("Use guess" applies it). Two dropdowns control the floor. "What touches the floor" says what is measured,
+always on the avatar's geometry (mesh vertices, or joints and bone ends for the
+stick figure): all of it (default, what you see), the standing foot and the body,
+or the flatter foot and the body; with a foot rule the other foot's toe dip is
+reported, not counted, and the live line also shows the absolute lowest point.
+"Floor fit" says how the pelvis is moved: off (default, lift by hand); lift once so
+the measured part touches at the clip's lowest moment, in the first frame, or at
+the moment a foot's sole is closest to level (the nearest a rigid foot gets to real
+contact); or plant every moment (pelvis height from this avatar's legs whenever a
+foot is down, which changes the motion). Every combination of the two is meaningful. When the result looks right, "download .seq"
 writes the file straight from the page with height, up/down, lift and the plant
 curve baked into the pelvis, as text AWSQ, LifeForms binary or DirectX text
 (same limb names); "command" shows the

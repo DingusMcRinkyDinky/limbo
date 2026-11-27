@@ -288,15 +288,15 @@
   const plantOn = () => fitMode() === 'plant';
   function sequenceVerdict() {
     if (!V.D || !V.D.seq.limbs.length) { $('verdict').textContent = ''; return; }
-    const n = 90, dur = V.duration; let low = Infinity, high = -Infinity, lowT = 0, highT = 0, dip = 0, flatTilt = Infinity, flatLow = Infinity, flatT = 0;
+    const n = 90, dur = V.duration; let low = Infinity, high = -Infinity, lowT = 0, highT = 0, dip = 0, flatTilt = Infinity, flatC = Infinity, flatT = 0;
     for (let i = 0; i <= n; i++) {
       const ts = dur * i / n; V.update(ts); const c = V.clearance();
       if (c < low) { low = c; lowT = ts; } if (c > high) { high = c; highT = ts; }
       if (isFinite(V.lastSwing)) dip = Math.max(dip, -V.lastSwing);
-      if (V.lastTilt < flatTilt) { flatTilt = V.lastTilt; flatLow = V.lastFlatLow; flatT = ts; }
+      if (V.lastTilt < flatTilt) { flatTilt = V.lastTilt; flatC = c; flatT = ts; }
     }
     const mode = fitMode();
-    if (mode === 'flat' && isFinite(flatLow)) { const d = -flatLow; V.P.lift += d; low += d; high += d; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); $('fitmode-hint').textContent = FIT_HINTS.flat + ' Flattest at ' + Math.round(flatT * 1000) + ' ms.'; }
+    if (mode === 'flat' && isFinite(flatC)) { const d = -flatC; V.P.lift += d; low += d; high += d; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); $('fitmode-hint').textContent = FIT_HINTS.flat + ' Flattest at ' + Math.round(flatT * 1000) + ' ms.'; }
     if (mode === 'floor' && isFinite(low)) { const d = -low; V.P.lift += d; low += d; high += d; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); }
     if (mode === 'first') { V.update(0); const c0 = V.clearance(); if (isFinite(c0)) { const d = -c0; V.P.lift += d; low += d; high += d; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); } }
     V.update(t); worstT = lowT; bestT = highT; lastLow = low;
@@ -373,15 +373,15 @@
   $('touch').addEventListener('click', () => { if (!isFinite(lastLow)) return; $('lift').value = (V.P.lift - lastLow).toFixed(3); $('lift').dispatchEvent(new Event('input')); });
   const FIT_HINTS = {
     off: 'Nothing is adjusted; set the lift yourself.',
-    floor: 'Sets the lift so the lowest point of the clip just touches the floor. One constant for the whole clip; the motion itself is unchanged.',
-    first: 'Sets the lift so the first frame stands on the floor, and keeps that constant for the rest. For clips that start standing.',
-    flat: 'Finds the moment a foot is flattest (sole level with the floor), sets the lift so that foot touches there, and keeps that constant. A rigid foot is closest to real contact when it is flat.',
-    plant: 'Recomputes the pelvis height from this avatar\'s own legs whenever a foot is down, so feet neither sink nor hover when proportions differ. Changes the motion.',
+    floor: 'One constant lift for the whole clip, chosen so the measured part just touches at the moment it is lowest. The motion is unchanged.',
+    first: 'One constant lift, chosen so the measured part touches in the first frame. For clips that start standing.',
+    flat: 'One constant lift, chosen so the measured part touches at the moment a foot\'s sole is closest to level. A rigid foot is nearest to real contact when it is flat.',
+    plant: 'Recomputes the pelvis height from this avatar\'s own legs whenever a foot is down, so the measured part touches at every such moment. Changes the motion.',
   };
   const REF_HINTS = {
-    all: 'The lowest point of anything, toes included: what you see.',
-    stance: 'The standing foot (the lower ankle) and the rest of the body. A rigid swing foot pitching its toe into the floor is reported but not counted.',
-    flat: 'Whichever foot is closest to level, and the rest of the body. Ignores a pitched foot the same way.',
+    all: 'Every vertex of the avatar (joints and bone ends on the stick figure), toes included: what you see.',
+    stance: 'The vertices of the standing foot (the lower ankle) and of the body without feet. A rigid swing foot pitching its toe into the floor is reported but not counted.',
+    flat: 'The vertices of whichever foot is closest to level, and of the body without feet. Ignores a pitched foot the same way.',
   };
   function applyAuto() {
     const mode = fitMode(); const auto = mode === 'floor' || mode === 'first' || mode === 'flat';
