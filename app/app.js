@@ -324,8 +324,11 @@
       for (const b of D.skeleton) {
         const g = slNodes[b.name], tr = D.source.tracks[b.name];
         if (!tr) { g.quaternion.identity(); g.position.copy(g.userData.rest); continue; }
-        g.quaternion.copy(sampleRot(tr.rot, ts)); g.position.copy(g.userData.rest);
-        if (tr.pos && tr.pos.length) { const p = samplePos(tr.pos, ts); if (b.name === 'mPelvis') p.y = srcPelvisMeanZ + (p.y - srcPelvisMeanZ) * P.srcBob; g.position.add(p.multiplyScalar(P.heightScale)); }
+        // the loop bridge: past the end bracket, move on from the end pose into the start pose, like the avatar
+        const br = P.bridge, inBr = br && ts > br.b, u = inBr ? Math.min(1, (ts - br.b) * 1000 / br.ms) : 0;
+        const rotAt = (x) => sampleRot(tr.rot, x), posAt = (x) => samplePos(tr.pos, x);
+        g.quaternion.copy(inBr ? rotAt(br.b).slerp(rotAt(br.a), u) : rotAt(ts)); g.position.copy(g.userData.rest);
+        if (tr.pos && tr.pos.length) { const p = inBr ? posAt(br.b).lerp(posAt(br.a), u) : posAt(ts); if (b.name === 'mPelvis') p.y = srcPelvisMeanZ + (p.y - srcPelvisMeanZ) * P.srcBob; g.position.add(p.multiplyScalar(P.heightScale)); }
       }
       const tms = ts * 1000, unit = hasAvatar ? 0.1 : 1.0;
       for (const [classic, g] of Object.entries(awNodes)) {
@@ -508,7 +511,7 @@
     }
     const endName = (classic, kind, sign) => endNames(classic, kind)[sign > 0 ? 1 : 0];
     function limbKeyTimes(classic) { const l = seqByClassic[classic]; return l ? l.keys.map(k => k[0] / 1000) : []; }
-    return { P, load, layout, update, render, clearance, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
+    return { get slNodes() { return slNodes; }, P, load, layout, update, render, clearance, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
              get hasSource() { return !!(D && D.source && D.source.duration > 0); }, get pelvisMoves() { const l = seqByClassic['pelvis']; return !!(l && l.keys.some(k => Math.abs(k[6] - pelvisMeanY) > 1e-4)); } };
   })();
 
