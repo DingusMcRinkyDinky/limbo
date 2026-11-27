@@ -354,8 +354,25 @@
     }
     const vbest = Math.min(...found.map(f => f[1]));
     const ties = found.filter(f => f[1] <= vbest + TIE).sort((a, b) => a[0] - b[0]);
+    let pick = ties[0], byRaw = false;
+    // Snapping pins a foot at the floor for a whole footfall, so many moments tie. Among them, take the one
+    // that is lowest (or highest) in the motion without snapping: the same moment Skip finds with snapping off.
+    if (V.P.plantCurve && ties.length > 1) {
+      const saved = V.P.plantCurve;
+      const raw = (ts) => { V.P.plantCurve = null; V.update(ts); const v = sgn * V.clearance(); V.P.plantCurve = saved; return v; };
+      let bi = -1, brv = Infinity;
+      for (let i = 0; i <= n; i++) { if (cs[i] > vbest + TIE + 0.001) continue; const rv = raw(dur * i / n); if (rv < brv) { brv = rv; bi = i; } }
+      if (bi >= 0) {
+        let lo = Math.max(0, (bi - 1) * step), hi = Math.min(dur, (bi + 1) * step), bt = bi * step, bv = brv;
+        while (hi - lo > 0.0005) {
+          for (let k = 0; k <= 8; k++) { const ts = lo + (hi - lo) * k / 8; if (val(ts) > vbest + TIE) continue; const v = raw(ts); if (v < bv) { bv = v; bt = ts; } }
+          const w = (hi - lo) / 8; lo = Math.max(0, bt - w); hi = Math.min(dur, bt + w);
+        }
+        pick = [bt, val(bt)]; byRaw = true;
+      }
+    }
     V.P.extreme = savedExtreme;
-    return { t: ties[0][0], v: sgn * ties[0][1], ties: ties.length };
+    return { t: pick[0], v: sgn * pick[1], ties: ties.length, byRaw };
   }
   function sequenceVerdict() {
     if (!V.D || !V.D.seq.limbs.length) { $('result').textContent = ''; return; }
@@ -363,7 +380,7 @@
     const lo = findExtreme('low'), hi = findExtreme('high');
     V.update(t);
     worstT = lo.t; bestT = hi.t; lastLow = lo.v;
-    extremes = { low: lo.v, high: hi.v, lowT: lo.t, highT: hi.t, lowTies: lo.ties, highTies: hi.ties };
+    extremes = { low: lo.v, high: hi.v, lowT: lo.t, highT: hi.t, lowTies: lo.ties, highTies: hi.ties, lowByRaw: lo.byRaw, highByRaw: hi.byRaw };
     renderResult();
   }
   function renderResult() {
@@ -378,7 +395,12 @@
       const f = footNow(); const L = V.last; const g = f === 'L' ? L.L : f === 'R' ? L.R : Math.min(L.L, L.R);
       if (isFinite(g) && g < -0.005) geo = ' Its geometry reaches <b>' + Math.abs(g).toFixed(3) + ' m below the floor</b> here, because the foot is pitched.';
     }
-    const tie = (k) => (extremes[k] > 1 ? ' (the first of ' + extremes[k] + ' equal moments)' : '');
+    const tie = (k) => {
+      if (extremes[k] <= 1) return '';
+      const raw = extremes[k === 'lowTies' ? 'lowByRaw' : 'highByRaw'];
+      return raw ? ' (snapping makes ' + extremes[k] + ' moments equal; this is the one that is ' + (k === 'lowTies' ? 'lowest' : 'highest') + ' without snapping)'
+                 : ' (the first of ' + extremes[k] + ' equal moments)';
+    };
     const clip = ' Over the clip: lowest ' + rel(low) + ' at ' + ms(lowT) + tie('lowTies') + ', highest ' + rel(high) + ' at ' + ms(highT) + tie('highTies') + '.';
     const auto = isAuto();
     el.innerHTML = here + geo + clip + (auto ? ' Footfalls are being snapped onto the floor.' : '');
