@@ -48,7 +48,8 @@ While paused, "At this moment" corrects the limb at one moment: smooth (fading o
 ±N ms, ignoring where the keys are) or keyframe (on one of the limb's keys, blending to the
 neighbouring keys, so only that key changes). The selected limb's keys show as taller ticks
 on the timeline, its corrections as diamonds. "show original" flips the view to the
-unadjusted clip.
+unadjusted clip. Every value can also be changed by dragging its word (yaw, tilt, Scale, …)
+left or right; Shift is finer, Ctrl coarser, double-click resets.
 Switching to another avatar keeps the adjustments and the cut; a new animation starts clean. Adjusted limbs are listed in the panel,
 drawn in blue, and baked into the saved file.
 

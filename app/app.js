@@ -734,6 +734,27 @@
       lp.style.left = Math.min(Math.max(0, e.clientX - d.x), st.width - lp.offsetWidth) + 'px'; lp.style.top = Math.min(Math.max(0, e.clientY - d.y), st.height - 60) + 'px'; });
     h.addEventListener('pointerup', () => { d = null; });
   })();
+  // drag a word left/right to change its number (Shift: finer, Ctrl: coarser; double-click: back to the default)
+  document.querySelectorAll('.scrub').forEach(w => {
+    const inp = $(w.dataset.scrub), step = parseFloat(w.dataset.step), dflt = w.dataset.default;
+    const decimals = (String(w.dataset.step).split('.')[1] || '').length;
+    const fire = (type) => inp.dispatchEvent(new Event(type, { bubbles: true }));
+    let d = null;
+    w.title = (w.title ? w.title + ' · ' : '') + 'drag left or right to change; Shift finer, Ctrl coarser; double-click resets';
+    w.addEventListener('pointerdown', e => { if (e.button !== 0) return; e.preventDefault(); d = { x: e.clientX, v: parseFloat(inp.value) || 0, moved: false }; w.setPointerCapture(e.pointerId); w.classList.add('drag'); });
+    w.addEventListener('pointermove', e => {
+      if (!d) return; const k = e.shiftKey ? 0.1 : (e.ctrlKey ? 10 : 1);
+      let v = d.v + (e.clientX - d.x) * step * k;
+      if (inp.min !== '') v = Math.max(parseFloat(inp.min), v); if (inp.max !== '') v = Math.min(parseFloat(inp.max), v);
+      v = parseFloat(v.toFixed(Math.max(decimals, e.shiftKey ? decimals + 1 : decimals)));
+      if (String(v) !== inp.value) { inp.value = v; d.moved = true; fire('input'); }
+    });
+    const end = () => { if (!d) return; w.classList.remove('drag'); if (d.moved) fire('change'); d = null; };
+    w.addEventListener('pointerup', end); w.addEventListener('pointercancel', end);
+    w.addEventListener('dblclick', () => { inp.value = dflt; fire('input'); fire('change'); });
+  });
+  // the rotation scale's number box drives its slider
+  $('lp-fv').addEventListener('input', () => { $('lp-f').value = Math.min(2, Math.max(0, num('lp-fv', 1))); applyPanel(); });
   window.limboDebug = { V, state: S, seek: (ts) => seek(ts), range: R, setEdge, selectLimb, applyPanel };   // for troubleshooting from the console
   function resetWorst() { worstLow = Infinity; worstHigh = -Infinity; }
   const pillValue = (id) => { const b = document.querySelector('#' + id + ' button[aria-pressed="true"]'); return b ? b.dataset.value : null; };

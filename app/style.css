@@ -215,3 +215,5 @@ button.small { padding: 2px 9px; font-size: 12px; }
 .lp-group h4 select { font-size: 11px; padding: 0 4px; margin-left: 6px; }
 #lp-keynav { margin-left: 8px; font-weight: 400; color: var(--fg); }
 #lp-keynav .linkbtn { padding: 0 6px; text-decoration: none; }
+.scrub { cursor: ew-resize; user-select: none; touch-action: none; border-bottom: 1px dotted transparent; }
+.scrub:hover, .scrub.drag { color: var(--aw); border-bottom-color: currentColor; }
