@@ -112,7 +112,10 @@ button.small { padding: 2px 9px; font-size: 12px; }
 
 #captions { display: none; }
 #floorbar[hidden] { display: none; }
-#floorbar .group { background: rgba(27,34,48,.92); border: 1px solid var(--line); border-radius: 14px; padding: 4px 6px; max-width: 110ch; }
+#floorbar .group { background: rgba(27,34,48,.92); border: 1px solid var(--line); border-radius: 14px; padding: 4px 6px; max-width: 110ch; width: fit-content; user-select: none; }
+#floorbar { pointer-events: none; }
+#floorbar .group { pointer-events: auto; }
+#here-hint { color: var(--muted); margin-left: 6px; }
 .sentence { margin: 0; padding: 4px 8px; color: var(--fg); line-height: 2; }
 .sentence b { color: var(--aw); font-weight: 600; }
 .sentence select.word { background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; color: var(--aw); font-weight: 600; margin: 0 2px; }

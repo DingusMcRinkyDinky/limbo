@@ -299,12 +299,8 @@
   const PART_NAME = { either: 'either foot', left: 'the left foot', right: 'the right foot', all: 'the whole avatar' };
   const FOOT = { L: 'the left foot', R: 'the right foot' };
   function readWords() {
-    V.P.part = $('s-part').value; V.P.extreme = $('s-extreme').value; V.P.measure = $('s-measure').value; V.P.plantPart = $('a-part').value;
-    const ap = V.P.plantPart, joint = V.P.measure === 'joint';
-    const poss = ap === 'either' ? "that foot's" : 'its';
-    const touch = joint ? poss + ' joint sits at its rest height' : poss + ' geometry touches the floor';
-    const other = ap === 'left' ? ' The right foot is not looked at.' : ap === 'right' ? ' The left foot is not looked at.' : '';
-    $('auto-text').textContent = 'comes within 3 cm of its lowest in the clip, the pelvis is moved so ' + touch + '; between those moments the pelvis height blends from one to the next.' + other + ' The motion is changed; the lift does not apply.';
+    V.P.part = $('s-part').value; V.P.extreme = $('s-extreme').value; V.P.plantPart = $('a-part').value;
+    V.P.measure = ($('mode').value === 'geometry' || V.P.part === 'all') ? 'geometry' : 'joint';   // snapping uses the joint
   }
   // which foot is the measured one at this instant (after a clearance() call)
   function footNow() {
@@ -345,10 +341,9 @@
       if (isFinite(g) && g < -0.005) geo = ' Its geometry reaches <b>' + Math.abs(g).toFixed(3) + ' m below the floor</b> here, because the foot is pitched.';
     }
     const clip = ' Over the clip: lowest ' + rel(low) + ' at ' + ms(lowT) + ', highest ' + rel(high) + ' at ' + ms(highT) + '.';
-    const auto = $('mode').value === 'auto';
-    const action = auto ? ' The pelvis is being moved to keep the feet on the floor.'
-      : (justSet ? ' <b>Lift set to ' + sg(V.P.lift) + ' m.</b>' : (Math.abs(c) < 0.0005 ? '' : ' Pressing <b>here</b> sets the lift to <b>' + sg(V.P.lift - c) + ' m</b>.'));
-    el.innerHTML = here + geo + clip + action;
+    const auto = isAuto();
+    el.innerHTML = here + geo + clip + (auto ? ' Footfalls are being snapped onto the floor.' : '');
+    $('here-hint').textContent = auto ? '' : (justSet ? 'lift set to ' + sg(V.P.lift) + ' m' : (Math.abs(c) < 0.0005 ? 'already on the floor here' : 'sets the lift to ' + sg(V.P.lift - c) + ' m'));
     el.className = low < -0.005 ? 'bad' : (low > 0.02 ? 'hover' : 'ok');
     el.querySelectorAll('a.jump').forEach(a => a.addEventListener('click', () => jumpTo(parseFloat(a.dataset.t))));
     $('setfloor').title = 'put ' + subj.replace(/<\/?b>/g, '') + ' on ' + refName() + ' at ' + Math.round(t * 1000) + ' ms';
@@ -418,25 +413,21 @@
   $('lift').addEventListener('input', e => { V.P.lift = parseFloat(e.target.value); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); scheduleVerdict(); });
 
   let handLift = 0;
-  function isAuto() { return $('mode').value === 'auto'; }
+  function isAuto() { return $('mode').value === 'snap'; }
   function applyAuto() {
     const auto = isAuto();
     $('auto-sentence').hidden = !auto; $('setfloor').disabled = auto;
     $('lift').disabled = auto; $('liftv').textContent = auto ? 'set automatically' : sg(V.P.lift) + ' m';
     computePlant(); resetWorst(); scheduleVerdict();
   }
-  function applyPart() {
-    const all = $('s-part').value === 'all';
-    $('s-measure').disabled = all; if (all) $('s-measure').value = 'geometry';
-    readWords(); scheduleVerdict();
-  }
-  for (const id of ['s-part', 's-extreme', 's-measure', 'a-part']) $(id).addEventListener('change', () => { if (id === 's-part') applyPart(); else { readWords(); if (id === 'a-part') computePlant(); scheduleVerdict(); } });
+  function applyPart() { readWords(); scheduleVerdict(); }
+  for (const id of ['s-part', 's-extreme', 'a-part']) $(id).addEventListener('change', () => { if (id === 's-part') applyPart(); else { readWords(); if (id === 'a-part') computePlant(); scheduleVerdict(); } });
   let wasAuto = false;
   $('mode').addEventListener('change', () => {
     const auto = isAuto();
     if (auto && !wasAuto) handLift = V.P.lift;
     if (!auto && wasAuto) { V.P.lift = handLift; $('lift').value = handLift.toFixed(3); }
-    wasAuto = auto; applyAuto();
+    wasAuto = auto; readWords(); applyAuto();
   });
   $('skip').addEventListener('click', () => { readWords(); sequenceVerdict(); jumpTo(V.P.extreme === 'lowest' ? extremes.lowT : extremes.highT); renderResult(); });
   $('setfloor').addEventListener('click', () => {
@@ -444,7 +435,8 @@
     V.P.lift -= c; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; justSet = true; resetWorst(); scheduleVerdict();
   });
   $('skip').addEventListener('click', () => { justSet = false; });
-  for (const id of ['s-part', 's-extreme', 's-measure', 'lift']) $(id).addEventListener(id === 'lift' ? 'input' : 'change', () => { justSet = false; });
+  for (const id of ['s-part', 's-extreme', 'mode', 'lift']) $(id).addEventListener(id === 'lift' ? 'input' : 'change', () => { justSet = false; });
+  $('scrub').addEventListener('change', () => { justSet = false; renderResult(); });
 
 
   // ------------------------------------------------------------------ show a conversion result
@@ -472,7 +464,7 @@
     $('fit-live').hidden = false;
     heightEl.value = baseHeight().toFixed(2); heightEl.dispatchEvent(new Event('input'));
     $('bob').value = '1'; $('bobv').textContent = 'x1.00'; $('lift').value = '0'; $('liftv').textContent = '+0.000 m';
-    $('mode').value = 'hand'; wasAuto = false; $('auto-sentence').hidden = true; $('setfloor').disabled = false; $('lift').disabled = false; handLift = 0;
+    $('mode').value = 'joint'; wasAuto = false; $('auto-sentence').hidden = true; $('setfloor').disabled = false; $('lift').disabled = false; handLift = 0;
     $('notes').textContent = (D.notes || []).join('\n');
     $('cap-sl').textContent = V.hasSource ? 'Second Life source' : '';
     $('overlay-label').hidden = !V.hasSource;   // only meaningful with a Second Life figure to overlay

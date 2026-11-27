@@ -79,20 +79,19 @@ scales the up/down motion by taste; `--guess-source` estimates the leg length th
 animation was made for (walks/idles only). The page checks the whole sequence and
 shows one verdict (through the floor / never touches / grounded) and the two
 extremes, the deepest and the highest moment, each with a button that jumps there. The page also guesses the bounce scale that keeps the
-feet steadiest ("Use guess" applies it). The floor is decided in one of two modes, chosen in the viewport. "By hand": an
-editable sentence, "Skip to [either foot | the left foot | the right foot | the whole
-avatar] at its [lowest | highest] point, measured by [geometry | joint]", with two
-buttons. Changing a word changes nothing; Skip scrubs to that moment and pauses;
-Set floor here sets the lift so the measured point touches at the current moment,
-wherever you scrubbed. Geometry is the lowest vertex of the part right now (a pitched
-toe counts); joint is the ankle kept at the height it has above the floor when the
-avatar stands at rest (the foot as if flat). A result line says what you are looking
-at, naming the foot that is actually lowest when "either foot" is chosen, with the
-clip's extremes as links and a live value at the playhead. "Under the feet,
-automatically": the pelvis follows [the feet | the left foot | the right foot] so a
-foot is on the floor at every moment it is at its lowest in the clip; the lift does
-not apply (its slider is grayed and Set floor is gone) and the motion is changed.
-Skip still works for looking. A clip whose pelvis travels steadily in
+feet steadiest ("Use guess" applies it). The floor is set in the viewport by two sentences. "Set floor [by joint | by geometry
+| by snapping footfalls] here": by joint puts a foot's ankle at the height it has
+above the floor when the avatar stands at rest (the foot as if flat, so a pitched toe
+may still dip and the result line says so); by geometry puts the lowest vertex on the
+floor (a pitched toe counts); "here" does it at the current moment and a note beside
+it says what the lift will become. By snapping footfalls: each footfall (a foot within
+3 cm of its lowest in the clip) of either foot, the left foot or the right foot is
+snapped onto the floor by its joint, and between footfalls the snap fades from one to
+the next; the lift does not apply and "here" is grayed. "Skip to [either foot | the
+left foot | the right foot | the whole avatar] at its [lowest | highest] point now"
+scrubs there and pauses; a result line says what you are looking at, naming the foot
+that is actually lowest, with the clip's extremes as links. Changing a word changes
+nothing by itself. A clip whose pelvis travels steadily in
 one direction is locked in place on load. When the result looks right, "download .seq"
 writes the file straight from the page with height, up/down, lift and the plant
 curve baked into the pelvis, as text AWSQ, LifeForms binary or DirectX text
