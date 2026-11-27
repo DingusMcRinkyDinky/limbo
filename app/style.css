@@ -123,9 +123,6 @@ button.small { padding: 2px 9px; font-size: 12px; }
 .pills button:hover:not([aria-pressed="true"]):not(:disabled) { color: var(--fg); }
 .pills.off button { opacity: .45; }
 .pilltoggle { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); background: rgba(27,34,48,.92); border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px; }
-#floorhelp { border-radius: 50%; width: 26px; height: 26px; padding: 0; }
-#floorhelp-text { background: rgba(27,34,48,.95); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 12px; max-width: 72ch; color: var(--muted); white-space: pre-wrap; }
-#floorhelp-text[hidden] { display: none; }
 #transport { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 12px; padding: 10px 14px;
   background: rgba(27,34,48,.92); border-top: 1px solid var(--line); }
 #transport input[type=range] { flex: 1; }

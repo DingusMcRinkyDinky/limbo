@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="aa0a8a045a">
+<meta name="limbo-build" content="1284b30d5c">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=aa0a8a045a">
+<link rel="stylesheet" href="style.css?v=1284b30d5c">
 </head>
 <body>
 <div id="app">
@@ -71,13 +71,9 @@
     </div>
     <div id="captions"><span class="sl" id="cap-sl"></span><span class="aw" id="cap-aw"></span></div>
     <div id="floorbar" hidden>
-      <div class="pillrow"><span class="pilllabel">Floor</span>
-        <div class="pills" id="mode">
-          <button data-value="hand" aria-pressed="true" title="you decide the lift; the sentence helps you look and set it">by hand</button>
-          <button data-value="auto" aria-pressed="false" title="the pelvis is moved so a foot is on the floor whenever it is at its lowest; the lift does not apply; the motion is changed">under the feet, automatically</button>
-        </div>
-        <button id="floorhelp" title="what these words mean">?</button>
-      </div>
+      <p class="sentence">Set floor
+        <select id="mode" class="word"><option value="hand">by hand</option><option value="auto">under the feet, automatically</option></select>
+        <button id="setfloor" class="primary" title="set the lift so the measured point touches at the current moment">here</button></p>
       <p class="sentence" id="auto-sentence" hidden>The pelvis follows
         <select id="a-part" class="word"><option value="either">the feet</option><option value="left">the left foot</option><option value="right">the right foot</option></select>,
         measured by <b id="a-measure">geometry</b>, so a foot is on the floor at every moment it is at its lowest in the clip. The motion is changed; the lift does not apply.</p>
@@ -85,9 +81,8 @@
         <select id="s-part" class="word"><option value="either">either foot</option><option value="left">the left foot</option><option value="right">the right foot</option><option value="all">the whole avatar</option></select>
         at its <select id="s-extreme" class="word"><option value="lowest">lowest</option><option value="highest">highest</option></select> point,
         measured by <select id="s-measure" class="word"><option value="geometry">geometry</option><option value="joint">joint</option></select>.
-        <button id="skip">Skip</button> <button id="setfloor" class="primary">Set floor here</button></p>
+        <button id="skip">Skip</button></p>
       <p id="result"></p>
-      <div id="floorhelp-text" hidden></div>
     </div>
     <div id="transport">
       <button id="play">Pause</button>
@@ -105,6 +100,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=aa0a8a045a"></script>
+<script src="app.js?v=1284b30d5c"></script>
 </body>
 </html>
