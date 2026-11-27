@@ -431,7 +431,7 @@
     const travel = travelsInOneDirection(D);
     $('lock').checked = !!travel; V.P.lock = !!travel;
     $('lock-label').title = travel ? 'locked automatically: the pelvis travels ' + travel.net.toFixed(2) + ' m in one direction over the clip' : 'drop the sideways and forward pelvis travel so the avatar stays on the spot';
-    if (travel) (D.notes = D.notes || []).push('Locked in place automatically: the pelvis travels ' + travel.net.toFixed(2) + ' m in one direction over the clip (a travelling animation). Untick "lock in place" to see it travel.');
+    if (travel) { (D.notes = D.notes || []).push('Locked in place automatically: the pelvis travels ' + travel.net.toFixed(2) + ' m in one direction over the clip (a travelling animation). Untick "lock in place" to see it travel.'); $('notes').textContent = D.notes.join('\n'); }
     $('cap-aw').textContent = D.avatar ? 'Active Worlds result on ' + (S.avatars[S.avatarId] ? S.avatars[S.avatarId].name : 'the avatar') : 'Active Worlds result on a stick figure';
     $('save').disabled = false; $('step-fit').classList.add('done');
     t = 0; resetWorst(); applyAuto(); setTimeout(() => { sequenceVerdict(); computeHint(); }, 60);
