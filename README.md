@@ -22,8 +22,8 @@ load WebAssembly from a bare `file://` page. The same folder can be put on any
 static web host for others to use.
 
 In the app: drop a `.anim`, `.bvh` or `.seq`, or pick one of the free Active
-Worlds sequences, choose an avatar (six classic ones from the official set are
-bundled, or add your own `.rwx`), adjust the fit, and save as Active Worlds `.seq` (text,
+Worlds sequences, choose an avatar (seven from the official set are bundled, the hoverbike among
+them, or add your own `.rwx`), adjust the fit, and save as Active Worlds `.seq` (text,
 binary or DirectX) or as Second Life `.anim` or `.bvh`. A `.seq` loaded on the
 Active Worlds side can be saved to Second Life, which undoes the avatar fit.
 
@@ -86,6 +86,13 @@ curve baked into the pelvis, as text AWSQ, LifeForms binary or DirectX text
 Formats: `text` (AWSQ, AW 3.3+), `binary` (LifeForms, 30 fps, pelvis translation only),
 `dx` (DirectX-text, AW 5.1+ skinned avatars; the first key is always neutral; try
 `--dx-conjugate` if rotations come out mirrored in-world).
+
+Frame: avatar files face +Z with the left arm at +X, while sequences are written in
+a frame half a turn from that (+X right, +Y up, +Z behind); the viewer flips
+sequence data when applying it to a model, which is how the official walks travel
+with planted feet. "turn 180°" in the transport bar shows the other reading if a
+file was made the other way, and "lock in place" drops the horizontal
+pelvis travel so a walk stays on the spot (baked into the saved file too).
 
 Name styles: `auto` (default: `classic` for `.rwx` avatars, `cav` otherwise),
 `classic` (`lfshoulder`), `aw_classic` (`aw_lfshoulder`), `cav` (`aw_shoulderl`),

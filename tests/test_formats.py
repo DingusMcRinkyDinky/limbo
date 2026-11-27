@@ -133,7 +133,7 @@ def test_helmut_rwx():
     assert 1.85 < model.height_m() < 1.95
     assert model.vertex_count() == 417 and model.face_count() == 465
     assert not model.unknown_commands
-    # AW axes: left shoulder at +X, feet extend forward along +Z
+    # file frame: left shoulder at +X, feet extend forward along +Z
     def centre(tag):
         c = tags[tag]
         wm = c.world_matrix()

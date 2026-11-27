@@ -5,8 +5,8 @@
     <t_ms> <axis_x> <axis_y> <axis_z> <angle_deg> <tx> <ty> <tz> [<sx> <sy> <sz>]
 
 Rotation is axis-angle relative to the limb's rest rotation about its own pivot;
-translation moves the pivot relative to the parent. Axes: +X left, +Y up, +Z forward
-(as calibrated in-world by DeltaWorldsTools and confirmed by RWX avatar geometry).
+translation moves the pivot relative to the parent. Axes of the displayed avatar:
++X right, +Y up, +Z behind (the avatar file itself faces the other way; see rwx.py).
 Spec: xelagot seqspecs.html.
 """
 from __future__ import annotations

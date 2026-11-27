@@ -138,11 +138,19 @@ Internal representation ("Clip"): per joint, a list of keys `(t_seconds, quatern
 in SL joint-local convention, position offset in metres)`, plus duration/loop flags.
 Both readers produce a Clip; all writers consume a retargeted Clip.
 
-1. **Axis change** SL → AW: SL (x fwd, y left, z up) → AW (x left, y up, z fwd):
-   `(x, y, z)_SL → (y, z, x)_AW`. Cyclic permutation (det +1), so apply it to the
-   quaternion vector part and to translations; no handedness flip, so no
-   "invert quaternion X and Z" hack should be needed. Keep that hack available as a
-   per-limb option anyway (xelagot/DWT needed it for other sources).
+1. **Axis change** SL → AW: SL (x fwd, y left, z up) → AW display frame
+   (x right, y up, z behind): `(x, y, z)_SL → (-y, z, -x)_AW`. A cyclic permutation
+   plus a half turn about the vertical axis, still det +1. Found 2026-11-27 by
+   playing the official `helmut01` on the official Helmut: the RWX file faces +Z
+   with the left arm at +X, but the sequence moves it the other way, so Active
+   Worlds displays avatar files turned 180° (the trueSpace "z=180" step in the 2005
+   newsletter). Checked numerically with the official `helmut01`, a travelling
+   walk: only when sequence data is flipped (x, z negated) relative to the file's
+   clump frames do the feet stay planted while the body moves toward the face.
+   Models stay in their file frame; the viewer and the floor model flip sequence
+   data on application (`seq_to_file_*`); the written files keep the sequence
+   frame. The old "invert quaternion X and Z" LifeForms fix is exactly this half
+   turn, kept as `--invert-xz` per limb anyway.
 2. **Both formats are rest-relative, parent-frame, identity rest orientation**, but
    the rest *poses* differ: SL is a T-pose, classic AW avatars hang their arms.
    So each limb gets a compensation `R(j)` = shortest arc from the avatar's rest

@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from . import aw_names
 from . import quat as Q
 from .quat import Quat, Vec3
-from .retarget import DEFAULT_MAP, SL_TO_AW, SL_DEFAULT_HEIGHT
+from .retarget import DEFAULT_MAP, SL_DEFAULT_HEIGHT, sl_to_aw_vec, seq_to_file_vec, seq_to_file_quat
 from .rwx import RwxModel, transform_point
 from .seq_text import SeqAnimation, SeqKey
 from .sl_skeleton import Skeleton, default_skeleton
@@ -99,8 +99,8 @@ def model_from_skeleton(skel: Skeleton | None = None, height_m: float | None = N
             continue
         b = skel.bones[name]
         parent = index.get(b.parent) if b.parent else None
-        pos = Q.vscale(Q.permute_vector(b.pos, SL_TO_AW), k)
-        end = Q.vscale(Q.permute_vector(b.end, SL_TO_AW), k)
+        pos = Q.vscale(seq_to_file_vec(sl_to_aw_vec(b.pos)), k)   # file frame, like an avatar
+        end = Q.vscale(seq_to_file_vec(sl_to_aw_vec(b.end)), k)
         index[name] = len(nodes)
         nodes.append(Node(name=name, parent=parent, rest_pos=pos, limb=limb_of.get(name), points=[(0.0, 0.0, 0.0), end]))
     m = Model(nodes=nodes, floor_y=0.0, height_m=SL_DEFAULT_HEIGHT * k, label=label or "stick")
@@ -130,12 +130,14 @@ def _quat_from_rowmajor3(m00, m01, m02, m10, m11, m12, m20, m21, m22) -> Quat:
 
 
 def _seq_pose(anim: SeqAnimation | None, t_ms: float) -> dict[str, tuple[Quat, Vec3]]:
+    """Pose per limb at t, converted from the sequence frame to the model's file frame."""
     pose: dict[str, tuple[Quat, Vec3]] = {}
     if anim is None:
         return pose
     for lb in anim.limbs:
         classic = aw_names.to_classic(lb.name) or lb.name
-        pose[classic] = _sample_limb(lb.keys, t_ms)
+        q, tr = _sample_limb(lb.keys, t_ms)
+        pose[classic] = (seq_to_file_quat(q), seq_to_file_vec(tr))
     return pose
 
 

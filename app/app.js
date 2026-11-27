@@ -86,7 +86,7 @@
     window.addEventListener('resize', resize); resize(); placeCamera();
 
     // math: SL axes (x fwd, y left, z up) -> three/AW axes (x left, y up, z fwd)
-    const slVec = (v) => new THREE.Vector3(v[1], v[2], v[0]);
+    const slVec = (v) => new THREE.Vector3(v[1], v[2], v[0]);   // SL -> file frame (figures face +Z)
     const slQuat = (q) => new THREE.Quaternion(q[2], q[3], q[1], q[0]);
     function sampleRot(keys, t) {
       if (!keys.length) return new THREE.Quaternion();
@@ -101,8 +101,9 @@
       const a = keys[i - 1], b = keys[i], u = (t - a[0]) / (b[0] - a[0] || 1); return slVec(a.slice(1)).lerp(slVec(b.slice(1)), u);
     }
     function sampleSeq(keys, tms) {
-      const q = (k) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(k[1], k[2], k[3]).normalize(), k[4] * Math.PI / 180);
-      const p = (k) => new THREE.Vector3(k[5], k[6], k[7]);
+      // keys are in the sequence frame (half a turn from the file frame): negate x and z
+      const q = (k) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(-k[1], k[2], -k[3]).normalize(), k[4] * Math.PI / 180);
+      const p = (k) => new THREE.Vector3(-k[5], k[6], -k[7]);
       let i = 0; while (i < keys.length && keys[i][0] <= tms) i++;
       if (i === 0) return { q: q(keys[0]), p: p(keys[0]) }; if (i >= keys.length) { const k = keys[keys.length - 1]; return { q: q(k), p: p(k) }; }
       const a = keys[i - 1], b = keys[i], u = (tms - a[0]) / (b[0] - a[0] || 1); return { q: q(a).slerp(q(b), u), p: p(a).lerp(p(b), u) };
@@ -114,7 +115,7 @@
     const jointGeom = new THREE.SphereGeometry(0.018, 10, 8);
     const slMat = new THREE.MeshStandardMaterial({ color: 0x3fb8af, emissive: 0x0f3b38 }), slLine = new THREE.LineBasicMaterial({ color: 0x3fb8af });
     const awMat = new THREE.MeshStandardMaterial({ color: 0xf2b134, emissive: 0x4a3410 }), awLine = new THREE.LineBasicMaterial({ color: 0xf2b134 });
-    const P = { bob: 1, lift: 0, srcBob: 1, heightScale: 1, plantCurve: null, PLANT_N: 70 };
+    const P = { bob: 1, lift: 0, srcBob: 1, heightScale: 1, plantCurve: null, PLANT_N: 70, turn: false, lock: false };
     function dispose(root) { if (!root) return; root.traverse(o => { if (o.geometry && o.geometry !== jointGeom) o.geometry.dispose(); }); scene.remove(root); }
 
     function load(data) {
@@ -172,6 +173,7 @@
       if (!D) return;
       const sep = ($('overlay').checked || !srcRoot.visible) ? 0 : 0.7;
       srcRoot.position.set(-sep, 0, 0); awRoot.position.set(sep, awRoot.userData.floor || 0, 0);
+      awRoot.rotation.y = P.turn ? Math.PI : 0;
       const ax = $('axes').checked, bn = $('bones').checked;
       srcRoot.traverse(o => { if (o.userData.isAxes) o.visible = ax; });
       awRoot.traverse(o => { if (o.userData.isAxes) o.visible = o.userData.pivot ? bn : ax; });
@@ -193,7 +195,7 @@
       for (const [classic, g] of Object.entries(awNodes)) {
         const l = seqByClassic[classic]; if (!l) continue;
         const s = sampleSeq(l.keys, tms);
-        if (classic === 'pelvis') s.p.y = pelvisMeanY + (s.p.y - pelvisMeanY) * P.bob;
+        if (classic === 'pelvis') { s.p.y = pelvisMeanY + (s.p.y - pelvisMeanY) * P.bob; if (P.lock) { s.p.x = 0; s.p.z = 0; } }
         s.p.multiplyScalar(unit * P.heightScale);
         if (classic === 'pelvis') s.p.y += (P.lift + plantLift(ts)) * unit;
         if (hasAvatar) { g.matrix.copy(new THREE.Matrix4().compose(g.userData.restPos.clone().add(s.p), s.q, new THREE.Vector3(1, 1, 1)).multiply(new THREE.Matrix4().extractRotation(g.userData.rest))); }
@@ -218,7 +220,7 @@
       const hs = P.heightScale;
       return D.seq.limbs.map(l => ({ name: l.name, classic: l.classic, keys: l.keys.map(k => {
         let tx = k[5] * hs, ty = k[6] * hs, tz = k[7] * hs;
-        if (l.classic === 'pelvis') ty = (pelvisMeanY + (k[6] - pelvisMeanY) * P.bob) * hs + P.lift + plantLift(k[0] / 1000);
+        if (l.classic === 'pelvis') { ty = (pelvisMeanY + (k[6] - pelvisMeanY) * P.bob) * hs + P.lift + plantLift(k[0] / 1000); if (P.lock) { tx = 0; tz = 0; } }
         return [k[0], k[1], k[2], k[3], k[4], tx, ty, tz];
       }) }));
     }
@@ -306,6 +308,8 @@
   $('scrub').addEventListener('input', e => { t = parseFloat(e.target.value) / 1000 * V.duration; playing = false; $('play').textContent = 'Play'; });
   $('speed').addEventListener('input', e => { speed = parseFloat(e.target.value); $('speedv').textContent = speed.toFixed(1) + 'x'; });
   for (const id of ['overlay', 'axes', 'bones']) $(id).addEventListener('change', () => V.layout());
+  $('turn').addEventListener('change', e => { V.P.turn = e.target.checked; V.layout(); });
+  $('lock').addEventListener('change', e => { V.P.lock = e.target.checked; resetWorst(); scheduleVerdict(); });
   const heightEl = $('height');
   function baseHeight() { return (V.D && (V.D.targetHeight || V.D.sourceHeight)) || 1.76; }
   heightEl.addEventListener('input', () => { V.P.heightScale = parseFloat(heightEl.value) / baseHeight(); $('heightv').textContent = parseFloat(heightEl.value).toFixed(2) + ' m, translation x' + ((V.D ? V.D.scale : 1) * V.P.heightScale).toFixed(2); resetWorst(); scheduleVerdict(); scheduleHint(); });
@@ -320,6 +324,9 @@
   // ------------------------------------------------------------------ show a conversion result
   function show(D) {
     V.load(D);
+    const hasLimbs = D.seq && D.seq.limbs.length > 0;
+    $('transport').hidden = !hasLimbs; $('captions').hidden = !hasLimbs;
+    if (hasLimbs) { playing = true; $('play').textContent = 'Pause'; }
     $('empty').classList.add('hidden');
     $('fit-live').hidden = false;
     heightEl.value = baseHeight().toFixed(2); heightEl.dispatchEvent(new Event('input'));
@@ -351,7 +358,7 @@
         ? `${(info.duration_ms / 1000).toFixed(2)} s, ${info.joints} joints, ${info.moving} moving${info.loop ? ', looped' : ''}${info.unmapped && info.unmapped.length ? `, ${info.unmapped.length} unknown joints ignored` : ''}`
         : `${(info.duration_ms / 1000).toFixed(2)} s, ${info.limbs.length} limbs${info.unknown_limbs.length ? `, ${info.unknown_limbs.length} outside the standard set (ignored, as Active Worlds does)` : ''}`;
       $('step-source').classList.add('done'); $('fit-convert').hidden = info.side !== 'sl'; $('convert').disabled = false;
-      $('save-hint').textContent = info.side === 'sl' ? 'Sliders are baked into the file. Saving to Second Life undoes the avatar fit.' : 'Sliders are baked into the file. Saving to Second Life converts this sequence for the default skeleton.';
+      $('save-hint').textContent = info.side === 'sl' ? 'Sliders are baked into the file. Saving to Second Life keeps the motion and rescales the pelvis travel to the default skeleton.' : 'Sliders are baked into the file. Saving to Second Life keeps the motion and rescales the pelvis travel to the default skeleton.';
       status('');
       if (info.side === 'aw') await run(); else await run();
     } catch (e) { status(pyErr(e), true); }
@@ -410,6 +417,7 @@
       const w = await python(); await ensureAvatar();
       const D = toJs(w.show_avatar(S.avatarId || null));
       show(D); $('save').disabled = true; $('fit-live').hidden = true; $('step-fit').classList.remove('done');
+      playing = false; t = 0; $('transport').hidden = true; $('captions').hidden = true;
       $('cap-aw').textContent = (S.avatars[S.avatarId] ? S.avatars[S.avatarId].name : 'stick figure') + ', standing still';
       status('');
     } catch (e) { status(pyErr(e), true); }

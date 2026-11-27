@@ -183,8 +183,9 @@
   }
   // AWSQ key: [t_ms, ax, ay, az, angle_deg, tx, ty, tz] in AW axes == three axes
   function sampleSeq(keys, tms) {
-    const q = (k) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(k[1], k[2], k[3]).normalize(), k[4] * Math.PI / 180);
-    const p = (k) => new THREE.Vector3(k[5], k[6], k[7]);
+    // keys are in the sequence frame (half a turn from the file frame): negate x and z
+    const q = (k) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(-k[1], k[2], -k[3]).normalize(), k[4] * Math.PI / 180);
+    const p = (k) => new THREE.Vector3(-k[5], k[6], -k[7]);
     let i = 0; while (i < keys.length && keys[i][0] <= tms) i++;
     if (i === 0) return { q: q(keys[0]), p: p(keys[0]) };
     if (i >= keys.length) { const k = keys[keys.length - 1]; return { q: q(k), p: p(k) }; }

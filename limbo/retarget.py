@@ -5,8 +5,13 @@ avatar has no limb for into the nearest limb on the chain), re-express rotations
 and translations in AW axes, scale translations for the avatar's size, and lay
 the keys out as the text .seq format wants them.
 
-Axes: SL (+X forward, +Y left, +Z up) -> AW (+X left, +Y up, +Z forward), i.e.
-AW (x, y, z) = SL (y, z, x). A cyclic permutation, so quaternions permute the same way.
+Axes: SL (+X forward, +Y left, +Z up) -> AW sequence frame (+X right, +Y up,
++Z behind), i.e. AW (x, y, z) = SL (-y, z, -x): a cyclic permutation followed by a
+half turn about the vertical axis. Still a proper rotation, so quaternion vector
+parts transform the same way. The avatar *files* face the other way (+Z forward,
+left arm at +X); sequence data applied to a file-frame model goes through
+seq_to_file (negate x and z). Verified against the official Active Worlds walks
+on their own avatars (2026-11-27): they travel with planted feet only this way.
 """
 from __future__ import annotations
 
@@ -20,7 +25,7 @@ from .rwx import RwxModel
 from .seq_text import SeqAnimation, SeqKey, SeqLimb, IDENTITY_AXIS
 from .sl_skeleton import default_skeleton
 
-SL_TO_AW = (1, 2, 0)
+SL_TO_AW = (1, 2, 0)   # permutation part; the sign flip of x and z is applied in the functions below
 AW_TO_SL = (2, 0, 1)
 
 # Classic limb -> SL joints, in chain order (parent first). Joints of a limb the
@@ -235,7 +240,7 @@ def _aw_bone_vectors(avatar: RwxModel, limbs: list[str]) -> dict[str, Q.Vec3]:
     out: dict[str, Q.Vec3] = {}
     for limb, child in first_child.items():
         v = Q.vsub(pivots[child], pivots[limb])
-        out[limb] = Q.vscale(v, 10.0)
+        out[limb] = file_to_seq_vec(Q.vscale(v, 10.0))   # expressed in the sequence frame
     return out
 
 
@@ -264,15 +269,32 @@ def rest_pose_from_avatar(avatar: RwxModel, limbs: list[str], chains: dict[str, 
 
 
 def sl_to_aw_quat(q: Q.Quat) -> Q.Quat:
-    return Q.permute_quat(q, SL_TO_AW)
+    return (q[0], -q[2], q[3], -q[1])
 
 
 def aw_to_sl_quat(q: Q.Quat) -> Q.Quat:
-    return Q.permute_quat(q, AW_TO_SL)
+    return (q[0], -q[3], -q[1], q[2])
 
 
 def sl_to_aw_vec(v: Q.Vec3) -> Q.Vec3:
-    return Q.permute_vector(v, SL_TO_AW)
+    return (-v[1], v[2], -v[0])
+
+
+def aw_to_sl_vec(v: Q.Vec3) -> Q.Vec3:
+    return (-v[2], -v[0], v[1])
+
+
+def seq_to_file_vec(v: Q.Vec3) -> Q.Vec3:
+    """Sequence frame -> avatar file frame (half turn about Y); its own inverse."""
+    return (-v[0], v[1], -v[2])
+
+
+def seq_to_file_quat(q: Q.Quat) -> Q.Quat:
+    return (q[0], -q[1], q[2], -q[3])
+
+
+file_to_seq_vec = seq_to_file_vec
+file_to_seq_quat = seq_to_file_quat
 
 
 def _chain_rotation(clip: Clip, chain: list[str], t: float) -> Q.Quat:
@@ -468,7 +490,7 @@ def retarget_reverse(anim: SeqAnimation, limbs: list[str] | None = None, rest: R
             q_sl = Q.canonical(aw_to_sl_quat(q_aw))
             tr.rot.append((k.t_ms / 1000.0, q_sl))
             if classic == "pelvis":
-                v = Q.vscale(Q.permute_vector(k.trans, AW_TO_SL), 1.0 / scale if scale else 1.0)
+                v = Q.vscale(aw_to_sl_vec(k.trans), 1.0 / scale if scale else 1.0)
                 tr.pos.append((k.t_ms / 1000.0, v))
         for extra in chain:
             if extra != target:

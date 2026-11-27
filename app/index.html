@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=b7b72222e6">
+<link rel="stylesheet" href="style.css?v=faff307312">
 </head>
 <body>
 <div id="app">
@@ -61,7 +61,7 @@
         <select id="fmt"><option value="text">Active Worlds .seq, text</option><option value="binary">Active Worlds .seq, binary</option><option value="dx">Active Worlds .seq, DirectX</option><option value="anim">Second Life .anim</option><option value="bvh">Second Life .bvh</option></select>
         <button id="save" class="primary" disabled>Save</button>
       </div>
-      <p class="hint" id="save-hint">Sliders are baked into the file. Saving to Second Life undoes the avatar fit.</p>
+      <p class="hint" id="save-hint">Sliders are baked into the file. Saving to Second Life keeps the motion and rescales the pelvis travel to the default skeleton.</p>
     </section>
   </aside>
 
@@ -81,6 +81,8 @@
       <label><input id="overlay" type="checkbox"> overlay</label>
       <label><input id="axes" type="checkbox"> axes</label>
       <label><input id="bones" type="checkbox"> pivots</label>
+      <label title="turn the avatar half a turn, if a file follows the other convention"><input id="turn" type="checkbox"> turn 180°</label>
+      <label title="drop the sideways and forward pelvis travel so the avatar stays on the spot"><input id="lock" type="checkbox"> lock in place</label>
       <span id="clear"></span>
     </div>
   </main>
@@ -88,6 +90,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=b7b72222e6"></script>
+<script src="app.js?v=faff307312"></script>
 </body>
 </html>

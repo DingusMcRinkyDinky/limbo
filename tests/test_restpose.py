@@ -114,9 +114,10 @@ def test_elbow_bend_keeps_world_direction():
     anim, _ = retarget(clip, RetargetOptions(limbs=LIMBS, rest=rest))
     # SL world direction of the forearm (AW axes): W = q_hang * q_bend applied to the SL rest forearm (+Y_sl)
     w_sl = Q.mul(q_hang, q_bend)
-    d_sl = Q.rotate(sl_to_aw_quat(w_sl), (1, 0, 0))   # SL forearm rest direction = +X in AW axes
-    # avatar: W = q_sh * q_el applied to its rest forearm direction (-Y)
-    w_aw = Q.mul(_limb_quat(anim, "lfshoulder"), _limb_quat(anim, "lfelbow"))
+    from limbo.retarget import sl_to_aw_vec, seq_to_file_vec, seq_to_file_quat
+    d_sl = seq_to_file_vec(Q.rotate(sl_to_aw_quat(w_sl), sl_to_aw_vec((0, 1, 0))))   # SL forearm direction, file frame
+    # avatar (file frame): W = q_sh * q_el (sequence frame -> file frame) applied to its rest forearm direction (-Y)
+    w_aw = seq_to_file_quat(Q.mul(_limb_quat(anim, "lfshoulder"), _limb_quat(anim, "lfelbow")))
     d_aw = Q.rotate(w_aw, (0, -1, 0))
     assert d_aw == pytest.approx(d_sl, abs=1e-6)
 

@@ -6,10 +6,18 @@ recorded by name only. Units are decametres (AW convention: 1 unit = 10 m).
 
 Matrix convention is RenderWare's row-vector form: v' = v * M, translation in
 m[12], m[13], m[14].
+
+Frames: the classic avatar files face +Z with the left arm at +X (file frame).
+Sequences are expressed in a frame turned half a turn about the vertical axis from
+that: +X = avatar's right, +Y = up, +Z = behind (verified with the official walks,
+which travel with planted feet). Models are kept in their file frame; consumers
+flip sequence data (negate x and z of rotation axes and translations) when applying
+it to a file-frame model. See retarget.seq_to_file / file_to_seq.
 """
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
 
 from .quat import Vec3
@@ -201,11 +209,14 @@ def parse_rwx(text: str) -> RwxModel:
     tbegin_stack: list[Mat4] = []     # saved by transformbegin, restored by transformend
     clump_stack: list[Clump] = []
 
+    _num = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
+
     def floats(row, n, start=1):
-        try:
-            return [float(x) for x in row[start:start + n]]
-        except ValueError:
-            raise RwxError(f"bad numbers in: {' '.join(row)}") from None
+        # old files glue numbers together ("0-.007"): split on number boundaries
+        toks = _num.findall(" ".join(row[start:]))
+        if len(toks) < n:
+            raise RwxError(f"bad numbers in: {' '.join(row)}")
+        return [float(x) for x in toks[:n]]
 
     for row in expanded:
         cmd = row[0].lower()

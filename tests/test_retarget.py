@@ -28,14 +28,14 @@ def test_axis_mapping_is_a_proper_rotation():
     q = Q.from_axis_angle((0, 0, 1), math.radians(30))
     axis, ang = Q.to_axis_angle(sl_to_aw_quat(q))
     assert axis == pytest.approx((0, 1, 0), abs=1e-9) and math.degrees(ang) == pytest.approx(30)
-    # SL "lean forward" = rotation about +Y (left axis) -> AW rotation about +X (left axis)
+    # SL "lean forward" = rotation about +Y (left axis) -> AW rotation about -X (left is -X in the display frame)
     q = Q.from_axis_angle((0, 1, 0), math.radians(20))
     axis, _ = Q.to_axis_angle(sl_to_aw_quat(q))
-    assert axis == pytest.approx((1, 0, 0), abs=1e-9)
-    # forward vector: SL +X -> AW +Z ; up: SL +Z -> AW +Y ; left: SL +Y -> AW +X
-    assert sl_to_aw_vec((1, 0, 0)) == (0, 0, 1)
+    assert axis == pytest.approx((-1, 0, 0), abs=1e-9)
+    # forward: SL +X -> AW -Z ; up: SL +Z -> AW +Y ; left: SL +Y -> AW -X
+    assert sl_to_aw_vec((1, 0, 0)) == (0, 0, -1)
     assert sl_to_aw_vec((0, 0, 1)) == (0, 1, 0)
-    assert sl_to_aw_vec((0, 1, 0)) == (1, 0, 0)
+    assert sl_to_aw_vec((0, 1, 0)) == (-1, 0, 0)
     q = Q.from_axis_angle((0.2, 0.5, -0.7), 1.0)
     assert Q.angle_between(aw_to_sl_quat(sl_to_aw_quat(q)), q) < 1e-12
 
@@ -67,7 +67,7 @@ def test_translation_scaled_and_permuted():
     clip = _clip_with({"mPelvis": Q.IDENTITY}, pelvis_pos=(0.1, 0.2, -0.3))  # fwd, left, up
     anim, _ = retarget(clip, RetargetOptions(limbs=["pelvis"], scale=2.0))
     k = anim.limb("pelvis").keys[0]
-    assert k.trans == pytest.approx((0.4, -0.6, 0.2))  # AW x=left, y=up, z=fwd
+    assert k.trans == pytest.approx((-0.4, -0.6, -0.2))  # AW x=right, y=up, z=behind
 
 
 def test_keys_are_legal_and_neutral_first():
