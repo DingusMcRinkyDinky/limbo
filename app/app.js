@@ -468,7 +468,8 @@
     if (!plantOn()) setBobEnabled(true);
     let best = 1, bestS = Infinity;
     for (let f = 0.2; f <= 3.0001; f += 0.1) { const s = clearanceSpread(f); if (s < bestS) { bestS = s; best = f; } }
-    for (let f = Math.max(0, best - 0.1); f <= best + 0.1001; f += 0.02) { const s = clearanceSpread(f); if (s < bestS) { bestS = s; best = f; } }
+    const lo = Math.max(0, best - 0.1), hi = Math.min(3, best + 0.1);   // fixed bounds: the loop must not chase its own best
+    for (let f = lo; f <= hi + 1e-4; f += 0.02) { const s = clearanceSpread(f); if (s < bestS) { bestS = s; best = f; } }
     V.update(t); hintValue = best; el.textContent = 'Guess x' + best.toFixed(2) + ' keeps the feet steadiest (±' + (bestS * 100).toFixed(1) + ' cm).';
   }
   function scheduleHint() { clearTimeout(hintTimer); hintTimer = setTimeout(computeHint, 200); }

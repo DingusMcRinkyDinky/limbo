@@ -28,7 +28,9 @@ binary or DirectX) or as Second Life `.anim` or `.bvh`. A `.seq` loaded on the
 Active Worlds side can be saved to Second Life, which undoes the avatar fit.
 
 Avatars: classic tagged RenderWare `.rwx`, and skinned DirectX `.x` in all its forms
-(text, binary and both compressed variants). The official skinned avatars are served
+(text, binary and both compressed variants). Sequences: text, binary and DirectX `.seq`
+(as exported from Blender for skinned avatars). Some OCM avatars and sequences
+(arcticice.net/Mirror) are bundled for now, among them a horse, a cat, dances and a sit. The official skinned avatars are served
 under `.x` names but are really Assimp binary dumps (`.assbin`), which are read too.
 Nothing is dropped between the two worlds: Second Life joints without a limb on
 the avatar (fingers, face, chest and collars when the avatar lacks them) travel in

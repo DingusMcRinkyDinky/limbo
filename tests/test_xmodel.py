@@ -110,3 +110,35 @@ Frame Root {
 def test_rejects_other_files():
     with pytest.raises(ModelFormatError):
         read_model(b"not a model at all")
+
+
+def test_directx_seq_reader_roundtrips_our_writer():
+    from limbo.retarget import RetargetOptions, retarget
+    from limbo.seq_dx import format_dx_seq, read_dx_seq
+    from limbo.seq_text import SeqAnimation, SeqKey, SeqLimb
+    import math
+    from limbo import quat as Q
+    anim = SeqAnimation(duration_ms=1000, limbs=[
+        SeqLimb("aw_pelvis", [SeqKey(0, (0, 1, 0), 0.0, (0, 0, 0)), SeqKey(500, (0, 1, 0), 20.0, (0, -0.1, 0.05)), SeqKey(1000, (0, 1, 0), 0.0, (0, 0, 0))]),
+        SeqLimb("aw_lfhip", [SeqKey(0, (1, 0, 0), 0.0), SeqKey(1000, (1, 0, 0), -80.0)]),
+    ])
+    back, info = read_dx_seq(format_dx_seq(anim).encode("latin-1"))
+    assert info["ticks_per_second"] == 30 and back.duration_ms == 1000
+    hip = back.limb("aw_lfhip").keys[-1]
+    q = Q.from_axis_angle(hip.axis, math.radians(hip.angle_deg))
+    assert math.degrees(Q.angle_between(q, Q.from_axis_angle((1, 0, 0), math.radians(-80)))) < 1e-3
+    pel = [k for k in back.limb("aw_pelvis").keys if k.t_ms == 500][0]
+    assert pel.trans == pytest.approx((0, -0.1, 0.05), abs=1e-5)
+
+
+def test_ocm_directx_sit_reads_as_a_sit():
+    """An OCM sit exported from Blender (60 ticks/s, absolute keys): thighs point forward."""
+    import math
+    from limbo import quat as Q
+    from limbo.seq_dx import read_dx_seq
+    z = zipfile.ZipFile(io.BytesIO((BUNDLED.parent / "seqs" / "ocm_sit001.zip").read_bytes()))
+    anim, info = read_dx_seq(z.read(z.namelist()[0]))
+    assert info["ticks_per_second"] == 60 and anim.duration_ms > 400_000
+    k = anim.limb("aw_lfhip").keys[len(anim.limb("aw_lfhip").keys) // 2]
+    thigh = Q.rotate(Q.from_axis_angle(k.axis, math.radians(k.angle_deg)), (0, -1, 0))
+    assert thigh[2] > 0.8          # forward (+z), nearly horizontal

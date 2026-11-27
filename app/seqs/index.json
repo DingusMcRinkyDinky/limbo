@@ -90,5 +90,45 @@
  {
   "file": "twait0.seq",
   "label": "twait0 – skinned avatars' wait"
+ },
+ {
+  "file": "t_maprwalkfem20.zip",
+  "label": "t_maprwalkfem20 – Shadow1's walk (OCM)"
+ },
+ {
+  "file": "tvstwait10.zip",
+  "label": "tvstwait10 – Shadow1's wait (OCM)"
+ },
+ {
+  "file": "standance2016_01.zip",
+  "label": "standance2016_01 – dance (OCM)"
+ },
+ {
+  "file": "t_dncfemslow29_30a.zip",
+  "label": "t_dncfemslow29_30a – slow dance (OCM)"
+ },
+ {
+  "file": "jumpkc1ak.zip",
+  "label": "jumpkc1ak – jump (OCM)"
+ },
+ {
+  "file": "ocm_sit001.zip",
+  "label": "ocm_sit001 – sit, DirectX .seq (OCM)"
+ },
+ {
+  "file": "obl_forward-horse.zip",
+  "label": "obl_forward-horse – horse walk (OCM)"
+ },
+ {
+  "file": "obl_idle_horse_x3.zip",
+  "label": "obl_idle_horse_x3 – horse idle (OCM)"
+ },
+ {
+  "file": "kot-walk2.zip",
+  "label": "kot-walk2 – cat walk (OCM)"
+ },
+ {
+  "file": "kot_wait1.zip",
+  "label": "kot_wait1 – cat wait (OCM)"
  }
 ]

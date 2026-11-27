@@ -80,7 +80,9 @@ def load_source(name: str, data) -> dict:
     elif looks_like_binary_seq(raw):
         entry.update(kind="seq_binary", side="aw", seq=binary_to_text(read_binary_seq(raw)))
     elif raw.lstrip()[:3] == b"xof":
-        raise ValueError("DirectX-text .seq input is not supported yet; use a text or binary .seq")
+        from .seq_dx import read_dx_seq
+        seq, dxinfo = read_dx_seq(raw.lstrip())
+        entry.update(kind="seq_dx", side="aw", seq=seq, dx=dxinfo)
     elif looks_like_anim(raw) or name.lower().endswith(".anim"):
         clip, info = read_anim(raw, name=stem)
         entry.update(kind="anim", side="sl", clip=clip)

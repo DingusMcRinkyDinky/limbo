@@ -52,5 +52,23 @@
   "label": "Male tourist (skinned .x, 1.8 m)",
   "walk": "sim2m_walk01",
   "wait": "twait0"
+ },
+ {
+  "file": "ocm_shadowgirl1.zip",
+  "label": "Shadow1 (OCM, DirectX .x, 1.8 m)",
+  "walk": "t_maprwalkfem20",
+  "wait": "tvstwait10"
+ },
+ {
+  "file": "ocm_sile_oblhorse.zip",
+  "label": "Horse (OCM, binary .x)",
+  "walk": "obl_forward-horse",
+  "wait": "obl_idle_horse_x3"
+ },
+ {
+  "file": "ocm_sile_cat.zip",
+  "label": "Cat (OCM, binary .x)",
+  "walk": "kot-walk2",
+  "wait": "kot_wait1"
  }
 ]
