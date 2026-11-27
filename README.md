@@ -79,16 +79,18 @@ scales the up/down motion by taste; `--guess-source` estimates the leg length th
 animation was made for (walks/idles only). The page checks the whole sequence and
 shows one verdict (through the floor / never touches / grounded) and the two
 extremes, the deepest and the highest moment, each with a button that jumps there. The page also guesses the bounce scale that keeps the
-feet steadiest ("Use guess" applies it). Two dropdowns control the floor. "What touches the floor" says what is measured,
-always on the avatar's geometry (mesh vertices, or joints and bone ends for the
-stick figure): all of it (default, what you see), the standing foot and the body,
-or the flat foot and the body (among feet within 10° of level the lower one, else the flatter one); with a foot rule the other foot's toe dip is
-reported, not counted, and the live line also shows the absolute lowest point.
-"Floor fit" says how the pelvis is moved: off (default, lift by hand); lift once so
-the measured part touches at the clip's lowest moment, in the first frame, or at
-the moment a foot's sole is closest to level (the nearest a rigid foot gets to real
-contact); or plant every moment (pelvis height from this avatar's legs whenever a
-foot is down, which changes the motion). Every combination of the two is meaningful. When the result looks right, "download .seq"
+feet steadiest ("Use guess" applies it). The floor rules sit in the viewport. "Contact" says which part of the avatar
+counts as touching, always on its geometry (mesh vertices, or joints and bone ends
+for the stick figure): all of it (default, what you see), the standing foot and the
+body, or the flat foot and the body (among feet within 10° of level the lower one,
+else the flatter one); with a foot rule the other foot's toe dip is reported, not
+counted, and the readout also shows the absolute lowest point. "Find" jumps the
+playhead to a moment to look at: lowest or highest contact, first frame, or the
+moment a sole is closest to level. "Set floor here" sets the lift so the contact
+touches at the current moment, wherever you scrubbed to; nothing is applied by
+itself. "Plant feet" recomputes the pelvis height from this avatar's legs whenever
+a foot is down, the one option that changes the motion. A clip whose pelvis travels
+steadily in one direction is locked in place on load. When the result looks right, "download .seq"
 writes the file straight from the page with height, up/down, lift and the plant
 curve baked into the pelvis, as text AWSQ, LifeForms binary or DirectX text
 (same limb names); "command" shows the

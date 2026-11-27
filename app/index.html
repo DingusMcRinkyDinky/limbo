@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="f79877ea5d">
+<meta name="limbo-build" content="93734796e8">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=f79877ea5d">
+<link rel="stylesheet" href="style.css?v=93734796e8">
 </head>
 <body>
 <div id="app">
@@ -47,7 +47,7 @@
         <div class="field"><label for="bob" title="multiplies how far the pelvis travels up and down; 0 flattens it, 1 keeps the file's motion; not an offset">Bounce scale <span class="val" id="bobv">x1.00</span></label><input id="bob" type="range" min="0" max="3" step="0.01" value="1">
           <div class="inline tight"><button id="usehint" class="small">Use guess</button><span class="hint" id="hint"></span></div></div>
         <div class="field"><label for="lift" title="moves the whole clip up or down by a constant; the floor rules are in the viewport">Lift <span class="val" id="liftv">+0.000 m</span></label><input id="lift" type="range" min="-0.5" max="0.5" step="0.005" value="0">
-          <div class="inline tight"><button id="touch" class="small" title="set the lift so the contact just touches the floor">Touch floor</button></div></div>
+</div>
         <details id="notes-box"><summary>Conversion notes</summary><div id="notes"></div></details>
       </div>
     </section>
@@ -66,32 +66,29 @@
     <div id="view"></div>
     <div id="empty"><div><b>Nothing loaded yet.</b><br>Add an animation on the left. The viewer shows the Second Life figure in teal and the Active Worlds result in amber.</div></div>
     <div id="verdict"></div>
-    <div id="extremes" hidden>
-      <span>Deepest <b id="ex-low" class="num"></b> at <b id="ex-lowt" class="num"></b> ms <button id="go-low">go there</button></span>
-      <span>Highest <b id="ex-high" class="num"></b> at <b id="ex-hight" class="num"></b> ms <button id="go-high">go there</button></span>
-    </div>
     <div id="views">
       <button data-view="front">front</button><button data-view="side">side</button><button data-view="top">top</button><button data-view="feet">feet</button><button data-view="reset">reset</button>
     </div>
     <div id="captions"><span class="sl" id="cap-sl"></span><span class="aw" id="cap-aw"></span></div>
     <div id="floorbar" hidden>
-      <div class="pillrow"><span class="pilllabel" title="which part of the avatar counts as touching the floor; drives the readout, the verdict and any lift">Contact</span>
+      <div class="pillrow"><span class="pilllabel" title="which part of the avatar counts as touching the floor; drives the readout and the verdict">Contact</span>
         <div class="pills" id="contact">
           <button data-value="all" aria-pressed="true" title="every vertex of the avatar, toes included: what you see">All</button>
           <button data-value="stance" aria-pressed="false" title="the foot with the lower ankle, plus the body; a pitched swing foot is reported, not counted">Standing foot</button>
           <button data-value="flat" aria-pressed="false" title="among feet within 10° of level the lower one, else the flatter one, plus the body">Flat foot</button>
-        </div></div>
-      <div class="pillrow"><span class="pilllabel" title="which moment defines the floor when auto-lift is on">Moment</span>
-        <div class="pills" id="moment">
-          <button data-value="lowest" aria-pressed="true" title="one constant lift: the contact touches where it is lowest in the clip">Lowest</button>
-          <button data-value="first" aria-pressed="false" title="one constant lift: the contact touches in the first frame (clips that start standing)">First frame</button>
-          <button data-value="flattest" aria-pressed="false" title="one constant lift: the contact touches where a foot's sole is closest to level">Flattest</button>
-          <button data-value="every" aria-pressed="false" title="plant: the pelvis height is recomputed from this avatar's legs whenever a foot is down; changes the motion">Every</button>
         </div>
-        <label class="pilltoggle" title="apply the lift the rules give; off leaves the lift slider to you"><input type="checkbox" id="autolift"> auto-lift</label>
-        <button id="floorhelp" title="what these rules mean">?</button>
+        <span id="clear">clearance <b class="num" id="c-now"></b> m<span id="c-abs-wrap">, lowest point <b class="num" id="c-abs"></b></span></span></div>
+      <div class="pillrow"><span class="pilllabel" title="jump to a moment of the clip to look at it">Find</span>
+        <div class="pills" id="find">
+          <button data-value="lowest" title="the moment the contact is lowest">Lowest</button>
+          <button data-value="highest" title="the moment the contact is highest">Highest</button>
+          <button data-value="first" title="the first frame">First frame</button>
+          <button data-value="flattest" title="the moment a foot's sole is closest to level">Flattest</button>
+        </div>
+        <button id="setfloor" class="primary" title="set the lift so the contact touches the floor at the current moment; nothing is applied by itself">Set floor here</button>
+        <label class="pilltoggle" title="recompute the pelvis height from this avatar's legs whenever a foot is down; this changes the motion"><input type="checkbox" id="plant"> plant feet</label>
         <span class="hint" id="plantv"></span>
-        <span id="clear">clearance <b class="num" id="c-now"></b> m<span id="c-abs-wrap">, lowest point <b class="num" id="c-abs"></b></span></span>
+        <button id="floorhelp" title="what these rules mean">?</button>
       </div>
       <div id="floorhelp-text" hidden></div>
     </div>
@@ -111,6 +108,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=f79877ea5d"></script>
+<script src="app.js?v=93734796e8"></script>
 </body>
 </html>

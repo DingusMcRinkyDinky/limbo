@@ -292,35 +292,34 @@
   function resetWorst() { worstLow = Infinity; worstHigh = -Infinity; }
   const pillValue = (id) => { const b = document.querySelector('#' + id + ' button[aria-pressed="true"]'); return b ? b.dataset.value : null; };
   function setPill(id, value) { document.querySelectorAll('#' + id + ' button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === value))); }
-  const fitMode = () => { if (!$('autolift').checked) return 'off'; return { lowest: 'floor', first: 'first', flattest: 'flat', every: 'plant' }[pillValue('moment')] || 'off'; };
+  const fitMode = () => ($('plant').checked ? 'plant' : 'off');
   const plantOn = () => fitMode() === 'plant';
+  const moments = { lowest: 0, highest: 0, first: 0, flattest: 0 };
   function sequenceVerdict() {
     if (!V.D || !V.D.seq.limbs.length) { $('verdict').textContent = ''; return; }
-    const n = 90, dur = V.duration; let low = Infinity, high = -Infinity, lowT = 0, highT = 0, dip = 0, flatTilt = Infinity, flatC = Infinity, flatT = 0;
+    const n = 90, dur = V.duration; let low = Infinity, high = -Infinity, lowT = 0, highT = 0, dip = 0, flatTilt = Infinity, flatT = 0;
     for (let i = 0; i <= n; i++) {
       const ts = dur * i / n; V.update(ts); const c = V.clearance();
       if (c < low) { low = c; lowT = ts; } if (c > high) { high = c; highT = ts; }
       if (isFinite(V.lastSwing)) dip = Math.max(dip, -V.lastSwing);
-      if (V.lastTilt < flatTilt) { flatTilt = V.lastTilt; flatC = c; flatT = ts; }
+      if (V.lastTilt < flatTilt) { flatTilt = V.lastTilt; flatT = ts; }
     }
-    const mode = fitMode();
-    if (mode === 'flat' && isFinite(flatC)) { const d = -flatC; V.P.lift += d; low += d; high += d; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); }
-    if (mode === 'floor' && isFinite(low)) { const d = -low; V.P.lift += d; low += d; high += d; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); }
-    if (mode === 'first') { V.update(0); const c0 = V.clearance(); if (isFinite(c0)) { const d = -c0; V.P.lift += d; low += d; high += d; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); } }
     V.update(t); worstT = lowT; bestT = highT; lastLow = low;
-    const el = $('verdict'), ms = Math.round(lowT * 1000);
-    if (!isFinite(low)) { el.textContent = ''; $('extremes').hidden = true; return; }
-    const ref = V.P.reference !== 'all' ? ' (' + (V.P.reference === 'stance' ? 'standing' : 'flatter') + ' foot' + (dip > 0.005 ? '; the other foot dips ' + dip.toFixed(3) + ' m' : '') + ')' : '';
-    if (low < -0.005) { el.className = 'bad'; el.textContent = 'Through the floor by ' + (-low).toFixed(3) + ' m at ' + ms + ' ms' + ref; }
-    else if (low > 0.02) { el.className = 'hover'; el.textContent = 'Never touches the floor: closest ' + low.toFixed(3) + ' m at ' + ms + ' ms' + ref; }
-    else { el.className = ''; el.textContent = 'Grounded over the whole clip' + ref; }
-    $('ex-low').textContent = sg(low); $('ex-lowt').textContent = String(ms).padStart(5, ' ');
-    $('ex-high').textContent = sg(high); $('ex-hight').textContent = String(Math.round(highT * 1000)).padStart(5, ' ');
-    $('extremes').hidden = false;
+    moments.lowest = lowT; moments.highest = highT; moments.first = 0; moments.flattest = flatT;
+    const el = $('verdict');
+    if (!isFinite(low)) { el.textContent = ''; return; }
+    const ref = V.P.reference !== 'all' ? ' (' + (V.P.reference === 'stance' ? 'standing' : 'flat') + ' foot' + (dip > 0.005 ? '; the other foot dips ' + dip.toFixed(3) + ' m' : '') + ')' : '';
+    const hi = ', highest ' + sg(high) + ' m at ' + Math.round(highT * 1000) + ' ms';
+    if (low < -0.005) { el.className = 'bad'; el.textContent = 'Through the floor by ' + (-low).toFixed(3) + ' m at ' + Math.round(lowT * 1000) + ' ms' + hi + ref; }
+    else if (low > 0.02) { el.className = 'hover'; el.textContent = 'Never touches the floor: closest ' + low.toFixed(3) + ' m at ' + Math.round(lowT * 1000) + ' ms' + hi + ref; }
+    else { el.className = ''; el.textContent = 'Grounded: lowest ' + sg(low) + ' m at ' + Math.round(lowT * 1000) + ' ms' + hi + ref; }
   }
   function jumpTo(ts) { t = ts; playing = false; $('play').textContent = 'Play'; }
-  $('go-low').addEventListener('click', () => jumpTo(worstT));
-  $('go-high').addEventListener('click', () => jumpTo(bestT));
+  document.querySelectorAll('#find button').forEach(b => b.addEventListener('click', () => { setPill('find', b.dataset.value); jumpTo(moments[b.dataset.value] || 0); }));
+  $('setfloor').addEventListener('click', () => {
+    V.update(t); const c = V.clearance(); if (!isFinite(c)) return;
+    V.P.lift -= c; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); scheduleVerdict();
+  });
   function scheduleVerdict() { clearTimeout(verdictTimer); verdictTimer = setTimeout(() => { if (plantOn()) computePlant(); sequenceVerdict(); }, 150); }
   function clearanceSpread(factor) {
     const saved = V.P.bob, savedPlant = V.P.plantCurve; V.P.bob = factor; V.P.plantCurve = null;
@@ -378,24 +377,17 @@
   $('bob').addEventListener('input', e => { V.P.bob = parseFloat(e.target.value); $('bobv').textContent = 'x' + V.P.bob.toFixed(2); resetWorst(); scheduleVerdict(); });
   $('usehint').addEventListener('click', () => { if (hintValue === null) return; $('bob').value = hintValue.toFixed(2); $('bob').dispatchEvent(new Event('input')); });
   $('lift').addEventListener('input', e => { V.P.lift = parseFloat(e.target.value); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); scheduleVerdict(); });
-  $('touch').addEventListener('click', () => { if (!isFinite(lastLow)) return; $('lift').value = (V.P.lift - lastLow).toFixed(3); $('lift').dispatchEvent(new Event('input')); });
+
   const HELP = [
-    'Contact decides which part of the avatar counts as touching the floor. It drives the clearance readout, the verdict and any lift.',
+    'Contact decides which part of the avatar counts as touching the floor; it drives the clearance readout and the verdict.',
     '  All: every vertex, toes included (what you see).  Standing foot: the foot with the lower ankle, plus the body.  Flat foot: among feet within 10° of level the lower one, else the flatter one, plus the body. With a foot rule a pitched swing foot is reported, not counted.',
-    'Moment decides which moment defines the floor when auto-lift is on.',
-    '  Lowest, First frame, Flattest: one constant lift so the contact touches at that moment; the motion is unchanged.  Every: the pelvis height is recomputed from this avatar\'s own legs whenever a foot is down (planting); this changes the motion.',
-    'Auto-lift off: the lift slider is yours; Contact still drives the readout and the verdict.',
+    'Find jumps to a moment of the clip so you can look at it: the lowest or highest contact, the first frame, or the moment a sole is closest to level.',
+    'Set floor here sets the lift so the contact touches the floor at the current moment, wherever you scrubbed to. Nothing is applied by itself.',
+    'Plant feet recomputes the pelvis height from this avatar\'s own legs whenever a foot is down; this is the one option that changes the motion.',
   ].join('\n');
-  function applyAuto() {
-    const mode = fitMode(); const auto = mode !== 'off';
-    $('lift').disabled = auto; $('touch').disabled = auto;
-    $('moment').classList.toggle('off', !auto);
-    document.querySelectorAll('#moment button').forEach(b => { b.disabled = !auto; });
-    computePlant(); resetWorst(); scheduleVerdict();
-  }
+  function applyAuto() { computePlant(); resetWorst(); scheduleVerdict(); }
   document.querySelectorAll('#contact button').forEach(b => b.addEventListener('click', () => { setPill('contact', b.dataset.value); V.P.reference = b.dataset.value; applyAuto(); }));
-  document.querySelectorAll('#moment button').forEach(b => b.addEventListener('click', () => { setPill('moment', b.dataset.value); applyAuto(); }));
-  $('autolift').addEventListener('change', applyAuto);
+  $('plant').addEventListener('change', applyAuto);
   $('floorhelp').addEventListener('click', () => { const t = $('floorhelp-text'); t.textContent = HELP; t.hidden = !t.hidden; });
 
   // ------------------------------------------------------------------ show a conversion result
@@ -417,22 +409,22 @@
   function show(D) {
     V.load(D);
     const hasLimbs = D.seq && D.seq.limbs.length > 0;
-    $('transport').hidden = !hasLimbs; $('captions').hidden = !hasLimbs; $('floorbar').hidden = !hasLimbs;
+    $('transport').hidden = !hasLimbs; $('captions').hidden = !hasLimbs; $('floorbar').hidden = !hasLimbs; setPill('find', null);
     if (hasLimbs) { playing = true; $('play').textContent = 'Pause'; }
     $('empty').classList.add('hidden');
     $('fit-live').hidden = false;
     heightEl.value = baseHeight().toFixed(2); heightEl.dispatchEvent(new Event('input'));
     $('bob').value = '1'; $('bobv').textContent = 'x1.00'; $('lift').value = '0'; $('liftv').textContent = '+0.000 m'; $('plantv').textContent = '';
-    if (fitMode() === 'plant') $('autolift').checked = false;
+    $('plant').checked = false;
     $('notes').textContent = (D.notes || []).join('\n');
-    $('cap-sl').textContent = V.hasSource ? 'Second Life source on the default skeleton' : '';
+    $('cap-sl').textContent = V.hasSource ? 'Second Life source' : '';
     $('overlay-label').hidden = !V.hasSource;   // only meaningful with a Second Life figure to overlay
     if (!V.hasSource) $('overlay').checked = false;
     const travel = travelsInOneDirection(D);
     $('lock').checked = !!travel; V.P.lock = !!travel;
     $('lock-label').title = travel ? 'locked automatically: the pelvis travels ' + travel.net.toFixed(2) + ' m in one direction over the clip' : 'drop the sideways and forward pelvis travel so the avatar stays on the spot';
     if (travel) { (D.notes = D.notes || []).push('Locked in place automatically: the pelvis travels ' + travel.net.toFixed(2) + ' m in one direction over the clip (a travelling animation). Untick "lock in place" to see it travel.'); $('notes').textContent = D.notes.join('\n'); }
-    $('cap-aw').textContent = D.avatar ? 'Active Worlds result on ' + (S.avatars[S.avatarId] ? S.avatars[S.avatarId].name : 'the avatar') : 'Active Worlds result on a stick figure';
+    $('cap-aw').textContent = D.avatar ? (($('avatar-select').selectedOptions[0] || {}).textContent || S.avatars[S.avatarId].name) : 'stick figure';
     $('save').disabled = false; $('step-fit').classList.add('done');
     t = 0; resetWorst(); applyAuto(); setTimeout(() => { sequenceVerdict(); computeHint(); }, 60);
   }
@@ -516,8 +508,8 @@
       const w = await python(); await ensureAvatar();
       const D = toJs(w.show_avatar(S.avatarId || null));
       show(D); $('save').disabled = true; $('fit-live').hidden = true; $('fit-convert').hidden = true; $('step-fit').classList.remove('done');
-      playing = false; t = 0; $('transport').hidden = true; $('captions').hidden = true; $('extremes').hidden = true; $('floorbar').hidden = true;
-      $('cap-aw').textContent = (S.avatars[S.avatarId] ? S.avatars[S.avatarId].name : 'stick figure') + ', standing still';
+      playing = false; t = 0; $('transport').hidden = true; $('captions').hidden = true; $('floorbar').hidden = true;
+      $('cap-aw').textContent = (($('avatar-select').selectedOptions[0] || {}).textContent || 'stick figure') + ', standing still';
       status('');
     } catch (e) { status(pyErr(e), true); }
   }
