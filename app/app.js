@@ -399,6 +399,21 @@
   $('floorhelp').addEventListener('click', () => { const t = $('floorhelp-text'); t.textContent = HELP; t.hidden = !t.hidden; });
 
   // ------------------------------------------------------------------ show a conversion result
+  // steady horizontal travel in one direction (a travelling walk): net displacement large and the path mostly along it
+  function travelsInOneDirection(D) {
+    const l = D.seq.limbs.find(x => x.classic === 'pelvis'); if (!l || l.keys.length < 3) return null;
+    const first = l.keys[0], last = l.keys[l.keys.length - 1];
+    const dx = last[5] - first[5], dz = last[7] - first[7], net = Math.hypot(dx, dz);
+    if (net < 0.25) return null;
+    const ux = dx / net, uz = dz / net;
+    let along = 0, across = 0, back = 0;
+    for (let i = 1; i < l.keys.length; i++) {
+      const sx = l.keys[i][5] - l.keys[i - 1][5], sz = l.keys[i][7] - l.keys[i - 1][7];
+      const a = sx * ux + sz * uz; along += Math.abs(a); across += Math.abs(-sx * uz + sz * ux); if (a < 0) back += -a;
+    }
+    if (along < 1e-6 || across / along > 0.25 || back / along > 0.15) return null;
+    return { net, dx, dz };
+  }
   function show(D) {
     V.load(D);
     const hasLimbs = D.seq && D.seq.limbs.length > 0;
@@ -411,8 +426,12 @@
     if (fitMode() === 'plant') $('autolift').checked = false;
     $('notes').textContent = (D.notes || []).join('\n');
     $('cap-sl').textContent = V.hasSource ? 'Second Life source on the default skeleton' : '';
-    $('overlay').disabled = !V.hasSource; $('overlay-label').classList.toggle('off', !V.hasSource);
-    $('overlay-label').title = V.hasSource ? 'draw the Second Life source on top of the avatar' : 'needs a Second Life animation: there is no second figure to overlay';
+    $('overlay-label').hidden = !V.hasSource;   // only meaningful with a Second Life figure to overlay
+    if (!V.hasSource) $('overlay').checked = false;
+    const travel = travelsInOneDirection(D);
+    $('lock').checked = !!travel; V.P.lock = !!travel;
+    $('lock-label').title = travel ? 'locked automatically: the pelvis travels ' + travel.net.toFixed(2) + ' m in one direction over the clip' : 'drop the sideways and forward pelvis travel so the avatar stays on the spot';
+    if (travel) (D.notes = D.notes || []).push('Locked in place automatically: the pelvis travels ' + travel.net.toFixed(2) + ' m in one direction over the clip (a travelling animation). Untick "lock in place" to see it travel.');
     $('cap-aw').textContent = D.avatar ? 'Active Worlds result on ' + (S.avatars[S.avatarId] ? S.avatars[S.avatarId].name : 'the avatar') : 'Active Worlds result on a stick figure';
     $('save').disabled = false; $('step-fit').classList.add('done');
     t = 0; resetWorst(); applyAuto(); setTimeout(() => { sequenceVerdict(); computeHint(); }, 60);
