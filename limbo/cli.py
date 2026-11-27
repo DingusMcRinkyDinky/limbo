@@ -338,6 +338,7 @@ def _convert_one(src: Path, args, avatar, target_height: float | None, out_dir: 
         ground.scale_vertical(raw_anim, f_src)
         src_rep = ground.analyse(raw_anim, stick)
         source_curve = list(zip(src_rep.times_ms, src_rep.clearance))
+    ground.REFERENCE = args.floor_ref
     grep = ground.apply_fix(anim, gmodel, args.ground, offset=args.pelvis_offset, source_curve=source_curve)
     notes.append(grep.summary())
 
@@ -491,6 +492,8 @@ def _add_convert_args(p, preview_only=False):
     p.add_argument("--bob", type=float, default=1.0, help="extra scale on the pelvis's up/down motion (taste; 1.0 = as scaled by height)")
     p.add_argument("--guess-source", action="store_true", help="estimate the leg length the animation was made for (walks/idles)")
     p.add_argument("--pelvis-offset", type=float, default=0.0, help="extra vertical pelvis offset in metres, applied before --ground")
+    p.add_argument("--floor-ref", default="stance", choices=["stance", "all"],
+                   help="what touches the floor: stance = body plus the standing foot (a rigid swing foot's toe may dip, default); all = lowest point of anything")
     p.add_argument("--neutral-first", action=argparse.BooleanOptionalAction, default=True,
                    help="identity key at 0 ms and the first pose at 1 ms (5.1+ convention; --no-neutral-first for old browsers)")
     p.add_argument("--child-translation", action="store_true", help="also write translations of non-pelvis limbs")

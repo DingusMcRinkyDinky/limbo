@@ -193,8 +193,13 @@ Both readers produce a Clip; all writers consume a retargeted Clip.
    during source contact phases (SL figure's lowest point within 3 cm of its minimum,
    after fitting the source's own amplitude) and interpolates the lift across flight;
    the page has the same as "plant feet". Reason: the required pelvis curve is the
-   target's leg forward kinematics, not a scaled copy of the source curve. Later:
-   per-foot contact detection, motion classification. Principle: there is no
+   target's leg forward kinematics, not a scaled copy of the source curve. Floor reference (2026-11-27): classic avatars have rigid feet, so the swing
+   foot pitches its toe through the floor (Helmut's own walk: standing foot within
+   2 cm, swing toe 6 cm under). Default measurement is therefore the standing
+   foot (lower ankle) plus the body (`--floor-ref stance`), with the toe dip
+   reported; `all` is the old behaviour. The page's floor section is two dropdowns:
+   fit (off / constant lift / ground the first frame / plant) and reference.
+   Later: per-foot contact detection, motion classification. Principle: there is no
    physics in SL or AW; the floor only matters when the user says the clip is
    played standing on it, so every grounding tool stays opt-in and flight arcs
    are kept as authored.

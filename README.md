@@ -58,6 +58,9 @@ top, feet, reset) line the camera up quickly. The notes box collapses on click. 
 translation live; the clearance readout shows how far the lowest point is above
 the floor and turns red when the avatar goes through it.
 
+`--floor-ref stance|all` chooses what touches the floor (default: the standing
+foot, since rigid feet dip their toes in the swing phase).
+
 Ground modes: `none` leaves the pelvis as converted, `offset` lifts the whole
 sequence so the lowest point just touches the floor, `plant` glues the lowest point
 to the floor at every key (right for walks and idles, wrong for jumps), `contact`
@@ -74,10 +77,14 @@ the same live. With "plant feet" on, the up/down factor still shapes flight phas
 scales the up/down motion by taste; `--guess-source` estimates the leg length the
 animation was made for (walks/idles only). The page checks the whole sequence and
 shows one verdict (through the floor / never touches / grounded) with a button that
-jumps to the lowest moment. The page also guesses the up/down factor that keeps the
-feet steadiest ("use" applies it). "Ground avatar" (on by default) keeps the lift set
-so the lowest point just touches the floor after every change; untick it to set the
-lift by hand or with "touch floor". When the result looks right, "download .seq"
+jumps to the lowest moment. The page also guesses the bounce scale that keeps the
+feet steadiest ("Use guess" applies it). "Floor fit" chooses what is adjusted: off
+(lift by hand), keep on the floor (one constant lift so the lowest point touches),
+ground the first frame (constant lift from frame 0, for clips that start standing),
+or plant the feet (pelvis height from this avatar's legs whenever a foot is down).
+"Measure against" chooses what counts as touching: the standing foot (default; a
+rigid swing foot pitching its toe through the floor is reported but not counted) or
+the lowest point of anything. When the result looks right, "download .seq"
 writes the file straight from the page with height, up/down, lift and the plant
 curve baked into the pelvis, as text AWSQ, LifeForms binary or DirectX text
 (same limb names); "command" shows the

@@ -94,9 +94,11 @@ def test_ground_models_and_fixes():
     assert 1.75 < stick.height_m < 1.85
     assert abs(stick.pelvis_height() - 1.067) < 0.02
     anim, _ = retarget(clip, RetargetOptions(scale=1.0))
-    rep = analyse(anim, stick)
+    rep = analyse(anim, stick, reference="all")
     # the SL walk keeps its feet near the floor on the SL skeleton (a few cm, as SL animators tune on their own shape)
     assert -0.05 < rep.min_clearance <= 0.02 and rep.max_clearance < 0.05
+    rep2 = analyse(anim, stick, reference="stance")
+    assert rep2.min_clearance > -0.03 and rep2.toe_dip >= 0.0
 
     helmut = model_from_rwx(read_rwx(sample("helmut.rwx")))
     assert 1.85 < helmut.height_m < 1.95
@@ -107,4 +109,4 @@ def test_ground_models_and_fixes():
     assert after.min_clearance == pytest.approx(0.0, abs=1e-6)
     assert after.applied_offset == pytest.approx(-before.min_clearance)
     planted = apply_fix(anim, helmut, "plant")
-    assert abs(planted.min_clearance) < 0.01 and planted.max_clearance < 0.01
+    assert abs(planted.min_clearance) < 0.01 and planted.max_clearance < 0.03  # stance-foot reference switches feet between keys

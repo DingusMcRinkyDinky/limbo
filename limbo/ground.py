@@ -156,6 +156,64 @@ def _sample_limb(keys: list[SeqKey], t_ms: float) -> tuple[Quat, Vec3]:
     return Q.slerp(q(a), q(b), u), Q.vlerp(a.trans, b.trans, u)
 
 
+def _foot_sides(model: Model) -> list[str | None]:
+    """Per node: 'L' / 'R' if it belongs to a foot (ankle limb and its descendants), else None."""
+    sides: list[str | None] = [None] * len(model.nodes)
+    for i, n in enumerate(model.nodes):
+        if n.limb == "lfankle":
+            sides[i] = "L"
+        elif n.limb == "rtankle":
+            sides[i] = "R"
+        elif n.parent is not None and sides[n.parent]:
+            sides[i] = sides[n.parent]
+    return sides
+
+
+def lowest_points(model: Model, anim: SeqAnimation | None, t_ms: float, trans_scale: float = 1.0) -> dict:
+    """Lowest y (above the rest floor) of the body without feet, of each foot, and the
+    ankle heights, at time t."""
+    pose = _seq_pose(anim, t_ms)
+    sides = _foot_sides(model)
+    world_rot: list[Quat] = []
+    world_pos: list[Vec3] = []
+    low = {"body": math.inf, "L": math.inf, "R": math.inf}
+    ankle = {"L": math.inf, "R": math.inf}
+    for i, n in enumerate(model.nodes):
+        q_anim, t_anim = pose.get(n.limb, (Q.IDENTITY, (0.0, 0.0, 0.0))) if n.limb else (Q.IDENTITY, (0.0, 0.0, 0.0))
+        local_pos = Q.vadd(n.rest_pos, Q.vscale(t_anim, trans_scale))
+        local_rot = Q.mul(q_anim, n.rest_rot)
+        if n.parent is None:
+            wr, wp = local_rot, local_pos
+        else:
+            pr, pp = world_rot[n.parent], world_pos[n.parent]
+            wr = Q.mul(pr, local_rot)
+            wp = Q.vadd(pp, Q.rotate(pr, local_pos))
+        world_rot.append(wr)
+        world_pos.append(wp)
+        key = sides[i] or "body"
+        if n.limb in ("lfankle", "rtankle"):
+            ankle[sides[i]] = wp[1] - model.floor_y
+        for p in n.points:
+            y = Q.vadd(wp, Q.rotate(wr, p))[1] - model.floor_y
+            if y < low[key]:
+                low[key] = y
+    return {"body": low["body"], "L": low["L"], "R": low["R"], "ankleL": ankle["L"], "ankleR": ankle["R"]}
+
+
+def clearance_at(model: Model, anim: SeqAnimation | None, t_ms: float, reference: str = "stance",
+                 trans_scale: float = 1.0) -> tuple[float, float]:
+    """(clearance, swing-foot lowest) at t. reference 'all': lowest point of anything;
+    'stance': body plus the standing foot (the one with the lower ankle), so a rigid
+    swing foot pitching its toe through the floor does not count."""
+    lp = lowest_points(model, anim, t_ms, trans_scale)
+    feet = [v for v in (lp["L"], lp["R"]) if math.isfinite(v)]
+    if reference == "stance" and len(feet) == 2:
+        stance, swing = ("L", "R") if lp["ankleL"] <= lp["ankleR"] else ("R", "L")
+        return min(lp["body"], lp[stance]), lp[swing]
+    allv = min([lp["body"]] + feet)
+    return allv, math.inf
+
+
 def _world_points(model: Model, anim: SeqAnimation | None, t_ms: float, trans_scale: float = 1.0) -> list[Vec3]:
     pose = _seq_pose(anim, t_ms)
     world_rot: list[Quat] = []
@@ -187,6 +245,8 @@ class GroundReport:
     model_label: str
     fix: str = "none"
     applied_offset: float = 0.0
+    reference: str = "stance"
+    toe_dip: float = 0.0           # deepest point of the swing foot below the floor (positive = that deep), info only
 
     def summary(self) -> str:
         s = (f"ground ({self.model_label}): lowest point ranges {self.min_clearance:+.3f} .. {self.max_clearance:+.3f} m "
@@ -197,16 +257,28 @@ class GroundReport:
             s += f"; hovers at least {self.min_clearance:.3f} m"
         if self.fix != "none":
             s += f"; fix '{self.fix}' applied (pelvis lifted {self.applied_offset:+.3f} m)"
+        if self.reference == "stance":
+            s += "; measured against the standing foot"
+            if self.toe_dip > 0.005:
+                s += f" (the swing foot's toe dips {self.toe_dip:.3f} m below, rigid foot)"
         return s
 
 
-def analyse(anim: SeqAnimation, model: Model, step_ms: int = 33, trans_scale: float = 1.0) -> GroundReport:
+REFERENCE = "stance"   # default floor reference for analyse / apply_fix
+
+
+def analyse(anim: SeqAnimation, model: Model, step_ms: int = 33, trans_scale: float = 1.0,
+            reference: str | None = None) -> GroundReport:
+    reference = reference or REFERENCE
     times = sorted({k.t_ms for lb in anim.limbs for k in lb.keys} | set(range(0, anim.duration_ms + 1, step_ms)) | {anim.duration_ms})
     clearance = []
+    dip = 0.0
     for t in times:
-        pts = _world_points(model, anim, t, trans_scale)
-        clearance.append(min(p[1] for p in pts) - model.floor_y)
-    return GroundReport(times, clearance, min(clearance), max(clearance), model.label)
+        c, swing = clearance_at(model, anim, t, reference, trans_scale)
+        clearance.append(c)
+        if math.isfinite(swing):
+            dip = max(dip, -swing)
+    return GroundReport(times, clearance, min(clearance), max(clearance), model.label, reference=reference, toe_dip=dip)
 
 
 def scale_vertical(anim: SeqAnimation, factor: float) -> None:
@@ -322,8 +394,7 @@ def apply_fix(anim: SeqAnimation, model: Model, mode: str, trans_scale: float = 
         deltas: list[float | None] = []
         for k in keys:
             if in_contact(k.t_ms):
-                pts = _world_points(model, anim, k.t_ms, trans_scale)
-                deltas.append(-(min(p[1] for p in pts) - model.floor_y))
+                deltas.append(-clearance_at(model, anim, k.t_ms, REFERENCE, trans_scale)[0])
             else:
                 deltas.append(None)
         if all(d is None for d in deltas):
@@ -353,8 +424,7 @@ def apply_fix(anim: SeqAnimation, model: Model, mode: str, trans_scale: float = 
     if mode == "plant":
         total = 0.0
         for k in pelvis.keys:
-            pts = _world_points(model, anim, k.t_ms, trans_scale)
-            c = min(p[1] for p in pts) - model.floor_y
+            c = clearance_at(model, anim, k.t_ms, REFERENCE, trans_scale)[0]
             k.trans = (k.trans[0], k.trans[1] - c, k.trans[2])
             total += -c
         rep = analyse(anim, model, trans_scale=trans_scale)

@@ -127,7 +127,7 @@ def forget(id_: str) -> None:
 def _settings(s: dict | None) -> dict:
     d = {"names": "auto", "scale_by": None, "source_height": 1.76, "height": None, "scale": None,
          "ground": "none", "bob": 1.0, "pelvis_offset": 0.0, "neutral_first": True, "limbs": None,
-         "child_translation": False, "loop_trim": True, "rest_fix": True}
+         "child_translation": False, "loop_trim": True, "rest_fix": True, "floor_ref": "stance"}
     if s:
         try:
             s = s.to_py()
@@ -199,6 +199,7 @@ def convert_to_aw(source_id: str, avatar_id: str | None, settings=None) -> dict:
         ground.scale_vertical(raw_anim, f_src)
         src_rep = ground.analyse(raw_anim, stick)
         source_curve = list(zip(src_rep.times_ms, src_rep.clearance))
+    ground.REFERENCE = st["floor_ref"]
     grep = ground.apply_fix(anim, gmodel, st["ground"], offset=float(st["pelvis_offset"]), source_curve=source_curve)
     notes.append(grep.summary())
     skel = default_skeleton()

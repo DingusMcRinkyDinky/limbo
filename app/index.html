@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=b6359b694e">
+<link rel="stylesheet" href="style.css?v=7369c3820a">
 </head>
 <body>
 <div id="app">
@@ -51,10 +51,21 @@
         <div class="field"><label for="lift">Lift <span class="val" id="liftv">+0.000 m</span></label><input id="lift" type="range" min="-0.5" max="0.5" step="0.005" value="0">
           <p class="hint">Moves the whole clip up or down by a constant.</p>
           <div class="inline"><button id="touch">Touch floor</button></div></div>
-        <label class="check"><input type="checkbox" id="autoground" checked> Keep on the floor</label>
-        <p class="hint" style="margin:-2px 0 8px 24px">Sets the lift so the clip's lowest point just touches the floor. One constant for the whole clip; the motion itself is unchanged.</p>
-        <label class="check"><input type="checkbox" id="plant"> Plant the feet <span class="hint" id="plantv"></span></label>
-        <p class="hint" style="margin:-2px 0 8px 24px">Recomputes the pelvis height from this avatar's own legs whenever a foot is down, so feet neither sink nor hover when proportions differ. Changes the motion.</p>
+        <div class="row"><label for="fitmode">Floor fit</label>
+          <select id="fitmode">
+            <option value="off">off (lift by hand)</option>
+            <option value="floor" selected>keep on the floor</option>
+            <option value="first">ground the first frame</option>
+            <option value="plant">plant the feet</option>
+          </select></div>
+        <p class="hint" id="fitmode-hint" style="margin:-2px 0 8px 0"></p>
+        <div class="row"><label for="floorref">Measure against</label>
+          <select id="floorref">
+            <option value="stance" selected>the standing foot</option>
+            <option value="all">the lowest point of anything</option>
+          </select></div>
+        <p class="hint" id="floorref-hint" style="margin:-2px 0 8px 0"></p>
+        <span class="hint" id="plantv"></span>
         <div id="notes"></div>
       </div>
     </section>
@@ -94,6 +105,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=b6359b694e"></script>
+<script src="app.js?v=7369c3820a"></script>
 </body>
 </html>
