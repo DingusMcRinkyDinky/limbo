@@ -1,0 +1,266 @@
+"""JSON-in / JSON-out entry points for the browser app (called through Pyodide).
+
+Files are kept in a registry by id so the page can convert the same source
+repeatedly with new settings without re-sending bytes. Every function returns
+plain dicts / lists / numbers / strings / bytes.
+"""
+from __future__ import annotations
+
+import io
+import math
+import zipfile
+from pathlib import Path
+
+from . import aw_names, ground
+from . import quat as Q
+from .clip import Clip
+from .preview import _clip_json, _rwx_json, _seq_json, _skeleton_json
+from .retarget import (DEFAULT_MAP, LIMB_SETS, RetargetOptions, RestPose, rest_pose_from_avatar, retarget,
+                       retarget_reverse, scale_factor, SL_TO_AW)
+from .rwx import RwxModel, parse_rwx
+from .seq_binary import binary_to_text, read_binary_seq, text_to_binary, write_binary_seq, looks_like_binary_seq
+from .seq_dx import format_dx_seq
+from .seq_text import SeqAnimation, SeqKey, SeqLimb, format_text_seq, parse_text_seq, looks_like_text_seq
+from .sl_anim import looks_like_anim, read_anim, write_anim
+from .sl_bvh import bvh_to_clip, looks_like_bvh, parse_bvh, write_bvh
+from .sl_skeleton import default_skeleton
+
+_sources: dict[str, dict] = {}
+_avatars: dict[str, dict] = {}
+_counter = 0
+
+
+def _new_id(prefix: str) -> str:
+    global _counter
+    _counter += 1
+    return f"{prefix}{_counter}"
+
+
+def _bytes(data) -> bytes:
+    if isinstance(data, (bytes, bytearray)):
+        return bytes(data)
+    try:
+        return bytes(data.to_py())  # pyodide JsProxy
+    except AttributeError:
+        return bytes(data)
+
+
+def _unzip_single(data: bytes, suffixes: tuple[str, ...]) -> tuple[str | None, bytes]:
+    if not zipfile.is_zipfile(io.BytesIO(data)):
+        return None, data
+    with zipfile.ZipFile(io.BytesIO(data)) as zf:
+        names = [n for n in zf.namelist() if n.lower().endswith(suffixes) and not n.endswith("/")]
+        if len(names) != 1:
+            raise ValueError("zip must contain exactly one " + "/".join(suffixes) + " file")
+        return names[0], zf.read(names[0])
+
+
+# --- loading -----------------------------------------------------------------------
+
+def load_source(name: str, data) -> dict:
+    """Load a .anim, .bvh or .seq (text/binary) file. Returns a summary with an id."""
+    raw = _bytes(data)
+    inner, raw = _unzip_single(raw, (".anim", ".bvh", ".seq"))
+    if inner:
+        name = inner
+    stem = Path(name).stem
+    entry: dict = {"name": name, "stem": stem}
+    if looks_like_bvh(raw):
+        bvh = parse_bvh(raw.decode("utf-8-sig", errors="replace"))
+        clip, unmapped = bvh_to_clip(bvh, name=stem)
+        entry.update(kind="bvh", side="sl", clip=clip, unmapped=unmapped)
+    elif looks_like_text_seq(raw):
+        entry.update(kind="seq_text", side="aw", seq=parse_text_seq(raw.decode("utf-8-sig", errors="replace")))
+    elif looks_like_binary_seq(raw):
+        entry.update(kind="seq_binary", side="aw", seq=binary_to_text(read_binary_seq(raw)))
+    elif raw.lstrip()[:3] == b"xof":
+        raise ValueError("DirectX-text .seq input is not supported yet; use a text or binary .seq")
+    elif looks_like_anim(raw) or name.lower().endswith(".anim"):
+        clip, info = read_anim(raw, name=stem)
+        entry.update(kind="anim", side="sl", clip=clip)
+    else:
+        raise ValueError(f"{name}: not a .anim, .bvh or .seq file")
+    sid = _new_id("s")
+    _sources[sid] = entry
+    out = {"id": sid, "name": name, "kind": entry["kind"], "side": entry["side"]}
+    if entry["side"] == "sl":
+        clip = entry["clip"]
+        out.update(duration_ms=int(round(clip.duration * 1000)), joints=len(clip.tracks),
+                   moving=sum(1 for t in clip.tracks.values() if t.has_motion()), loop=clip.loop,
+                   unmapped=entry.get("unmapped", []))
+    else:
+        seq = entry["seq"]
+        out.update(duration_ms=seq.duration_ms, limbs=[lb.name for lb in seq.limbs],
+                   unknown_limbs=[lb.name for lb in seq.limbs if aw_names.to_classic(lb.name) is None])
+    return out
+
+
+def load_avatar(name: str, data) -> dict:
+    raw = _bytes(data)
+    inner, raw = _unzip_single(raw, (".rwx",))
+    if inner:
+        name = inner
+    if not name.lower().endswith(".rwx"):
+        raise ValueError("only .rwx avatars are supported for now (.x and .cob later)")
+    model = parse_rwx(raw.decode("latin-1"))
+    aid = _new_id("a")
+    _avatars[aid] = {"name": name, "model": model}
+    tags = model.tagged()
+    return {"id": aid, "name": name, "height_m": model.height_m(), "tags": sorted(tags),
+            "limbs": [aw_names.TAG_TO_CLASSIC[t] for t in sorted(tags) if t in aw_names.TAG_TO_CLASSIC],
+            "vertices": model.vertex_count(), "faces": model.face_count(),
+            "hip_m": ground.model_from_rwx(model).pelvis_height(), "avatar": _rwx_json(model)}
+
+
+def forget(id_: str) -> None:
+    _sources.pop(id_, None)
+    _avatars.pop(id_, None)
+
+
+# --- conversion ----------------------------------------------------------------------
+
+def _settings(s: dict | None) -> dict:
+    d = {"names": "auto", "scale_by": None, "source_height": 1.76, "height": None, "scale": None,
+         "ground": "none", "bob": 1.0, "pelvis_offset": 0.0, "neutral_first": True, "limbs": None,
+         "child_translation": False, "loop_trim": True, "rest_fix": True}
+    if s:
+        try:
+            s = s.to_py()
+        except AttributeError:
+            pass
+        d.update({k: v for k, v in dict(s).items() if v is not None})
+    return d
+
+
+def _avatar_limbs(model: RwxModel | None, settings: dict) -> list[str]:
+    if settings.get("limbs"):
+        key = settings["limbs"]
+        if isinstance(key, str):
+            return list(LIMB_SETS.get(key, [l.strip() for l in key.split(",") if l.strip()]))
+        return list(key)
+    if model is not None:
+        return [aw_names.TAG_TO_CLASSIC[t] for t in sorted(model.tagged()) if t in aw_names.TAG_TO_CLASSIC]
+    return list(LIMB_SETS["classic17"])
+
+
+def convert_to_aw(source_id: str, avatar_id: str | None, settings=None) -> dict:
+    """SL source -> AW sequence + everything the page needs to show it."""
+    st = _settings(settings)
+    src = _sources[source_id]
+    if src["side"] != "sl":
+        raise ValueError("source is already an Active Worlds sequence")
+    clip: Clip = src["clip"]
+    model = _avatars[avatar_id]["model"] if avatar_id else None
+    limbs = _avatar_limbs(model, st)
+    names = st["names"]
+    if names == "auto":
+        names = "classic" if model is not None else "cav"
+    notes = [f"limb names: {names}"]
+
+    gmodel_av = ground.model_from_rwx(model) if model is not None else None
+    target_hip = gmodel_av.pelvis_height() if gmodel_av else None
+    th = st["height"] or (model.height_m() if model is not None else None)
+    if st["scale"]:
+        scale = float(st["scale"])
+        notes.append(f"translation scale {scale:.3f} (given)")
+    else:
+        by = st["scale_by"] or ("hip" if target_hip else "height")
+        scale = scale_factor(th, st["source_height"], target_hip, by=by)
+        basis = f"hip height {target_hip:.2f} m vs SL 1.07 m" if (by == "hip" and target_hip) else f"height {th or st['source_height']:.2f} m vs SL {st['source_height']:.2f} m"
+        notes.append(f"translation scale {scale:.3f} by {basis}")
+
+    rest = None
+    if model is not None and st["rest_fix"]:
+        rest = rest_pose_from_avatar(model, limbs)
+        big = [(l, math.degrees(Q.to_axis_angle(q)[1])) for l, q in rest.rotation.items() if math.degrees(Q.to_axis_angle(q)[1]) > 2.0]
+        if big:
+            notes.append("rest pose compensation: " + ", ".join(f"{l} {a:.0f}°" for l, a in big))
+    opts = RetargetOptions(limbs=limbs, name_style=names, scale=scale, neutral_first=bool(st["neutral_first"]),
+                           child_translation=bool(st["child_translation"]), loop_trim=bool(st["loop_trim"]), rest=rest)
+    anim, report = retarget(clip, opts)
+    if report.folded:
+        notes.append("folded: " + "; ".join(f"{k} += {', '.join(v)}" for k, v in report.folded.items()))
+    if report.dropped_joints:
+        notes.append(f"{len(report.dropped_joints)} moving SL joints have no limb here")
+    if abs(float(st["bob"]) - 1.0) > 1e-9:
+        ground.scale_vertical(anim, float(st["bob"]))
+    gmodel = gmodel_av if gmodel_av else ground.model_from_skeleton(height_m=th or st["source_height"] * scale, label="stick figure")
+    gmodel.label = _avatars[avatar_id]["name"] if avatar_id else "stick figure"
+    source_curve = None
+    if st["ground"] == "contact":
+        raw_anim, _ = retarget(clip, RetargetOptions(**{**opts.__dict__, "scale": 1.0, "rest": None}))
+        stick = ground.model_from_skeleton()
+        f_src, _ = ground.fit_vertical_scale(raw_anim, stick)
+        ground.scale_vertical(raw_anim, f_src)
+        src_rep = ground.analyse(raw_anim, stick)
+        source_curve = list(zip(src_rep.times_ms, src_rep.clearance))
+    grep = ground.apply_fix(anim, gmodel, st["ground"], offset=float(st["pelvis_offset"]), source_curve=source_curve)
+    notes.append(grep.summary())
+    skel = default_skeleton()
+    return {
+        "title": src["stem"], "source": _clip_json(clip), "skeleton": _skeleton_json(skel, set(clip.tracks)),
+        "seq": _seq_json(anim), "avatar": _rwx_json(model) if model is not None else None,
+        "limbMap": {k: v for k, v in DEFAULT_MAP.items()}, "slToAw": list(SL_TO_AW), "scale": scale,
+        "sourceHeight": st["source_height"], "targetHeight": th or st["source_height"] * scale,
+        "notes": notes, "names": names, "limbs": report.limbs_written,
+        "ground": {"min": grep.min_clearance, "max": grep.max_clearance, "fix": grep.fix},
+    }
+
+
+def show_aw(source_id: str, avatar_id: str | None) -> dict:
+    """An AW sequence as loaded, on the avatar (or a stick figure), no conversion."""
+    src = _sources[source_id]
+    if src["side"] != "aw":
+        raise ValueError("source is a Second Life animation; use convert_to_aw")
+    seq: SeqAnimation = src["seq"]
+    model = _avatars[avatar_id]["model"] if avatar_id else None
+    skel = default_skeleton()
+    return {
+        "title": src["stem"], "source": {"duration": 0, "loop": True, "tracks": {}, "name": ""},
+        "skeleton": _skeleton_json(skel, set()), "seq": _seq_json(seq),
+        "avatar": _rwx_json(model) if model is not None else None,
+        "limbMap": {k: v for k, v in DEFAULT_MAP.items()}, "slToAw": list(SL_TO_AW), "scale": 1.0,
+        "sourceHeight": 1.76, "targetHeight": model.height_m() if model is not None else 1.76,
+        "notes": [f"loaded {src['name']} as is"], "names": "as loaded", "limbs": [lb.name for lb in seq.limbs],
+    }
+
+
+# --- export ------------------------------------------------------------------------------
+
+def _seq_from_json(limbs_json, duration_ms: int) -> SeqAnimation:
+    try:
+        limbs_json = limbs_json.to_py()
+    except AttributeError:
+        pass
+    anim = SeqAnimation(duration_ms=int(duration_ms))
+    for l in limbs_json:
+        lb = SeqLimb(l["name"])
+        for k in l["keys"]:
+            lb.keys.append(SeqKey(int(k[0]), (k[1], k[2], k[3]), float(k[4]), (k[5], k[6], k[7])))
+        anim.limbs.append(lb)
+    return anim
+
+
+def export_aw(limbs_json, duration_ms: int, fmt: str, comment: str = "", set_name: str = "animtool") -> bytes:
+    anim = _seq_from_json(limbs_json, duration_ms)
+    if comment:
+        anim.comments.append("# " + comment)
+    if fmt == "binary":
+        return write_binary_seq(text_to_binary(anim))
+    if fmt == "dx":
+        return format_dx_seq(anim, set_name=set_name).encode("ascii", "replace")
+    return format_text_seq(anim).encode("ascii", "replace")
+
+
+def export_sl(limbs_json, duration_ms: int, fmt: str, avatar_id: str | None = None, scale: float = 1.0,
+              name: str = "animation") -> bytes:
+    """AW limbs (as shown on the page) -> Second Life .anim or .bvh."""
+    anim = _seq_from_json(limbs_json, duration_ms)
+    rest = None
+    limbs = [aw_names.to_classic(lb.name) or lb.name for lb in anim.limbs]
+    if avatar_id:
+        rest = rest_pose_from_avatar(_avatars[avatar_id]["model"], limbs)
+    clip, _ = retarget_reverse(anim, limbs, rest=rest, scale=scale, name=name)
+    if fmt == "bvh":
+        return write_bvh(clip).encode("ascii")
+    return write_anim(clip)

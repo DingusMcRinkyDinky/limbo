@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+samples/*.anim
+samples/*.bvh
+samples/*.zip
+out/
+out/
+app/vendor/
+app/animtool.zip
+dist/
+.pytest_cache/
+*.egg-info/

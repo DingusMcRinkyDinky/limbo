@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>animtool preview</title>
+<style>
+  :root { --bg:#14161a; --fg:#e6e6e6; --muted:#9aa0a6; --accent:#5ec8ff; --panel:#1e2228; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:14px/1.4 system-ui, sans-serif; }
+  #view { position:absolute; inset:0; }
+  #hud { position:absolute; left:12px; top:12px; right:12px; display:flex; flex-direction:column; gap:8px;
+         background:rgba(30,34,40,.92); padding:10px 12px; border-radius:8px; font-variant-numeric: tabular-nums; }
+  #hud .row { display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+  #hud .v { display:inline-block; white-space:nowrap; font-variant-numeric: tabular-nums; }
+  #hud label { color:var(--muted); display:flex; align-items:center; gap:6px; }
+  #hud input[type=range] { width:160px; }
+  #hud button { background:#2b313a; color:var(--fg); border:1px solid #3a414b; border-radius:6px; padding:4px 10px; cursor:pointer; }
+  #hud button:hover { border-color:var(--accent); }
+  #hud button:disabled, #hud input:disabled { opacity:.4; cursor:default; }
+  #title { min-width: 14ch; }
+  #time { width: 15ch; }
+  #speedv { width: 4ch; }
+  #heightv { width: 25ch; }
+  #bobv { width: 5ch; }
+  #hint { width: 30ch; color: var(--muted); }
+  #liftv { width: 9ch; }
+  #clear { width: 38ch; }
+  #verdict { width: 48ch; }
+  #captions { position:absolute; bottom:12px; left:12px; right:12px; display:flex; justify-content:space-between; color:var(--muted); pointer-events:none; }
+  #captions div { background:rgba(30,34,40,.8); padding:6px 10px; border-radius:6px; }
+  #notes { position:absolute; right:12px; bottom:52px; max-width:40ch; color:var(--muted); font-size:12px; background:rgba(30,34,40,.8); padding:6px 10px; border-radius:6px; cursor:pointer; }
+  #notes.collapsed { max-height:1.4em; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  #clear { padding:2px 8px; border-radius:6px; background:#243; white-space:nowrap; overflow:hidden; }
+  #clear.bad { background:#612; color:#ffb0b0; }
+  #clear.hover { background:#553; color:#ffe9a0; }
+  #verdict { padding:2px 8px; border-radius:6px; background:#243; font-weight:600; white-space:nowrap; overflow:hidden; }
+  #verdict.bad { background:#612; color:#ffb0b0; }
+  #verdict.hover { background:#553; color:#ffe9a0; }
+  #err { position:absolute; left:12px; top:70px; color:#ff8080; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="hud">
+  <div class="row">
+    <strong id="title" class="v"></strong>
+    <button id="play">Pause</button>
+    <label>speed <input id="speed" type="range" min="0.1" max="2" step="0.1" value="1"><span id="speedv" class="v">1.0x</span></label>
+    <label>time <input id="scrub" type="range" min="0" max="1000" step="1" value="0"><span id="time" class="v"></span></label>
+    <label>height <input id="height" type="range" min="1.0" max="2.6" step="0.05"><span id="heightv" class="v"></span></label>
+    <label>up/down <input id="bob" type="range" min="0" max="3" step="0.01" value="1"><span id="bobv" class="v">x1.00</span></label>
+    <span id="hint" class="v" title="up/down factor that keeps the lowest point steadiest over the sequence (feet planted); a guess for walks and idles, meaningless for jumps"></span><button id="usehint" title="set the up/down slider to the guess">use</button>
+    <label>lift <input id="lift" type="range" min="-0.5" max="0.5" step="0.005" value="0"><span id="liftv" class="v">+0.000 m</span></label>
+    <button id="touch" title="set the lift so the lowest point of the sequence just touches the floor">touch floor</button>
+    <label title="keep the lift set so the sequence's lowest point just touches the floor, after every change"><input id="autoground" type="checkbox" checked> ground avatar</label>
+    <label title="derive the pelvis height from this avatar's legs: while the Second Life figure has a foot on the ground, lift the pelvis so the lowest point touches; flight phases keep their arc"><input id="plant" type="checkbox"> plant feet</label>
+    <span id="plantv" class="v" style="color:var(--muted); width:22ch"></span>
+    <select id="fmt" title="file format for the download"><option value="text">text (AWSQ)</option><option value="binary">binary (LifeForms)</option><option value="dx">DirectX text</option></select>
+    <button id="download" title="write the .seq with the current height, up/down, lift and plant settings baked into the pelvis">download .seq</button>
+    <button id="showcmd" title="show the animtool command line that reproduces these settings">command</button>
+  </div>
+  <div class="row">
+    <label><input id="overlay" type="checkbox"> overlay</label>
+    <label><input id="axes" type="checkbox" checked> axes</label>
+    <label><input id="bones" type="checkbox" checked> AW skeleton</label>
+    <span id="clear" class="v" title="lowest point of the AW figure above the floor, live"></span>
+    <span id="verdict" class="v" title="checked over the whole sequence"></span><button id="worst" title="jump to the lowest moment">go there</button>
+  </div>
+  <div class="row" id="views">
+    <span style="color:var(--muted)">view</span>
+    <button data-view="front">front</button><button data-view="back">back</button><button data-view="side">side</button>
+    <button data-view="top">top</button><button data-view="feet">feet</button><button data-view="reset">reset</button>
+    <span style="color:var(--muted); font-size:12px">drag: orbit · right/shift-drag or arrows: pan · wheel/PgUp/PgDn: zoom · space: play/pause</span>
+  </div>
+</div>
+<div id="captions"><div>Second Life source (.anim/.bvh), default skeleton</div><div id="awcap">Active Worlds result (.seq as written)</div></div>
+<div id="notes"></div>
+<div id="err"></div>
+<pre id="cmd" style="position:absolute; left:12px; bottom:52px; max-width:70ch; display:none; background:rgba(30,34,40,.95); color:var(--fg); padding:8px 10px; border-radius:6px; font-size:12px; white-space:pre-wrap; cursor:pointer" title="click to hide"></pre>
+<script src="__THREE_URL__"></script>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+(function () {
+  const D = JSON.parse(document.getElementById('data').textContent);
+  const err = (m) => { document.getElementById('err').textContent += m + '\n'; };
+  if (typeof THREE === 'undefined') { err('three.js failed to load (offline?). The CDN script is required.'); return; }
+  document.getElementById('title').textContent = D.title || 'preview';
+  const notesEl = document.getElementById('notes');
+  notesEl.textContent = (D.notes || []).join('\n');
+  notesEl.title = 'click to expand / collapse';
+  notesEl.classList.add('collapsed');
+  notesEl.addEventListener('click', () => notesEl.classList.toggle('collapsed'));
+
+  // --- scene -----------------------------------------------------------------
+  const view = document.getElementById('view');
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  view.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x14161a);
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 100);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 0.9));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.7); sun.position.set(2, 4, 3); scene.add(sun);
+  const grid = new THREE.GridHelper(4, 16, 0x3a414b, 0x2a2f36); scene.add(grid);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshStandardMaterial({ color: 0x20242a, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -0.001; scene.add(floor);
+
+  // camera: left-drag orbit, right- or shift-drag pan (screen plane), wheel zoom, arrow keys pan,
+  // PageUp/PageDown zoom, presets below. Target may go down to the floor to line up with the feet.
+  const orbit = { theta: 0.45, phi: 1.2, r: 4.2, target: new THREE.Vector3(0, 0.95, 0) };
+  const HOME = JSON.parse(JSON.stringify({ theta: orbit.theta, phi: orbit.phi, r: orbit.r, target: [0, 0.95, 0] }));
+  function placeCamera() {
+    const t = orbit.target;
+    camera.position.set(t.x + orbit.r * Math.sin(orbit.phi) * Math.sin(orbit.theta),
+                        t.y + orbit.r * Math.cos(orbit.phi),
+                        t.z + orbit.r * Math.sin(orbit.phi) * Math.cos(orbit.theta));
+    camera.lookAt(t);
+    camera.near = Math.max(0.005, orbit.r * 0.01); camera.updateProjectionMatrix();
+  }
+  function pan(dxPx, dyPx) {
+    const h = view.clientHeight || 1;
+    const k = 2 * orbit.r * Math.tan(camera.fov * Math.PI / 360) / h;  // world units per pixel at the target
+    const right = new THREE.Vector3(), up = new THREE.Vector3();
+    camera.matrixWorld.extractBasis(right, up, new THREE.Vector3());
+    orbit.target.addScaledVector(right, -dxPx * k).addScaledVector(up, dyPx * k);
+    placeCamera();
+  }
+  function setView(preset) {
+    const p = { front: { theta: 0, phi: 1.45 }, back: { theta: Math.PI, phi: 1.45 }, side: { theta: Math.PI / 2, phi: 1.45 },
+                top: { theta: 0, phi: 0.05 }, feet: { theta: 0.6, phi: 1.5, r: 1.3, target: [0, 0.12, 0] },
+                reset: { theta: HOME.theta, phi: HOME.phi, r: HOME.r, target: HOME.target } }[preset];
+    if (!p) return;
+    orbit.theta = p.theta; orbit.phi = p.phi;
+    if (p.r) orbit.r = p.r;
+    if (p.target) orbit.target.set(p.target[0], p.target[1], p.target[2]);
+    placeCamera();
+  }
+  let drag = null;
+  renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+  renderer.domElement.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, pan: e.shiftKey || e.button === 2 || e.button === 1 }; });
+  window.addEventListener('pointerup', () => { drag = null; });
+  window.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+    if (drag.pan) pan(dx, dy);
+    else { orbit.theta -= dx * 0.008; orbit.phi = Math.min(3.05, Math.max(0.05, orbit.phi - dy * 0.008)); placeCamera(); }
+  });
+  renderer.domElement.addEventListener('wheel', e => { orbit.r = Math.min(30, Math.max(0.1, orbit.r * (1 + e.deltaY * 0.001))); placeCamera(); e.preventDefault(); }, { passive: false });
+  window.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    const step = 12;
+    if (e.key === 'ArrowLeft') pan(-step, 0); else if (e.key === 'ArrowRight') pan(step, 0);
+    else if (e.key === 'ArrowUp') pan(0, -step); else if (e.key === 'ArrowDown') pan(0, step);
+    else if (e.key === 'PageUp') { orbit.r = Math.max(0.1, orbit.r * 0.9); placeCamera(); }
+    else if (e.key === 'PageDown') { orbit.r = Math.min(30, orbit.r * 1.1); placeCamera(); }
+    else if (e.key === ' ') { document.getElementById('play').click(); }
+    else return;
+    e.preventDefault();
+  });
+  document.querySelectorAll('#views button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+  function resize() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+  window.addEventListener('resize', resize); resize(); placeCamera();
+
+  // --- math helpers ----------------------------------------------------------
+  // SL axes (x fwd, y left, z up) -> three/AW axes (x left, y up, z fwd): (x,y,z) -> (y,z,x)
+  const slToThreeVec = (v) => new THREE.Vector3(v[1], v[2], v[0]);
+  const slToThreeQuat = (q) => new THREE.Quaternion(q[2], q[3], q[1], q[0]);   // q = [w,x,y,z]
+  function sampleRot(keys, t) {           // keys: [[t,w,x,y,z]...]
+    if (!keys.length) return new THREE.Quaternion();
+    let i = 0; while (i < keys.length && keys[i][0] <= t) i++;
+    if (i === 0) return slToThreeQuat(keys[0].slice(1));
+    if (i >= keys.length) return slToThreeQuat(keys[keys.length - 1].slice(1));
+    const a = keys[i - 1], b = keys[i]; const u = (t - a[0]) / (b[0] - a[0] || 1);
+    return slToThreeQuat(a.slice(1)).slerp(slToThreeQuat(b.slice(1)), u);
+  }
+  function samplePos(keys, t) {           // keys: [[t,x,y,z]...] SL axes -> three
+    if (!keys.length) return new THREE.Vector3();
+    let i = 0; while (i < keys.length && keys[i][0] <= t) i++;
+    if (i === 0) return slToThreeVec(keys[0].slice(1));
+    if (i >= keys.length) return slToThreeVec(keys[keys.length - 1].slice(1));
+    const a = keys[i - 1], b = keys[i]; const u = (t - a[0]) / (b[0] - a[0] || 1);
+    return slToThreeVec(a.slice(1)).lerp(slToThreeVec(b.slice(1)), u);
+  }
+  // AWSQ key: [t_ms, ax, ay, az, angle_deg, tx, ty, tz] in AW axes == three axes
+  function sampleSeq(keys, tms) {
+    const q = (k) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(k[1], k[2], k[3]).normalize(), k[4] * Math.PI / 180);
+    const p = (k) => new THREE.Vector3(k[5], k[6], k[7]);
+    let i = 0; while (i < keys.length && keys[i][0] <= tms) i++;
+    if (i === 0) return { q: q(keys[0]), p: p(keys[0]) };
+    if (i >= keys.length) { const k = keys[keys.length - 1]; return { q: q(k), p: p(k) }; }
+    const a = keys[i - 1], b = keys[i]; const u = (tms - a[0]) / (b[0] - a[0] || 1);
+    return { q: q(a).slerp(q(b), u), p: p(a).lerp(p(b), u) };
+  }
+  const axesHelper = (size) => { const a = new THREE.AxesHelper(size); return a; };
+
+  // --- Second Life source figure ------------------------------------------------
+  const srcRoot = new THREE.Group(); scene.add(srcRoot);
+  const slNodes = {};
+  const boneMat = new THREE.LineBasicMaterial({ color: 0x5ec8ff });
+  const jointGeom = new THREE.SphereGeometry(0.018, 10, 8);
+  const jointMat = new THREE.MeshStandardMaterial({ color: 0x5ec8ff, emissive: 0x114466 });
+  for (const b of D.skeleton) {
+    const g = new THREE.Group(); g.name = b.name;
+    g.userData.rest = slToThreeVec(b.pos);
+    g.position.copy(g.userData.rest);
+    (b.parent && slNodes[b.parent] ? slNodes[b.parent] : srcRoot).add(g);
+    slNodes[b.name] = g;
+    g.add(new THREE.Mesh(jointGeom, jointMat));
+  }
+  // bone lines: from each joint to its children (and to 'end' for leaves)
+  for (const b of D.skeleton) {
+    const g = slNodes[b.name];
+    const kids = D.skeleton.filter(c => c.parent === b.name);
+    const targets = kids.length ? kids.map(c => slToThreeVec(c.pos)) : [slToThreeVec(b.end)];
+    for (const tgt of targets) {
+      const geom = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), tgt]);
+      g.add(new THREE.Line(geom, boneMat));
+    }
+  }
+  const srcAxes = axesHelper(0.3); srcRoot.add(srcAxes);
+  // ground the figure: the SL root sits at pelvis height -> lift by rest pelvis z
+  const pelvisRest = D.skeleton.find(b => b.name === 'mPelvis');
+  const slFloorOffset = 0;  // mPelvis.pos already holds the 1.067 m rest height
+
+  // --- Active Worlds result -------------------------------------------------------
+  const awRoot = new THREE.Group(); scene.add(awRoot);
+  const awNodes = {};           // classic limb -> {group, restMatrix(THREE.Matrix4), restPos}
+  const awBoneLines = [];
+  let awScaleGroup = null;
+  function rowMajorToMatrix4(m) {  // RenderWare row-vector 4x4 -> three Matrix4
+    return new THREE.Matrix4().set(m[0], m[4], m[8], m[12], m[1], m[5], m[9], m[13], m[2], m[6], m[10], m[14], m[3], m[7], m[11], m[15]);
+  }
+  if (D.avatar) {
+    awScaleGroup = new THREE.Group(); awScaleGroup.scale.setScalar(10); awRoot.add(awScaleGroup);   // decametres -> metres
+    const byId = {};
+    for (const c of D.avatar.clumps) {
+      const g = new THREE.Group(); g.matrixAutoUpdate = false;
+      const rest = rowMajorToMatrix4(c.matrix);
+      g.userData.rest = rest; g.matrix.copy(rest);
+      g.userData.restPos = new THREE.Vector3().setFromMatrixPosition(rest);
+      byId[c.id] = g;
+      (c.parent === null ? awScaleGroup : byId[c.parent]).add(g);
+      if (c.indices.length) {
+        const geom = new THREE.BufferGeometry();
+        geom.setAttribute('position', new THREE.Float32BufferAttribute(c.positions, 3));
+        geom.setIndex(c.indices);
+        geom.computeVertexNormals();
+        const col = c.colors.length ? new THREE.Color(c.colors[0], c.colors[1], c.colors[2]) : new THREE.Color(0.8, 0.8, 0.8);
+        const mesh = new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ color: col.getHex() === 0 ? 0x8a8f99 : col, side: THREE.DoubleSide, flatShading: true }));
+        g.add(mesh);
+      }
+      if (c.classic) {
+        awNodes[c.classic] = g;
+        const ax = axesHelper(0.012); ax.userData.isAxes = true; g.add(ax);
+      }
+    }
+    // ground: lowest vertex to y=0 (matrices are manual, so update them before measuring)
+    awScaleGroup.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(awScaleGroup);
+    awRoot.userData.floor = -box.min.y;
+    document.getElementById('awcap').textContent = 'Active Worlds result on RWX avatar (' + (D.avatar.height_m || 0).toFixed(2) + ' m)';
+  } else {
+    // stick figure built from the SL rest pose, driven by the AW limbs that map onto it
+    const limbOfJoint = {};
+    for (const [limb, joints] of Object.entries(D.limbMap)) for (const j of joints) limbOfJoint[j] = limb;
+    const presentLimbs = new Set(D.seq.limbs.map(l => l.classic));
+    const nodesByJoint = {};
+    for (const b of D.skeleton) {
+      const g = new THREE.Group(); g.userData.restPos = slToThreeVec(b.pos); g.position.copy(g.userData.restPos);
+      (b.parent && nodesByJoint[b.parent] ? nodesByJoint[b.parent] : awRoot).add(g);
+      nodesByJoint[b.name] = g;
+      g.add(new THREE.Mesh(jointGeom, new THREE.MeshStandardMaterial({ color: 0xffb454, emissive: 0x553311 })));
+      const kids = D.skeleton.filter(c => c.parent === b.name);
+      const targets = kids.length ? kids.map(c => slToThreeVec(c.pos)) : [slToThreeVec(b.end)];
+      for (const tgt of targets) g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), tgt]), new THREE.LineBasicMaterial({ color: 0xffb454 })));
+      const limb = limbOfJoint[b.name];
+      if (limb && presentLimbs.has(limb) && !awNodes[limb]) awNodes[limb] = g;
+    }
+    awRoot.userData.floor = 0;
+    document.getElementById('awcap').textContent = 'Active Worlds result on a stick figure (no avatar given)';
+  }
+  const awAxes = axesHelper(0.3); awRoot.add(awAxes);
+  const seqByClassic = {}; for (const l of D.seq.limbs) seqByClassic[l.classic] = l;
+  const pelvisMeanY = (() => { const l = seqByClassic['pelvis']; if (!l || !l.keys.length) return 0; return l.keys.reduce((a, k) => a + k[6], 0) / l.keys.length; })();
+  let bob = 1.0, lift = 0.0, srcBob = 1.0;
+  const srcPelvisMeanZ = (() => { const tr = D.source.tracks['mPelvis']; if (!tr || !tr.pos.length) return 0; return tr.pos.reduce((a, k) => a + k[3], 0) / tr.pos.length; })();
+
+  // --- controls -------------------------------------------------------------------
+  const duration = Math.max(D.source.duration || 0, D.seq.duration_ms / 1000, 0.001);
+  let playing = true, speed = 1, t = 0, last = performance.now();
+  const baseHeight = D.targetHeight || D.sourceHeight;
+  const heightEl = document.getElementById('height');
+  heightEl.value = baseHeight.toFixed(2);
+  const heightv = document.getElementById('heightv');
+  function heightScale() { return parseFloat(heightEl.value) / baseHeight; }
+  heightEl.addEventListener('input', () => { heightv.textContent = parseFloat(heightEl.value).toFixed(2) + ' m (translation x' + (D.scale * heightScale()).toFixed(2) + ')'; });
+  heightEl.dispatchEvent(new Event('input'));
+  document.getElementById('play').addEventListener('click', e => { playing = !playing; e.target.textContent = playing ? 'Pause' : 'Play'; });
+  document.getElementById('speed').addEventListener('input', e => { speed = parseFloat(e.target.value); document.getElementById('speedv').textContent = speed.toFixed(1) + 'x'; });
+  document.getElementById('scrub').addEventListener('input', e => { t = parseFloat(e.target.value) / 1000 * duration; playing = false; document.getElementById('play').textContent = 'Play'; });
+  const overlayEl = document.getElementById('overlay'), axesEl = document.getElementById('axes'), bonesEl = document.getElementById('bones');
+
+  function layout() {
+    const sep = overlayEl.checked ? 0 : 0.7;
+    srcRoot.position.set(-sep, slFloorOffset, 0);
+    awRoot.position.set(sep, awRoot.userData.floor || 0, 0);
+    srcAxes.visible = awAxes.visible = axesEl.checked;
+    awRoot.traverse(o => { if (o.userData.isAxes) o.visible = bonesEl.checked; });
+  }
+
+  function update(tsec) {
+    // SL figure
+    for (const b of D.skeleton) {
+      const g = slNodes[b.name]; const tr = D.source.tracks[b.name];
+      if (!tr) { g.quaternion.identity(); g.position.copy(g.userData.rest); continue; }
+      g.quaternion.copy(sampleRot(tr.rot, tsec));
+      g.position.copy(g.userData.rest);
+      if (tr.pos && tr.pos.length) {
+        const p = samplePos(tr.pos, tsec);
+        if (b.name === 'mPelvis') p.y = srcPelvisMeanZ + (p.y - srcPelvisMeanZ) * srcBob;   // SL z (up) became three y
+        g.position.add(p.multiplyScalar(heightScale()));
+      }
+    }
+    // AW figure: rotation about the limb pivot, translation of the pivot (metres; model units are decametres)
+    const tms = tsec * 1000;
+    const unit = D.avatar ? 0.1 : 1.0;
+    for (const [classic, g] of Object.entries(awNodes)) {
+      const l = seqByClassic[classic];
+      if (!l) continue;
+      const s = sampleSeq(l.keys, tms);
+      if (classic === 'pelvis') s.p.y = pelvisMeanY + (s.p.y - pelvisMeanY) * bob;
+      s.p.multiplyScalar(unit * heightScale());
+      if (classic === 'pelvis') s.p.y += (lift + plantLift(tms / 1000)) * unit;
+      if (D.avatar) {
+        const m = new THREE.Matrix4().compose(g.userData.restPos.clone().add(s.p), s.q, new THREE.Vector3(1, 1, 1));
+        // keep the rest rotation (identity for classic avatars) in front of the animation
+        const restRot = new THREE.Matrix4().extractRotation(g.userData.rest);
+        g.matrix.copy(m.multiply(restRot));
+      } else {
+        g.quaternion.copy(s.q);
+        g.position.copy(g.userData.restPos).add(s.p);
+      }
+    }
+  }
+
+  // live ground clearance of the AW figure: lowest transformed vertex / joint
+  const _v = new THREE.Vector3();
+  let worstLow = Infinity, worstHigh = -Infinity;
+  function lowestOf(root) {
+    let low = Infinity;
+    root.updateMatrixWorld(true);
+    root.traverse(o => {
+      if (o.isMesh && o.geometry && o.geometry.attributes.position && o.parent !== root && o.geometry.type !== 'SphereGeometry') {
+        const a = o.geometry.attributes.position;
+        for (let i = 0; i < a.count; i++) { _v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); if (_v.y < low) low = _v.y; }
+      } else if (o.isLine) {
+        const a = o.geometry.attributes.position;
+        for (let i = 0; i < a.count; i++) { _v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); if (_v.y < low) low = _v.y; }
+      }
+    });
+    return low - root.position.y;  // relative to the figure's own floor placement
+  }
+  function clearance() {
+    let low = Infinity;
+    awRoot.updateMatrixWorld(true);
+    awRoot.traverse(o => {
+      if (o.isMesh && o.geometry && o.geometry.attributes.position && o.parent !== awRoot) {
+        const a = o.geometry.attributes.position;
+        for (let i = 0; i < a.count; i++) { _v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); if (_v.y < low) low = _v.y; }
+      } else if (o.isLine) {
+        const a = o.geometry.attributes.position;
+        for (let i = 0; i < a.count; i++) { _v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); if (_v.y < low) low = _v.y; }
+      }
+    });
+    return low; // awRoot is lifted so the rest pose touches y=0: world y is the clearance
+  }
+  function showClearance(c) {
+    const el = document.getElementById('clear');
+    if (!isFinite(c)) { el.textContent = ''; return; }
+    worstLow = Math.min(worstLow, c); worstHigh = Math.max(worstHigh, c);
+    const sg = (x) => (x >= 0 ? '+' : '') + x.toFixed(3);
+    el.textContent = 'clearance ' + sg(c) + ' m (min ' + sg(worstLow) + ', max ' + sg(worstHigh) + ')';
+    el.className = c < -0.005 ? 'bad' : (worstLow > 0.02 ? 'hover' : '');
+  }
+  heightEl.addEventListener('input', () => { worstLow = Infinity; worstHigh = -Infinity; scheduleVerdict(); scheduleHint(); });
+  document.getElementById('bob').addEventListener('input', e => { bob = parseFloat(e.target.value); document.getElementById('bobv').textContent = 'x' + bob.toFixed(2); worstLow = Infinity; worstHigh = -Infinity; scheduleVerdict(); });
+
+  // plant feet: per-time pelvis lift from this avatar's own leg geometry, only during source contact
+  const plantEl = document.getElementById('plant');
+  const PLANT_N = 70, CONTACT_THRESHOLD = 0.03;
+  let plantCurve = null;   // array of lifts per sample, or null
+  function plantLift(ts) {
+    if (!plantEl.checked || !plantCurve) return 0;
+    const x = (ts / duration) * PLANT_N;
+    const i = Math.floor(x), u = x - i;
+    const a = plantCurve[Math.min(i, PLANT_N)], b = plantCurve[Math.min(i + 1, PLANT_N)];
+    return a + (b - a) * u;
+  }
+  function computePlant() {
+    const el = document.getElementById('plantv');
+    if (!plantEl.checked) { plantCurve = null; el.textContent = ''; return; }
+    plantCurve = null;
+    // fit the source figure's own up/down amplitude first, so its stance plateaus sit at the minimum
+    const srcSpread = (f) => { srcBob = f; let s1 = 0, s2 = 0; const n = 35;
+      for (let i = 0; i <= n; i++) { update(duration * i / n); const c = lowestOf(srcRoot); s1 += c; s2 += c * c; }
+      const m = s1 / (n + 1); return Math.sqrt(Math.max(0, s2 / (n + 1) - m * m)); };
+    let bestF = 1, bestS = Infinity;
+    for (let f = 0.2; f <= 3.0001; f += 0.1) { const sp = srcSpread(f); if (sp < bestS) { bestS = sp; bestF = f; } }
+    srcBob = bestF;
+    // source contact: the SL figure's lowest point within CONTACT_THRESHOLD of its minimum
+    const src = [], need = [];
+    for (let i = 0; i <= PLANT_N; i++) {
+      const ts = duration * i / PLANT_N;
+      update(ts);
+      src.push(D.skeleton.length ? lowestOf(srcRoot) : -Infinity);
+      need.push(-clearance());
+    }
+    const lo = Math.min(...src);
+    const contact = src.map(v => v - lo <= CONTACT_THRESHOLD);
+    const idx = contact.map((c, i) => c ? i : -1).filter(i => i >= 0);
+    const curve = new Array(PLANT_N + 1).fill(0);
+    if (idx.length) {
+      for (let i = 0; i <= PLANT_N; i++) {
+        if (contact[i]) { curve[i] = need[i]; continue; }
+        // flight: interpolate between surrounding contact samples (wrapping)
+        let prev = -1, next = -1;
+        for (const j of idx) { if (j < i) prev = j; if (j > i && next < 0) next = j; }
+        if (prev < 0) prev = idx[idx.length - 1];
+        if (next < 0) next = idx[0];
+        let t0 = prev, t1 = next;
+        if (prev > i) t0 -= PLANT_N;
+        if (next < i) t1 += PLANT_N;
+        const u = t1 > t0 ? (i - t0) / (t1 - t0) : 0;
+        curve[i] = need[prev] + (need[next] - need[prev]) * u;
+      }
+    }
+    plantCurve = curve;
+    update(t);
+    el.textContent = 'contact ' + idx.length + '/' + (PLANT_N + 1) + ' samples';
+    setBobEnabled(idx.length < PLANT_N + 1);
+  }
+  // up/down only shapes flight phases; with every sample in contact it has no effect
+  const hintEl0 = document.getElementById('hint');
+  hintEl0.dataset.tip = hintEl0.title;
+  function setBobEnabled(on) {
+    for (const id of ['bob', 'usehint']) document.getElementById(id).disabled = !on;
+    hintEl0.title = on ? hintEl0.dataset.tip : 'no effect: every sample is in contact while plant feet is on';
+  }
+  plantEl.addEventListener('change', () => { if (!plantEl.checked) { srcBob = 1.0; setBobEnabled(true); } });
+  {
+  }
+  plantEl.addEventListener('change', () => { computePlant(); worstLow = Infinity; worstHigh = -Infinity; scheduleVerdict(); });
+
+  const liftEl = document.getElementById('lift');
+  liftEl.addEventListener('input', e => { lift = parseFloat(e.target.value); document.getElementById('liftv').textContent = (lift >= 0 ? '+' : '') + lift.toFixed(3) + ' m'; worstLow = Infinity; worstHigh = -Infinity; scheduleVerdict(); });
+  document.getElementById('touch').addEventListener('click', () => {
+    if (!isFinite(lastLow)) return;
+    liftEl.value = (lift - lastLow).toFixed(3); liftEl.dispatchEvent(new Event('input'));
+  });
+  const autoEl = document.getElementById('autoground');
+  function applyAutoState() {
+    const on = autoEl.checked;
+    liftEl.disabled = on; document.getElementById('touch').disabled = on;
+    if (on) scheduleVerdict();
+  }
+  autoEl.addEventListener('change', applyAutoState);
+
+  // whole-sequence check: step through the clip once and report the extremes
+  let worstT = 0, verdictTimer = null, lastLow = Infinity;
+  function sequenceVerdict() {
+    const n = 90; let low = Infinity, high = -Infinity, lowT = 0;
+    for (let i = 0; i <= n; i++) {
+      const ts = duration * i / n;
+      update(ts);
+      const c = clearance();
+      if (c < low) { low = c; lowT = ts; }
+      if (c > high) high = c;
+    }
+    if (autoEl.checked && isFinite(low)) {
+      // a lift is a constant offset of every clearance value: correct in place, no second pass
+      const delta = -low;
+      lift += delta; low += delta; high += delta;
+      liftEl.value = lift.toFixed(3);
+      document.getElementById('liftv').textContent = (lift >= 0 ? '+' : '') + lift.toFixed(3) + ' m';
+      worstLow = Infinity; worstHigh = -Infinity;
+    }
+    update(t);
+    worstT = lowT; lastLow = low;
+    const el = document.getElementById('verdict');
+    const ms = Math.round(lowT * 1000);
+    if (!isFinite(low)) { el.textContent = ''; return; }
+    if (low < -0.005) { el.className = 'bad'; el.textContent = 'THROUGH THE FLOOR by ' + (-low).toFixed(3) + ' m at ' + ms + ' ms'; }
+    else if (low > 0.02) { el.className = 'hover'; el.textContent = 'NEVER TOUCHES the floor: closest ' + low.toFixed(3) + ' m at ' + ms + ' ms'; }
+    else { el.className = ''; el.textContent = 'grounded: lowest ' + low.toFixed(3) + ' m at ' + ms + ' ms, highest ' + high.toFixed(3) + ' m'; }
+  }
+  function scheduleVerdict() { clearTimeout(verdictTimer); verdictTimer = setTimeout(() => { if (plantEl.checked) computePlant(); sequenceVerdict(); }, 150); }
+
+  // best-guess up/down amplitude: the factor that keeps the lowest point steadiest (feet planted)
+  let hintValue = null, hintTimer = null;
+  function clearanceSpread(factor) {
+    const saved = bob; bob = factor;
+    const savedPlant = plantCurve; plantCurve = null;
+    const n = 45; let sum = 0, sum2 = 0;
+    for (let i = 0; i <= n; i++) { update(duration * i / n); const c = clearance(); sum += c; sum2 += c * c; }
+    bob = saved; plantCurve = savedPlant;
+    const mean = sum / (n + 1);
+    return Math.sqrt(Math.max(0, sum2 / (n + 1) - mean * mean));
+  }
+  function computeHint() {
+    const l = seqByClassic['pelvis'];
+    const el = document.getElementById('hint');
+    if (!l || !l.keys.some(k => Math.abs(k[6] - pelvisMeanY) > 1e-4)) { el.textContent = 'no up/down motion to fit'; hintValue = null; update(t); return; }
+    let best = 1, bestS = Infinity;
+    for (let f = 0.2; f <= 3.0001; f += 0.1) { const sp = clearanceSpread(f); if (sp < bestS) { bestS = sp; best = f; } }
+    for (let f = best - 0.1; f <= best + 0.1001; f += 0.02) { if (f < 0) continue; const sp = clearanceSpread(f); if (sp < bestS) { bestS = sp; best = f; } }
+    update(t);
+    hintValue = best;
+    el.textContent = 'guess x' + best.toFixed(2) + ' (feet steadiest, ±' + (bestS * 100).toFixed(1) + ' cm)';
+  }
+  function scheduleHint() { clearTimeout(hintTimer); hintTimer = setTimeout(computeHint, 200); }
+  document.getElementById('usehint').addEventListener('click', () => {
+    if (hintValue === null) return;
+    const el = document.getElementById('bob'); el.value = hintValue.toFixed(2); el.dispatchEvent(new Event('input'));
+  });
+  setTimeout(computeHint, 120);
+  document.getElementById('worst').addEventListener('click', () => { t = worstT; playing = false; document.getElementById('play').textContent = 'Play'; });
+  applyAutoState();
+  setTimeout(sequenceVerdict, 50);
+
+  // --- apply the adjustments: write the .seq from the page -------------------------
+  // adjusted keys per limb: [t_ms, ax, ay, az, angle_deg, tx, ty, tz] with the page settings applied
+  function adjustedLimbs() {
+    const hs = heightScale();
+    return D.seq.limbs.map(l => ({ name: l.name, classic: l.classic, keys: l.keys.map(k => {
+      let tx = k[5] * hs, ty = k[6] * hs, tz = k[7] * hs;
+      if (l.classic === 'pelvis') ty = (pelvisMeanY + (k[6] - pelvisMeanY) * bob) * hs + lift + plantLift(k[0] / 1000);
+      return [k[0], k[1], k[2], k[3], k[4], tx, ty, tz];
+    }) }));
+  }
+  function keyQuat(k) {  // axis-angle -> [w,x,y,z], w >= 0
+    const a = k[4] * Math.PI / 180, n = Math.hypot(k[1], k[2], k[3]) || 1, sn = Math.sin(a / 2) / n;
+    let q = [Math.cos(a / 2), k[1] * sn, k[2] * sn, k[3] * sn];
+    if (q[0] < 0) q = q.map(v => -v);
+    return q;
+  }
+  function settingsComment() {
+    return 'animtool preview: height ' + parseFloat(heightEl.value).toFixed(2) + ' m (translation x' + (D.scale * heightScale()).toFixed(3) + '), up/down x' + bob.toFixed(2) +
+           ', lift ' + lift.toFixed(3) + ' m' + (plantEl.checked ? ', plant feet' : '');
+  }
+  // LifeForms binary: big-endian, 30 fps frames from 1, quaternions per joint, pelvis location blocks x/y/z, facing block
+  function adjustedSeqBinary() {
+    const FPS = 30, limbs = adjustedLimbs();
+    const total = Math.max(2, Math.round(D.seq.duration_ms / 1000 * FPS) + 1);
+    const enc = new TextEncoder();
+    const chunks = []; let size = 0;
+    const push = (buf) => { chunks.push(buf); size += buf.byteLength; };
+    const u32 = (v) => { const b = new DataView(new ArrayBuffer(4)); b.setUint32(0, v); push(b.buffer); };
+    const u16 = (v) => { const b = new DataView(new ArrayBuffer(2)); b.setUint16(0, v); push(b.buffer); };
+    const f32 = (v) => { const b = new DataView(new ArrayBuffer(4)); b.setFloat32(0, v); push(b.buffer); };
+    const str = (t) => { const raw = enc.encode(t + '\0'); u16(raw.length); push(raw.buffer); };
+    u32(0x7F7F7F7A); u16(total); u32(limbs.length); str('pelvis'); str('pelvis');
+    const pelvisFrames = new Map();
+    for (const l of limbs) {
+      const perFrame = new Map();
+      for (const k of l.keys) perFrame.set(Math.min(Math.max(Math.round(k[0] / 1000 * FPS) + 1, 1), total), k);
+      const frames = [...perFrame.keys()].sort((a, b) => a - b);
+      str(l.name); u32(16); u32(frames.length);
+      for (const fr of frames) {
+        const k = perFrame.get(fr), q = keyQuat(k);
+        u32(fr); f32(q[0]); f32(q[1]); f32(q[2]); f32(q[3]);
+        if (l.classic === 'pelvis') pelvisFrames.set(fr, [k[5], k[6], k[7]]);
+      }
+    }
+    if (!pelvisFrames.size) pelvisFrames.set(1, [0, 0, 0]);
+    const pf = [...pelvisFrames.keys()].sort((a, b) => a - b);
+    u32(4);
+    for (let axis = 0; axis < 3; axis++) { u32(4); u32(pf.length); for (const fr of pf) { u32(fr); f32(pelvisFrames.get(fr)[axis]); } }
+    u32(16); u32(1); u32(1); f32(1); f32(0); f32(0); f32(0);
+    const out = new Uint8Array(size); let o = 0;
+    for (const c of chunks) { out.set(new Uint8Array(c), o); o += c.byteLength; }
+    return out;
+  }
+  // DirectX text: xof header, 30 ticks/s, rotation keys w x y z, pelvis position keys; tick 0 keeps its first key
+  function adjustedSeqDx() {
+    const TPS = 30, lines = ['xof 0303txt 0032', '', 'AnimTicksPerSecond {', ' ' + TPS + ';', '}', '', '// ' + settingsComment(), 'AnimationSet ' + (D.title || 'animtool').replace(/[^A-Za-z0-9_]+/g, '_') + ' {'];
+    for (const l of adjustedLimbs()) {
+      const ticks = new Map();
+      for (const k of l.keys) { const t = Math.round(k[0] / 1000 * TPS); if (t === 0 && ticks.has(0)) continue; ticks.set(t, k); }
+      const ts = [...ticks.keys()].sort((a, b) => a - b);
+      lines.push(' Animation {', '  {' + l.name + '}', '  AnimationKey {', '   0;', '   ' + ts.length + ';');
+      ts.forEach((t, i) => { const q = keyQuat(ticks.get(t)); lines.push('   ' + t + ';4;' + q.map(v => v.toFixed(6)).join(',') + (i === ts.length - 1 ? ';;' : ';;,')); });
+      lines.push('  }');
+      if (l.classic === 'pelvis' && l.keys.some(k => Math.hypot(k[5], k[6], k[7]) > 1e-6)) {
+        lines.push('  AnimationKey {', '   2;', '   ' + ts.length + ';');
+        ts.forEach((t, i) => { const k = ticks.get(t); lines.push('   ' + t + ';3;' + [k[5], k[6], k[7]].map(v => v.toFixed(5)).join(',') + (i === ts.length - 1 ? ';;' : ';;,')); });
+        lines.push('  }');
+      }
+      lines.push(' }');
+    }
+    lines.push('}');
+    return lines.join('\r\n') + '\r\n';
+  }
+  function adjustedSeqText() {
+    const hs = heightScale();
+    const f6 = (x) => x.toFixed(6), f4 = (x) => x.toFixed(4);
+    const lines = ['AWSQ Version=1 Limbs=' + D.seq.limbs.length + ' Duration=' + D.seq.duration_ms, '# ' + settingsComment()];
+    for (const l of adjustedLimbs()) {
+      lines.push(l.name + ' frames=' + l.keys.length);
+      for (const k of l.keys) lines.push(k[0] + ' ' + f6(k[1]) + ' ' + f6(k[2]) + ' ' + f6(k[3]) + ' ' + f4(k[4]) + ' ' + f4(k[5]) + ' ' + f4(k[6]) + ' ' + f4(k[7]));
+    }
+    return lines.join('\r\n') + '\r\n';
+  }
+  document.getElementById('download').addEventListener('click', () => {
+    const fmt = document.getElementById('fmt').value;
+    const data = fmt === 'binary' ? adjustedSeqBinary() : (fmt === 'dx' ? adjustedSeqDx() : adjustedSeqText());
+    const blob = new Blob([data], { type: fmt === 'binary' ? 'application/octet-stream' : 'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = (D.title || 'animation').replace(/[^A-Za-z0-9_.-]+/g, '_') + '.seq';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  function commandLine() {
+    const parts = ['animtool convert <source>', '--height ' + parseFloat(heightEl.value).toFixed(2)];
+    if (Math.abs(bob - 1) > 1e-6) parts.push('--bob ' + bob.toFixed(2));
+    if (plantEl.checked) parts.push('--ground contact');
+    else if (autoEl.checked) parts.push('--ground offset');
+    else if (Math.abs(lift) > 1e-6) parts.push('--pelvis-offset ' + lift.toFixed(3));
+    return parts.join(' ') + '   # add --avatar <file> and -o <dir> as used for this preview';
+  }
+  const cmdEl = document.getElementById('cmd');
+  document.getElementById('showcmd').addEventListener('click', () => { cmdEl.textContent = commandLine(); cmdEl.style.display = cmdEl.style.display === 'none' ? 'block' : 'none'; });
+  cmdEl.addEventListener('click', () => { cmdEl.style.display = 'none'; });
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = (now - last) / 1000; last = now;
+    if (playing) { t += dt * speed; if (t > duration) t -= duration; }
+    document.getElementById('scrub').value = Math.round(t / duration * 1000);
+    document.getElementById('time').textContent = String(Math.round(t * 1000)).padStart(5, ' ') + ' / ' + Math.round(duration * 1000) + ' ms';
+    layout();
+    update(t);
+    showClearance(clearance());
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

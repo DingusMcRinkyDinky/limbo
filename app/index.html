@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>animtool</title>
+<link rel="stylesheet" href="vendor/fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <h1>animtool</h1>
+    <p class="tagline">Move animations between Second Life and Active Worlds, and see them on the avatar that will play them.</p>
+
+    <section class="step" id="step-source">
+      <h2>Animation</h2>
+      <label class="drop" id="drop-source">Drop a .anim, .bvh or .seq here, or click to choose<input type="file" id="file-source" accept=".anim,.bvh,.seq,.zip"></label>
+      <div class="file" id="source-file" hidden><span class="badge" id="source-badge"></span><span class="name" id="source-name"></span></div>
+      <div class="meta" id="source-meta"></div>
+    </section>
+
+    <section class="step" id="step-avatar">
+      <h2>Avatar</h2>
+      <div class="inline">
+        <select id="avatar-select"><option value="">Stick figure (no avatar)</option></select>
+        <label class="drop" id="drop-avatar" style="padding:5px 10px">Add .rwx<input type="file" id="file-avatar" accept=".rwx,.zip"></label>
+      </div>
+      <div class="meta" id="avatar-meta">Limb names, size and the floor check come from the avatar.</div>
+    </section>
+
+    <section class="step" id="step-fit">
+      <h2>Fit</h2>
+      <div id="fit-convert">
+        <div class="row"><label for="names">Limb names</label>
+          <select id="names"><option value="auto">auto</option><option value="classic">classic</option><option value="aw_classic">aw_classic</option><option value="cav">cav</option><option value="dx">dx</option></select></div>
+        <div class="row"><label for="ground">Floor</label>
+          <select id="ground"><option value="none">leave as is</option><option value="offset">lift once</option><option value="contact" selected>plant while in contact</option><option value="plant">plant every key</option><option value="fit">fit amplitude, then lift</option></select></div>
+        <label class="check"><input type="checkbox" id="neutral" checked> neutral pose at 0 ms (browsers from 5.1)</label>
+        <button id="convert" class="primary" disabled>Convert</button>
+      </div>
+      <div id="fit-live" hidden>
+        <div class="field"><label for="height">Height <span class="val" id="heightv"></span></label><input id="height" type="range" min="1.0" max="2.6" step="0.05"></div>
+        <div class="field"><label for="bob">Up and down <span class="val" id="bobv">x1.00</span></label><input id="bob" type="range" min="0" max="3" step="0.01" value="1">
+          <div class="inline"><span class="hint" id="hint"></span><button id="usehint">Use guess</button></div></div>
+        <div class="field"><label for="lift">Lift <span class="val" id="liftv">+0.000 m</span></label><input id="lift" type="range" min="-0.5" max="0.5" step="0.005" value="0">
+          <div class="inline"><button id="touch">Touch floor</button></div></div>
+        <label class="check"><input type="checkbox" id="autoground" checked> keep the avatar on the floor</label>
+        <label class="check"><input type="checkbox" id="plant"> plant feet from this avatar's legs <span class="hint" id="plantv"></span></label>
+        <div id="notes"></div>
+      </div>
+    </section>
+
+    <section class="step" id="step-export">
+      <h2>Save</h2>
+      <div class="inline">
+        <select id="fmt"><option value="text">Active Worlds .seq, text</option><option value="binary">Active Worlds .seq, binary</option><option value="dx">Active Worlds .seq, DirectX</option><option value="anim">Second Life .anim</option><option value="bvh">Second Life .bvh</option></select>
+        <button id="save" class="primary" disabled>Save</button>
+      </div>
+      <p class="hint" id="save-hint">Sliders are baked into the file. Saving to Second Life undoes the avatar fit.</p>
+    </section>
+  </aside>
+
+  <main id="stage">
+    <div id="view"></div>
+    <div id="empty"><div><b>Nothing loaded yet.</b><br>Add an animation on the left. The viewer shows the Second Life figure in teal and the Active Worlds result in amber.</div></div>
+    <div id="verdict"></div>
+    <div id="views">
+      <button data-view="front">front</button><button data-view="side">side</button><button data-view="top">top</button><button data-view="feet">feet</button><button data-view="reset">reset</button>
+    </div>
+    <div id="captions"><span class="sl" id="cap-sl"></span><span class="aw" id="cap-aw"></span></div>
+    <div id="transport">
+      <button id="play">Pause</button>
+      <input id="scrub" type="range" min="0" max="1000" step="1" value="0">
+      <span id="time"></span>
+      <label>speed <input id="speed" type="range" min="0.1" max="2" step="0.1" value="1" style="width:70px"><span id="speedv">1.0x</span></label>
+      <label><input id="overlay" type="checkbox"> overlay</label>
+      <label><input id="axes" type="checkbox"> axes</label>
+      <label><input id="bones" type="checkbox"> pivots</label>
+      <span id="clear"></span>
+    </div>
+  </main>
+</div>
+<div id="status"></div>
+<script id="data" type="application/json">null</script>
+<script src="vendor/three.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+# animtool
+
+Converts Second Life animations (`.anim`, `.bvh`) to Active Worlds sequences (`.seq`),
+fits the pelvis motion to the avatar that will play them, and writes an HTML preview
+that shows the Second Life source next to the Active Worlds result.
+
+Status: early. The axis mapping and limb folding are verified against the source
+material and the preview, not yet in-world. See `PLAN.md`.
+
+## Browser app (offline, both directions)
+
+```sh
+.venv/bin/python tools/fetch_vendor.py   # once: downloads Pyodide, three.js and the font into app/vendor (15 MB)
+.venv/bin/python tools/build_app.py      # packs the Python package into app/animtool.zip
+animtool serve                           # opens http://127.0.0.1:8765/ in your browser
+```
+
+The app runs entirely in the browser: the Python package runs as WebAssembly
+through Pyodide, nothing is uploaded anywhere, and once `app/vendor` is in place
+no network is used at all. The local server exists only because browsers refuse to
+load WebAssembly from a bare `file://` page. The same folder can be put on any
+static web host for others to use.
+
+In the app: drop a `.anim`, `.bvh` or `.seq`, pick an avatar (Helmut is bundled,
+or add your own `.rwx`), adjust the fit, and save as Active Worlds `.seq` (text,
+binary or DirectX) or as Second Life `.anim` or `.bvh`. A `.seq` loaded on the
+Active Worlds side can be saved to Second Life, which undoes the avatar fit.
+
+## Setup
+
+```sh
+uv venv .venv && uv pip install -e . pytest
+.venv/bin/python -m pytest -q
+```
+
+## Usage
+
+```sh
+# what is in a file (.anim, .bvh, text or binary .seq, .rwx)
+animtool inspect samples/angry_walk.anim samples/helmut.rwx
+
+# convert for a specific avatar: limb set, size and ground fit come from the .rwx
+animtool convert samples/angry_walk.anim --avatar samples/helmut.rwx -o out --preview --ground plant
+
+# every format (text, binary, DirectX-text in subfolders)
+animtool convert walk.anim --avatar hero.rwx --format all -o out
+
+# no avatar file: stick figure of a given height, or a series of heights
+animtool convert walk.bvh --height 1.6 --ground offset -o out
+animtool convert walk.bvh --heights 1.4:2.2:0.1 -o out
+```
+
+Open `out/<name>.preview.html` in a browser (needs internet access for three.js).
+Drag to orbit, right-drag or shift-drag to pan, wheel to zoom, arrow keys pan,
+PageUp/PageDown zoom, space plays or pauses; the view buttons (front, back, side,
+top, feet, reset) line the camera up quickly. The notes box collapses on click. The height slider rescales the
+translation live; the clearance readout shows how far the lowest point is above
+the floor and turns red when the avatar goes through it.
+
+Ground modes: `none` leaves the pelvis as converted, `offset` lifts the whole
+sequence so the lowest point just touches the floor, `plant` glues the lowest point
+to the floor at every key (right for walks and idles, wrong for jumps), `contact`
+does the same only while the Second Life figure has a foot on the ground and lets
+flight phases keep their arc (the recommended mode), `fit` finds the up/down
+amplitude that keeps the feet steadiest and then lifts.
+
+Why scaling alone is not enough: the pelvis height that keeps a foot on the floor
+is the leg's forward kinematics, which depends on the avatar's thigh, shin and foot
+proportions. `plant` and `contact` derive the pelvis curve from the target avatar's
+own geometry instead of scaling the source curve; the page's "plant feet" box does
+the same live. With "plant feet" on, the up/down factor still shapes flight phases
+(runs, jumps); it is grayed out when the whole sequence is in contact. `--bob 1.3`
+scales the up/down motion by taste; `--guess-source` estimates the leg length the
+animation was made for (walks/idles only). The page checks the whole sequence and
+shows one verdict (through the floor / never touches / grounded) with a button that
+jumps to the lowest moment. The page also guesses the up/down factor that keeps the
+feet steadiest ("use" applies it). "Ground avatar" (on by default) keeps the lift set
+so the lowest point just touches the floor after every change; untick it to set the
+lift by hand or with "touch floor". When the result looks right, "download .seq"
+writes the file straight from the page with height, up/down, lift and the plant
+curve baked into the pelvis, as text AWSQ, LifeForms binary or DirectX text
+(same limb names); "command" shows the
+`animtool convert` flags that reproduce the same settings for a scripted run.
+
+Formats: `text` (AWSQ, AW 3.3+), `binary` (LifeForms, 30 fps, pelvis translation only),
+`dx` (DirectX-text, AW 5.1+ skinned avatars; the first key is always neutral; try
+`--dx-conjugate` if rotations come out mirrored in-world).
+
+Name styles: `auto` (default: `classic` for `.rwx` avatars, `cav` otherwise),
+`classic` (`lfshoulder`), `aw_classic` (`aw_lfshoulder`), `cav` (`aw_shoulderl`),
+`dx` (`aw_shoulder_l`).
+
+Defaults assume an Active Worlds browser from 5.1 on: a neutral key at 0 ms with the
+first pose at 1 ms, CAV names unless the avatar is a classic `.rwx`. For older
+browsers use `--no-neutral-first --names classic`.

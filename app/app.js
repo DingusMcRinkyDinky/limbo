@@ -1,0 +1,439 @@
+/* animtool browser app: viewer (three.js) + converter (the Python package via Pyodide). */
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const PYODIDE_URL = new URL('vendor/pyodide/', location.href).href;
+  const status = (msg, isError) => { const el = $('status'); el.textContent = msg || ''; el.className = isError ? 'error' : ''; };
+
+  // ------------------------------------------------------------------ Python bridge
+  let pyodide = null, web = null, pyLoading = null;
+  async function python() {
+    if (web) return web;
+    if (pyLoading) return pyLoading;
+    pyLoading = (async () => {
+      status('Starting the converter…');
+      if (!window.loadPyodide) {
+        await new Promise((res, rej) => { const s = document.createElement('script'); s.src = PYODIDE_URL + 'pyodide.js'; s.onload = res; s.onerror = () => rej(new Error('vendor/pyodide is missing: run tools/fetch_vendor.py once')); document.head.appendChild(s); });
+      }
+      pyodide = await loadPyodide({ indexURL: PYODIDE_URL });
+      const zip = await fetch('animtool.zip');
+      if (!zip.ok) throw new Error('animtool.zip is missing next to the page (run tools/build_app.py)');
+      pyodide.unpackArchive(await zip.arrayBuffer(), 'zip');
+      pyodide.runPython("import sys; sys.path.insert(0, '.')");
+      web = pyodide.pyimport('animtool.web');
+      status('');
+      return web;
+    })();
+    try { return await pyLoading; } catch (e) { pyLoading = null; status(e.message, true); throw e; }
+  }
+  const toJs = (proxy) => { const v = proxy.toJs({ dict_converter: Object.fromEntries }); if (proxy.destroy) proxy.destroy(); return v; };
+  function pyErr(e) { const m = String(e.message || e); const i = m.lastIndexOf('Error: '); return i >= 0 ? m.slice(i + 7).trim() : m; }
+
+  // ------------------------------------------------------------------ state
+  const S = { source: null, avatarId: '', avatars: {}, D: null, direction: null };
+
+  // ------------------------------------------------------------------ viewer
+  const V = (() => {
+    const view = $('view');
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(window.devicePixelRatio);
+    view.appendChild(renderer.domElement);
+    const scene = new THREE.Scene(); scene.background = new THREE.Color(0x232b38);
+    const camera = new THREE.PerspectiveCamera(40, 1, 0.05, 100);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 0.9));
+    const sun = new THREE.DirectionalLight(0xffffff, 0.7); sun.position.set(2, 4, 3); scene.add(sun);
+    scene.add(new THREE.GridHelper(4, 16, 0x3a4658, 0x2c3645));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.MeshStandardMaterial({ color: 0x2a3341, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
+    floor.rotation.x = -Math.PI / 2; floor.position.y = -0.001; scene.add(floor);
+
+    const orbit = { theta: 0.45, phi: 1.2, r: 4.2, target: new THREE.Vector3(0, 0.95, 0) };
+    function placeCamera() {
+      const t = orbit.target;
+      camera.position.set(t.x + orbit.r * Math.sin(orbit.phi) * Math.sin(orbit.theta), t.y + orbit.r * Math.cos(orbit.phi), t.z + orbit.r * Math.sin(orbit.phi) * Math.cos(orbit.theta));
+      camera.lookAt(t); camera.near = Math.max(0.005, orbit.r * 0.01); camera.updateProjectionMatrix();
+    }
+    function pan(dx, dy) {
+      const h = view.clientHeight || 1, k = 2 * orbit.r * Math.tan(camera.fov * Math.PI / 360) / h;
+      const right = new THREE.Vector3(), up = new THREE.Vector3();
+      camera.matrixWorld.extractBasis(right, up, new THREE.Vector3());
+      orbit.target.addScaledVector(right, -dx * k).addScaledVector(up, dy * k); placeCamera();
+    }
+    function setView(p) {
+      const presets = { front: { theta: 0, phi: 1.45 }, back: { theta: Math.PI, phi: 1.45 }, side: { theta: Math.PI / 2, phi: 1.45 }, top: { theta: 0, phi: 0.05 },
+        feet: { theta: 0.6, phi: 1.5, r: 1.3, target: [0, 0.12, 0] }, reset: { theta: 0.45, phi: 1.2, r: 4.2, target: [0, 0.95, 0] } }[p];
+      if (!presets) return;
+      orbit.theta = presets.theta; orbit.phi = presets.phi; if (presets.r) orbit.r = presets.r; if (presets.target) orbit.target.fromArray(presets.target); placeCamera();
+    }
+    let drag = null;
+    renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
+    renderer.domElement.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, pan: e.shiftKey || e.button === 2 || e.button === 1 }; });
+    window.addEventListener('pointerup', () => { drag = null; });
+    window.addEventListener('pointermove', e => {
+      if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+      if (drag.pan) pan(dx, dy); else { orbit.theta -= dx * 0.008; orbit.phi = Math.min(3.05, Math.max(0.05, orbit.phi - dy * 0.008)); placeCamera(); }
+    });
+    renderer.domElement.addEventListener('wheel', e => { orbit.r = Math.min(30, Math.max(0.1, orbit.r * (1 + e.deltaY * 0.001))); placeCamera(); e.preventDefault(); }, { passive: false });
+    window.addEventListener('keydown', e => {
+      if (['INPUT', 'SELECT', 'BUTTON'].includes(e.target.tagName)) return;
+      const step = 12;
+      if (e.key === 'ArrowLeft') pan(-step, 0); else if (e.key === 'ArrowRight') pan(step, 0); else if (e.key === 'ArrowUp') pan(0, -step); else if (e.key === 'ArrowDown') pan(0, step);
+      else if (e.key === 'PageUp') { orbit.r = Math.max(0.1, orbit.r * 0.9); placeCamera(); } else if (e.key === 'PageDown') { orbit.r = Math.min(30, orbit.r * 1.1); placeCamera(); }
+      else if (e.key === ' ') $('play').click(); else return;
+      e.preventDefault();
+    });
+    document.querySelectorAll('#views button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+    function resize() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+    window.addEventListener('resize', resize); resize(); placeCamera();
+
+    // math: SL axes (x fwd, y left, z up) -> three/AW axes (x left, y up, z fwd)
+    const slVec = (v) => new THREE.Vector3(v[1], v[2], v[0]);
+    const slQuat = (q) => new THREE.Quaternion(q[2], q[3], q[1], q[0]);
+    function sampleRot(keys, t) {
+      if (!keys.length) return new THREE.Quaternion();
+      let i = 0; while (i < keys.length && keys[i][0] <= t) i++;
+      if (i === 0) return slQuat(keys[0].slice(1)); if (i >= keys.length) return slQuat(keys[keys.length - 1].slice(1));
+      const a = keys[i - 1], b = keys[i], u = (t - a[0]) / (b[0] - a[0] || 1); return slQuat(a.slice(1)).slerp(slQuat(b.slice(1)), u);
+    }
+    function samplePos(keys, t) {
+      if (!keys.length) return new THREE.Vector3();
+      let i = 0; while (i < keys.length && keys[i][0] <= t) i++;
+      if (i === 0) return slVec(keys[0].slice(1)); if (i >= keys.length) return slVec(keys[keys.length - 1].slice(1));
+      const a = keys[i - 1], b = keys[i], u = (t - a[0]) / (b[0] - a[0] || 1); return slVec(a.slice(1)).lerp(slVec(b.slice(1)), u);
+    }
+    function sampleSeq(keys, tms) {
+      const q = (k) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(k[1], k[2], k[3]).normalize(), k[4] * Math.PI / 180);
+      const p = (k) => new THREE.Vector3(k[5], k[6], k[7]);
+      let i = 0; while (i < keys.length && keys[i][0] <= tms) i++;
+      if (i === 0) return { q: q(keys[0]), p: p(keys[0]) }; if (i >= keys.length) { const k = keys[keys.length - 1]; return { q: q(k), p: p(k) }; }
+      const a = keys[i - 1], b = keys[i], u = (tms - a[0]) / (b[0] - a[0] || 1); return { q: q(a).slerp(q(b), u), p: p(a).lerp(p(b), u) };
+    }
+    const rowMajorToMatrix4 = (m) => new THREE.Matrix4().set(m[0], m[4], m[8], m[12], m[1], m[5], m[9], m[13], m[2], m[6], m[10], m[14], m[3], m[7], m[11], m[15]);
+
+    // figures
+    let D = null, srcRoot = null, awRoot = null, slNodes = {}, awNodes = {}, seqByClassic = {}, pelvisMeanY = 0, srcPelvisMeanZ = 0, hasAvatar = false, duration = 1;
+    const jointGeom = new THREE.SphereGeometry(0.018, 10, 8);
+    const slMat = new THREE.MeshStandardMaterial({ color: 0x3fb8af, emissive: 0x0f3b38 }), slLine = new THREE.LineBasicMaterial({ color: 0x3fb8af });
+    const awMat = new THREE.MeshStandardMaterial({ color: 0xf2b134, emissive: 0x4a3410 }), awLine = new THREE.LineBasicMaterial({ color: 0xf2b134 });
+    const P = { bob: 1, lift: 0, srcBob: 1, heightScale: 1, plantCurve: null, PLANT_N: 70 };
+    function dispose(root) { if (!root) return; root.traverse(o => { if (o.geometry && o.geometry !== jointGeom) o.geometry.dispose(); }); scene.remove(root); }
+
+    function load(data) {
+      D = data; dispose(srcRoot); dispose(awRoot); slNodes = {}; awNodes = {}; P.plantCurve = null;
+      duration = Math.max(D.source.duration || 0, D.seq.duration_ms / 1000, 0.001);
+      srcRoot = new THREE.Group(); scene.add(srcRoot);
+      for (const b of D.skeleton) {
+        const g = new THREE.Group(); g.userData.rest = slVec(b.pos); g.position.copy(g.userData.rest);
+        (b.parent && slNodes[b.parent] ? slNodes[b.parent] : srcRoot).add(g); slNodes[b.name] = g; g.add(new THREE.Mesh(jointGeom, slMat));
+      }
+      for (const b of D.skeleton) {
+        const g = slNodes[b.name], kids = D.skeleton.filter(c => c.parent === b.name);
+        for (const tgt of (kids.length ? kids.map(c => slVec(c.pos)) : [slVec(b.end)])) g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), tgt]), slLine));
+      }
+      srcRoot.add(Object.assign(new THREE.AxesHelper(0.3), { userData: { isAxes: true } }));
+      srcRoot.visible = !!(D.source && D.source.duration > 0);
+      const tr = D.source.tracks['mPelvis']; srcPelvisMeanZ = (tr && tr.pos.length) ? tr.pos.reduce((a, k) => a + k[3], 0) / tr.pos.length : 0;
+
+      awRoot = new THREE.Group(); scene.add(awRoot);
+      hasAvatar = !!D.avatar;
+      if (D.avatar) {
+        const sg = new THREE.Group(); sg.scale.setScalar(10); awRoot.add(sg); awRoot.userData.scaleGroup = sg;
+        const byId = {};
+        for (const c of D.avatar.clumps) {
+          const g = new THREE.Group(); g.matrixAutoUpdate = false; const rest = rowMajorToMatrix4(c.matrix);
+          g.userData.rest = rest; g.matrix.copy(rest); g.userData.restPos = new THREE.Vector3().setFromMatrixPosition(rest); byId[c.id] = g;
+          (c.parent == null ? sg : byId[c.parent]).add(g);
+          if (c.indices.length) {
+            const geom = new THREE.BufferGeometry(); geom.setAttribute('position', new THREE.Float32BufferAttribute(c.positions, 3)); geom.setIndex(c.indices); geom.computeVertexNormals();
+            const col = c.colors.length ? new THREE.Color(c.colors[0], c.colors[1], c.colors[2]) : new THREE.Color(0.8, 0.8, 0.8);
+            g.add(new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ color: col.getHex() === 0 ? 0x8a8f99 : col, side: THREE.DoubleSide, flatShading: true })));
+          }
+          if (c.classic) { awNodes[c.classic] = g; g.add(Object.assign(new THREE.AxesHelper(0.012), { userData: { isAxes: true, pivot: true } })); }
+        }
+        sg.updateMatrixWorld(true); awRoot.userData.floor = -new THREE.Box3().setFromObject(sg).min.y;
+      } else {
+        const limbOf = {}; for (const [limb, joints] of Object.entries(D.limbMap)) for (const j of joints) limbOf[j] = limb;
+        const present = new Set(D.seq.limbs.map(l => l.classic)); const nodes = {};
+        for (const b of D.skeleton) {
+          const g = new THREE.Group(); g.userData.restPos = slVec(b.pos); g.position.copy(g.userData.restPos);
+          (b.parent && nodes[b.parent] ? nodes[b.parent] : awRoot).add(g); nodes[b.name] = g; g.add(new THREE.Mesh(jointGeom, awMat));
+          const kids = D.skeleton.filter(c => c.parent === b.name);
+          for (const tgt of (kids.length ? kids.map(c => slVec(c.pos)) : [slVec(b.end)])) g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), tgt]), awLine));
+          const limb = limbOf[b.name]; if (limb && present.has(limb) && !awNodes[limb]) awNodes[limb] = g;
+        }
+        awRoot.userData.floor = 0;
+      }
+      awRoot.add(Object.assign(new THREE.AxesHelper(0.3), { userData: { isAxes: true } }));
+      seqByClassic = {}; for (const l of D.seq.limbs) seqByClassic[l.classic] = l;
+      const pl = seqByClassic['pelvis']; pelvisMeanY = (pl && pl.keys.length) ? pl.keys.reduce((a, k) => a + k[6], 0) / pl.keys.length : 0;
+      P.bob = 1; P.lift = 0; P.srcBob = 1; P.heightScale = 1;
+      layout();
+    }
+    function layout() {
+      if (!D) return;
+      const sep = ($('overlay').checked || !srcRoot.visible) ? 0 : 0.7;
+      srcRoot.position.set(-sep, 0, 0); awRoot.position.set(sep, awRoot.userData.floor || 0, 0);
+      const ax = $('axes').checked, bn = $('bones').checked;
+      srcRoot.traverse(o => { if (o.userData.isAxes) o.visible = ax; });
+      awRoot.traverse(o => { if (o.userData.isAxes) o.visible = o.userData.pivot ? bn : ax; });
+    }
+    function plantLift(ts) {
+      if (!P.plantCurve) return 0;
+      const n = P.PLANT_N, x = (ts / duration) * n, i = Math.floor(x), u = x - i;
+      const a = P.plantCurve[Math.min(i, n)], b = P.plantCurve[Math.min(i + 1, n)]; return a + (b - a) * u;
+    }
+    function update(ts) {
+      if (!D) return;
+      for (const b of D.skeleton) {
+        const g = slNodes[b.name], tr = D.source.tracks[b.name];
+        if (!tr) { g.quaternion.identity(); g.position.copy(g.userData.rest); continue; }
+        g.quaternion.copy(sampleRot(tr.rot, ts)); g.position.copy(g.userData.rest);
+        if (tr.pos && tr.pos.length) { const p = samplePos(tr.pos, ts); if (b.name === 'mPelvis') p.y = srcPelvisMeanZ + (p.y - srcPelvisMeanZ) * P.srcBob; g.position.add(p.multiplyScalar(P.heightScale)); }
+      }
+      const tms = ts * 1000, unit = hasAvatar ? 0.1 : 1.0;
+      for (const [classic, g] of Object.entries(awNodes)) {
+        const l = seqByClassic[classic]; if (!l) continue;
+        const s = sampleSeq(l.keys, tms);
+        if (classic === 'pelvis') s.p.y = pelvisMeanY + (s.p.y - pelvisMeanY) * P.bob;
+        s.p.multiplyScalar(unit * P.heightScale);
+        if (classic === 'pelvis') s.p.y += (P.lift + plantLift(ts)) * unit;
+        if (hasAvatar) { g.matrix.copy(new THREE.Matrix4().compose(g.userData.restPos.clone().add(s.p), s.q, new THREE.Vector3(1, 1, 1)).multiply(new THREE.Matrix4().extractRotation(g.userData.rest))); }
+        else { g.quaternion.copy(s.q); g.position.copy(g.userData.restPos).add(s.p); }
+      }
+    }
+    const _v = new THREE.Vector3();
+    function lowestOf(root) {
+      let low = Infinity; root.updateMatrixWorld(true);
+      root.traverse(o => {
+        const a = o.geometry && o.geometry.attributes && o.geometry.attributes.position;
+        if (!a || o.parent === root || o.geometry === jointGeom || o.userData.isAxes) return;
+        if (!(o.isMesh || o.isLine)) return;
+        for (let i = 0; i < a.count; i++) { _v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); if (_v.y < low) low = _v.y; }
+      });
+      return low - root.position.y;
+    }
+    const clearance = () => lowestOf(awRoot) + (awRoot.position.y);  // world y of the lowest point = metres above the floor
+    const srcLowest = () => lowestOf(srcRoot);
+    function render() { renderer.render(scene, camera); }
+    function adjustedLimbs() {
+      const hs = P.heightScale;
+      return D.seq.limbs.map(l => ({ name: l.name, classic: l.classic, keys: l.keys.map(k => {
+        let tx = k[5] * hs, ty = k[6] * hs, tz = k[7] * hs;
+        if (l.classic === 'pelvis') ty = (pelvisMeanY + (k[6] - pelvisMeanY) * P.bob) * hs + P.lift + plantLift(k[0] / 1000);
+        return [k[0], k[1], k[2], k[3], k[4], tx, ty, tz];
+      }) }));
+    }
+    return { P, load, layout, update, render, clearance, srcLowest, adjustedLimbs, get duration() { return duration; }, get D() { return D; },
+             get hasSource() { return !!(D && D.source && D.source.duration > 0); }, get pelvisMoves() { const l = seqByClassic['pelvis']; return !!(l && l.keys.some(k => Math.abs(k[6] - pelvisMeanY) > 1e-4)); } };
+  })();
+
+  // ------------------------------------------------------------------ playback + checks
+  let playing = true, speed = 1, t = 0, last = performance.now();
+  let worstLow = Infinity, worstHigh = -Infinity, lastLow = Infinity, worstT = 0, verdictTimer = null, hintTimer = null, hintValue = null;
+  const sg = (x) => (x >= 0 ? '+' : '') + x.toFixed(3);
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = (now - last) / 1000; last = now;
+    if (!V.D) return;
+    const dur = V.duration;
+    if (playing) { t += dt * speed; if (t > dur) t -= dur; }
+    $('scrub').value = Math.round(t / dur * 1000);
+    $('time').textContent = String(Math.round(t * 1000)).padStart(5, ' ') + ' / ' + Math.round(dur * 1000) + ' ms';
+    V.layout(); V.update(t);
+    const c = V.clearance();
+    if (isFinite(c)) { worstLow = Math.min(worstLow, c); worstHigh = Math.max(worstHigh, c);
+      const el = $('clear'); el.textContent = 'clearance ' + sg(c) + ' m (min ' + sg(worstLow) + ', max ' + sg(worstHigh) + ')'; el.className = c < -0.005 ? 'bad' : ''; }
+    V.render();
+  }
+  requestAnimationFrame(frame);
+  function resetWorst() { worstLow = Infinity; worstHigh = -Infinity; }
+  function sequenceVerdict() {
+    if (!V.D) return;
+    const n = 90, dur = V.duration; let low = Infinity, high = -Infinity, lowT = 0;
+    for (let i = 0; i <= n; i++) { const ts = dur * i / n; V.update(ts); const c = V.clearance(); if (c < low) { low = c; lowT = ts; } if (c > high) high = c; }
+    if ($('autoground').checked && isFinite(low)) { const d = -low; V.P.lift += d; low += d; high += d; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); }
+    V.update(t); worstT = lowT; lastLow = low;
+    const el = $('verdict'), ms = Math.round(lowT * 1000);
+    if (!isFinite(low)) { el.textContent = ''; return; }
+    if (low < -0.005) { el.className = 'bad'; el.textContent = 'Through the floor by ' + (-low).toFixed(3) + ' m at ' + ms + ' ms'; }
+    else if (low > 0.02) { el.className = 'hover'; el.textContent = 'Never touches the floor: closest ' + low.toFixed(3) + ' m at ' + ms + ' ms'; }
+    else { el.className = ''; el.textContent = 'Grounded: lowest ' + low.toFixed(3) + ' m at ' + ms + ' ms, highest ' + high.toFixed(3) + ' m'; }
+  }
+  function scheduleVerdict() { clearTimeout(verdictTimer); verdictTimer = setTimeout(() => { if ($('plant').checked) computePlant(); sequenceVerdict(); }, 150); }
+  function clearanceSpread(factor) {
+    const saved = V.P.bob, savedPlant = V.P.plantCurve; V.P.bob = factor; V.P.plantCurve = null;
+    const n = 45, dur = V.duration; let s1 = 0, s2 = 0;
+    for (let i = 0; i <= n; i++) { V.update(dur * i / n); const c = V.clearance(); s1 += c; s2 += c * c; }
+    V.P.bob = saved; V.P.plantCurve = savedPlant; const m = s1 / (n + 1); return Math.sqrt(Math.max(0, s2 / (n + 1) - m * m));
+  }
+  function computeHint() {
+    const el = $('hint'); if (!V.D) return;
+    if (!V.pelvisMoves) { el.textContent = 'No up and down motion to fit.'; hintValue = null; return; }
+    let best = 1, bestS = Infinity;
+    for (let f = 0.2; f <= 3.0001; f += 0.1) { const s = clearanceSpread(f); if (s < bestS) { bestS = s; best = f; } }
+    for (let f = Math.max(0, best - 0.1); f <= best + 0.1001; f += 0.02) { const s = clearanceSpread(f); if (s < bestS) { bestS = s; best = f; } }
+    V.update(t); hintValue = best; el.textContent = 'Guess x' + best.toFixed(2) + ' keeps the feet steadiest (±' + (bestS * 100).toFixed(1) + ' cm).';
+  }
+  function scheduleHint() { clearTimeout(hintTimer); hintTimer = setTimeout(computeHint, 200); }
+  function computePlant() {
+    const el = $('plantv'); if (!V.D) return;
+    if (!$('plant').checked) { V.P.plantCurve = null; V.P.srcBob = 1; el.textContent = ''; setBobEnabled(true); return; }
+    V.P.plantCurve = null;
+    const n = V.P.PLANT_N, dur = V.duration;
+    const useSrc = V.hasSource;
+    if (useSrc) {  // fit the source figure's own amplitude so its stance plateaus sit at the minimum
+      const spread = (f) => { V.P.srcBob = f; let s1 = 0, s2 = 0; const m = 35; for (let i = 0; i <= m; i++) { V.update(dur * i / m); const c = V.srcLowest(); s1 += c; s2 += c * c; } const mean = s1 / (m + 1); return Math.sqrt(Math.max(0, s2 / (m + 1) - mean * mean)); };
+      let bestF = 1, bestS = Infinity; for (let f = 0.2; f <= 3.0001; f += 0.1) { const s = spread(f); if (s < bestS) { bestS = s; bestF = f; } } V.P.srcBob = bestF;
+    }
+    const ref = [], need = [];
+    for (let i = 0; i <= n; i++) { V.update(dur * i / n); ref.push(useSrc ? V.srcLowest() : V.clearance()); need.push(-V.clearance()); }
+    const lo = Math.min(...ref), contact = ref.map(v => v - lo <= 0.03), idx = contact.map((c, i) => c ? i : -1).filter(i => i >= 0);
+    const curve = new Array(n + 1).fill(0);
+    for (let i = 0; i <= n && idx.length; i++) {
+      if (contact[i]) { curve[i] = need[i]; continue; }
+      let prev = -1, next = -1; for (const j of idx) { if (j < i) prev = j; if (j > i && next < 0) next = j; }
+      if (prev < 0) prev = idx[idx.length - 1]; if (next < 0) next = idx[0];
+      let t0 = prev, t1 = next; if (prev > i) t0 -= n; if (next < i) t1 += n;
+      const u = t1 > t0 ? (i - t0) / (t1 - t0) : 0; curve[i] = need[prev] + (need[next] - need[prev]) * u;
+    }
+    V.P.plantCurve = curve; V.update(t);
+    el.textContent = 'contact ' + idx.length + '/' + (n + 1);
+    setBobEnabled(idx.length < n + 1);
+  }
+  function setBobEnabled(on) { $('bob').disabled = !on; $('usehint').disabled = !on; }
+
+  // ------------------------------------------------------------------ controls
+  $('play').addEventListener('click', () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; });
+  $('scrub').addEventListener('input', e => { t = parseFloat(e.target.value) / 1000 * V.duration; playing = false; $('play').textContent = 'Play'; });
+  $('speed').addEventListener('input', e => { speed = parseFloat(e.target.value); $('speedv').textContent = speed.toFixed(1) + 'x'; });
+  for (const id of ['overlay', 'axes', 'bones']) $(id).addEventListener('change', () => V.layout());
+  const heightEl = $('height');
+  function baseHeight() { return (V.D && (V.D.targetHeight || V.D.sourceHeight)) || 1.76; }
+  heightEl.addEventListener('input', () => { V.P.heightScale = parseFloat(heightEl.value) / baseHeight(); $('heightv').textContent = parseFloat(heightEl.value).toFixed(2) + ' m, translation x' + ((V.D ? V.D.scale : 1) * V.P.heightScale).toFixed(2); resetWorst(); scheduleVerdict(); scheduleHint(); });
+  $('bob').addEventListener('input', e => { V.P.bob = parseFloat(e.target.value); $('bobv').textContent = 'x' + V.P.bob.toFixed(2); resetWorst(); scheduleVerdict(); });
+  $('usehint').addEventListener('click', () => { if (hintValue === null) return; $('bob').value = hintValue.toFixed(2); $('bob').dispatchEvent(new Event('input')); });
+  $('lift').addEventListener('input', e => { V.P.lift = parseFloat(e.target.value); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); scheduleVerdict(); });
+  $('touch').addEventListener('click', () => { if (!isFinite(lastLow)) return; $('lift').value = (V.P.lift - lastLow).toFixed(3); $('lift').dispatchEvent(new Event('input')); });
+  function applyAuto() { const on = $('autoground').checked; $('lift').disabled = on; $('touch').disabled = on; if (on) scheduleVerdict(); }
+  $('autoground').addEventListener('change', applyAuto);
+  $('plant').addEventListener('change', () => { computePlant(); resetWorst(); scheduleVerdict(); });
+
+  // ------------------------------------------------------------------ show a conversion result
+  function show(D) {
+    V.load(D);
+    $('empty').classList.add('hidden');
+    $('fit-live').hidden = false;
+    heightEl.value = baseHeight().toFixed(2); heightEl.dispatchEvent(new Event('input'));
+    $('bob').value = '1'; $('bobv').textContent = 'x1.00'; $('lift').value = '0'; $('liftv').textContent = '+0.000 m'; $('plant').checked = false; $('plantv').textContent = '';
+    $('notes').textContent = (D.notes || []).join('\n');
+    $('cap-sl').textContent = V.hasSource ? 'Second Life source on the default skeleton' : '';
+    $('cap-aw').textContent = D.avatar ? 'Active Worlds result on ' + (S.avatars[S.avatarId] ? S.avatars[S.avatarId].name : 'the avatar') : 'Active Worlds result on a stick figure';
+    $('save').disabled = false; $('step-fit').classList.add('done');
+    t = 0; resetWorst(); applyAuto(); setTimeout(() => { sequenceVerdict(); computeHint(); }, 60);
+  }
+
+  // ------------------------------------------------------------------ files
+  function readFile(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(new Uint8Array(r.result)); r.onerror = rej; r.readAsArrayBuffer(file); }); }
+  function dropzone(labelId, inputId, handler) {
+    const label = $(labelId), input = $(inputId);
+    label.addEventListener('dragover', e => { e.preventDefault(); label.classList.add('over'); });
+    label.addEventListener('dragleave', () => label.classList.remove('over'));
+    label.addEventListener('drop', e => { e.preventDefault(); label.classList.remove('over'); if (e.dataTransfer.files[0]) handler(e.dataTransfer.files[0]); });
+    input.addEventListener('change', () => { if (input.files[0]) handler(input.files[0]); input.value = ''; });
+  }
+  async function loadSource(file) {
+    try {
+      const w = await python(); status('Reading ' + file.name + '…');
+      const info = toJs(w.load_source(file.name, pyodide.toPy(await readFile(file))));
+      S.source = info; S.direction = info.side === 'sl' ? 'sl2aw' : 'aw';
+      $('source-file').hidden = false; $('source-name').textContent = info.name;
+      const badge = $('source-badge'); badge.textContent = info.side === 'sl' ? 'Second Life' : 'Active Worlds'; badge.className = 'badge ' + info.side;
+      $('source-meta').textContent = info.side === 'sl'
+        ? `${(info.duration_ms / 1000).toFixed(2)} s, ${info.joints} joints, ${info.moving} moving${info.loop ? ', looped' : ''}${info.unmapped && info.unmapped.length ? `, ${info.unmapped.length} unknown joints ignored` : ''}`
+        : `${(info.duration_ms / 1000).toFixed(2)} s, ${info.limbs.length} limbs${info.unknown_limbs.length ? ', unknown: ' + info.unknown_limbs.join(', ') : ''}`;
+      $('step-source').classList.add('done'); $('fit-convert').hidden = info.side !== 'sl'; $('convert').disabled = false;
+      $('save-hint').textContent = info.side === 'sl' ? 'Sliders are baked into the file. Saving to Second Life undoes the avatar fit.' : 'Sliders are baked into the file. Saving to Second Life converts this sequence for the default skeleton.';
+      status('');
+      if (info.side === 'aw') await run(); else await run();
+    } catch (e) { status(pyErr(e), true); }
+  }
+  async function loadAvatarFile(file) {
+    try {
+      const w = await python(); status('Reading ' + file.name + '…');
+      const info = toJs(w.load_avatar(file.name, pyodide.toPy(await readFile(file))));
+      S.avatars[info.id] = info;
+      const opt = document.createElement('option'); opt.value = info.id; opt.textContent = info.name + ' (' + info.height_m.toFixed(2) + ' m)'; $('avatar-select').appendChild(opt); $('avatar-select').value = info.id;
+      onAvatarChange(); status('');
+    } catch (e) { status(pyErr(e), true); }
+  }
+  async function loadBundledAvatars() {
+    try {
+      const list = await (await fetch('avatars/index.json')).json();
+      for (const a of list) { const opt = document.createElement('option'); opt.value = 'bundled:' + a.file; opt.textContent = a.label; $('avatar-select').appendChild(opt); }
+      if (list.length) { $('avatar-select').value = 'bundled:' + list[0].file; }
+    } catch (e) { /* no bundled avatars */ }
+  }
+  async function ensureAvatar() {
+    const v = $('avatar-select').value;
+    if (!v) { S.avatarId = ''; return ''; }
+    if (!v.startsWith('bundled:')) { S.avatarId = v; return v; }
+    const file = v.slice(8), key = 'bundled:' + file;
+    if (S.avatars[key]) { S.avatarId = S.avatars[key].id; return S.avatarId; }
+    const w = await python(); status('Loading avatar ' + file + '…');
+    const info = toJs(w.load_avatar(file, pyodide.toPy(new Uint8Array(await (await fetch('avatars/' + file)).arrayBuffer()))));
+    S.avatars[key] = info; S.avatars[info.id] = info; S.avatarId = info.id; status(''); return info.id;
+  }
+  async function onAvatarChange() {
+    try { await ensureAvatar(); } catch (e) { status(pyErr(e), true); return; }
+    const a = S.avatars[S.avatarId];
+    $('avatar-meta').textContent = a ? `${a.height_m.toFixed(2)} m tall, hip ${a.hip_m.toFixed(2)} m, ${a.limbs.length} limbs, ${a.faces} faces` : 'A stick figure of the Second Life skeleton stands in for the avatar.';
+    $('step-avatar').classList.toggle('done', !!a);
+    if (S.source) await run();
+  }
+  async function run() {
+    if (!S.source) return;
+    try {
+      const w = await python(); await ensureAvatar(); status('Converting…');
+      let D;
+      if (S.source.side === 'sl') {
+        const settings = { names: $('names').value, ground: $('ground').value, neutral_first: $('neutral').checked };
+        D = toJs(w.convert_to_aw(S.source.id, S.avatarId || null, pyodide.toPy(settings)));
+      } else {
+        D = toJs(w.show_aw(S.source.id, S.avatarId || null));
+      }
+      show(D); status('');
+    } catch (e) { status(pyErr(e), true); }
+  }
+  dropzone('drop-source', 'file-source', loadSource);
+  dropzone('drop-avatar', 'file-avatar', loadAvatarFile);
+  $('avatar-select').addEventListener('change', onAvatarChange);
+  $('convert').addEventListener('click', run);
+  for (const id of ['names', 'ground', 'neutral']) $(id).addEventListener('change', () => { if (S.source && S.source.side === 'sl') run(); });
+
+  // ------------------------------------------------------------------ save
+  function download(bytes, name, mime) {
+    const blob = new Blob([bytes], { type: mime }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  $('save').addEventListener('click', async () => {
+    if (!V.D) return;
+    const fmt = $('fmt').value, stem = (V.D.title || 'animation').replace(/[^A-Za-z0-9_.-]+/g, '_');
+    const comment = 'animtool: height ' + parseFloat(heightEl.value).toFixed(2) + ' m, up/down x' + V.P.bob.toFixed(2) + ', lift ' + V.P.lift.toFixed(3) + ' m' + ($('plant').checked ? ', plant feet' : '');
+    try {
+      const w = await python(); status('Writing…');
+      const limbs = pyodide.toPy(V.adjustedLimbs());
+      let bytes, name;
+      if (fmt === 'anim' || fmt === 'bvh') {
+        const scale = (V.D.scale || 1) * V.P.heightScale;
+        bytes = toJs(w.export_sl(limbs, V.D.seq.duration_ms, fmt, S.avatarId || null, scale, stem)); name = stem + '.' + fmt;
+      } else {
+        bytes = toJs(w.export_aw(limbs, V.D.seq.duration_ms, fmt, comment, stem)); name = stem + '.seq';
+      }
+      download(bytes, name, fmt === 'binary' || fmt === 'anim' ? 'application/octet-stream' : 'text/plain'); status('Saved ' + name + '.');
+    } catch (e) { status(pyErr(e), true); }
+  });
+
+  // ------------------------------------------------------------------ start
+  loadBundledAvatars().then(() => { $('avatar-meta').textContent = $('avatar-select').value ? 'Loads with the first animation.' : 'A stick figure of the Second Life skeleton stands in for the avatar.'; });
+  const embedded = JSON.parse($('data').textContent || 'null');
+  if (embedded) { S.direction = 'embedded'; show(embedded); $('cap-aw').textContent = embedded.avatar ? 'Active Worlds result on the avatar' : 'Active Worlds result on a stick figure'; }
+})();
