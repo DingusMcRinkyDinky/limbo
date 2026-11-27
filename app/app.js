@@ -3,6 +3,8 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const PYODIDE_URL = new URL('vendor/pyodide/', location.href).href;
+  const BUILD = (document.querySelector('meta[name="limbo-build"]') || {}).content || '';
+  const versioned = (path) => BUILD ? path + '?v=' + BUILD : path;   // the build stamps bundle and data fetches so a cached copy never pairs with a new page
   const status = (msg, isError) => { const el = $('status'); el.textContent = msg || ''; el.className = isError ? 'error' : ''; };
 
   // ------------------------------------------------------------------ Python bridge
@@ -16,7 +18,7 @@
         await new Promise((res, rej) => { const s = document.createElement('script'); s.src = PYODIDE_URL + 'pyodide.js'; s.onload = res; s.onerror = () => rej(new Error('vendor/pyodide is missing: run tools/fetch_vendor.py once')); document.head.appendChild(s); });
       }
       pyodide = await loadPyodide({ indexURL: PYODIDE_URL });
-      const zip = await fetch('limbo.zip');
+      const zip = await fetch(versioned('limbo.zip'));
       if (!zip.ok) throw new Error('limbo.zip is missing next to the page (run tools/build_app.py)');
       pyodide.unpackArchive(await zip.arrayBuffer(), 'zip');
       pyodide.runPython("import sys; sys.path.insert(0, '.')");
@@ -448,7 +450,7 @@
   }
   async function loadBundledAvatars() {
     try {
-      const list = await (await fetch('avatars/index.json')).json();
+      const list = await (await fetch(versioned('avatars/index.json'))).json();
       S.bundledAvatars = list;
       for (const a of list) { const opt = document.createElement('option'); opt.value = 'bundled:' + a.file; opt.textContent = a.label; $('avatar-select').appendChild(opt); }
       if (list.length) { $('avatar-select').value = 'bundled:' + list[0].file; }
@@ -456,7 +458,7 @@
   }
   async function loadBundledSeqs() {
     try {
-      const list = await (await fetch('seqs/index.json')).json();
+      const list = await (await fetch(versioned('seqs/index.json'))).json();
       for (const q of list) { const opt = document.createElement('option'); opt.value = q.file; opt.textContent = q.label; $('seq-select').appendChild(opt); }
     } catch (e) { /* no bundled sequences */ }
   }

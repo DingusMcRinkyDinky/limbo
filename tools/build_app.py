@@ -22,6 +22,7 @@ def main():
     html = index.read_text(encoding="utf-8")
     html = re.sub(r'(href="style\.css)(\?v=[0-9a-f]+)?"', rf'\1?v={stamp}"', html)
     html = re.sub(r'(src="app\.js)(\?v=[0-9a-f]+)?"', rf'\1?v={stamp}"', html)
+    html = re.sub(r'<meta name="limbo-build" content="[0-9a-f]*">', f'<meta name="limbo-build" content="{stamp}">', html)
     index.write_text(html, encoding="utf-8")
     print(OUT, OUT.stat().st_size, "bytes; stamp", stamp)
 
