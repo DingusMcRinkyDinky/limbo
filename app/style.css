@@ -111,8 +111,7 @@ button.small { padding: 2px 9px; font-size: 12px; }
 #floorbar { position: absolute; left: 14px; right: 14px; bottom: 60px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 #sentence { margin: 0 0 2px; padding: 6px 12px; border-radius: var(--radius); background: rgba(27,34,48,.92); color: var(--fg); max-width: 90ch; }
 #sentence b { color: var(--aw); font-weight: 600; }
-#sentence a.jump { color: var(--fg); text-decoration: underline dotted; text-underline-offset: 3px; cursor: pointer; font-variant-numeric: tabular-nums; }
-#sentence a.jump:hover { color: var(--aw); }
+
 #sentence.bad { border-left: 4px solid var(--bad); } #sentence.hover { border-left: 4px solid var(--aw); } #sentence.ok { border-left: 4px solid var(--ok); }
 #captions { display: none; }
 #floorbar[hidden] { display: none; }

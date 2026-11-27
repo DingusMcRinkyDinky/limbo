@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="a3f556a6b1">
+<meta name="limbo-build" content="aa0a8a045a">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=a3f556a6b1">
+<link rel="stylesheet" href="style.css?v=aa0a8a045a">
 </head>
 <body>
 <div id="app">
@@ -71,29 +71,22 @@
     </div>
     <div id="captions"><span class="sl" id="cap-sl"></span><span class="aw" id="cap-aw"></span></div>
     <div id="floorbar" hidden>
-      <p id="sentence"></p>
-      <div class="pillrow">
-        <span class="pilllabel">Part</span>
-        <div class="pills" id="part">
-          <button data-value="either" aria-pressed="true">either foot</button>
-          <button data-value="left" aria-pressed="false">left foot</button>
-          <button data-value="right" aria-pressed="false">right foot</button>
-          <button data-value="all" aria-pressed="false">whole avatar</button>
+      <div class="pillrow"><span class="pilllabel">Floor</span>
+        <div class="pills" id="mode">
+          <button data-value="hand" aria-pressed="true" title="you decide the lift; the sentence helps you look and set it">by hand</button>
+          <button data-value="auto" aria-pressed="false" title="the pelvis is moved so a foot is on the floor whenever it is at its lowest; the lift does not apply; the motion is changed">under the feet, automatically</button>
         </div>
-        <div class="pills" id="extreme">
-          <button data-value="lowest" aria-pressed="true" title="talk about, and scrub to, the moment the part is lowest">lowest</button>
-          <button data-value="highest" aria-pressed="false" title="talk about, and scrub to, the moment the part is highest">highest</button>
-        </div>
-        <div class="pills" id="measure">
-          <button data-value="geometry" aria-pressed="true" title="the lowest vertex of the part right now; a pitched toe counts">geometry</button>
-          <button data-value="joint" aria-pressed="false" title="the ankle joint, kept at the height it has above the floor when the avatar stands at rest; the foot is treated as if flat">joint</button>
-        </div>
-      </div>
-      <div class="pillrow">
-        <button id="setfloor" class="primary">Set floor here</button>
-        <label class="pilltoggle" id="plant-label" title="the pelvis is moved so a foot touches at every moment it is at its lowest in the clip; overrides the lift; changes the motion"><input type="checkbox" id="plant"> keep feet on the floor</label>
         <button id="floorhelp" title="what these words mean">?</button>
       </div>
+      <p class="sentence" id="auto-sentence" hidden>The pelvis follows
+        <select id="a-part" class="word"><option value="either">the feet</option><option value="left">the left foot</option><option value="right">the right foot</option></select>,
+        measured by <b id="a-measure">geometry</b>, so a foot is on the floor at every moment it is at its lowest in the clip. The motion is changed; the lift does not apply.</p>
+      <p class="sentence">Skip to
+        <select id="s-part" class="word"><option value="either">either foot</option><option value="left">the left foot</option><option value="right">the right foot</option><option value="all">the whole avatar</option></select>
+        at its <select id="s-extreme" class="word"><option value="lowest">lowest</option><option value="highest">highest</option></select> point,
+        measured by <select id="s-measure" class="word"><option value="geometry">geometry</option><option value="joint">joint</option></select>.
+        <button id="skip">Skip</button> <button id="setfloor" class="primary">Set floor here</button></p>
+      <p id="result"></p>
       <div id="floorhelp-text" hidden></div>
     </div>
     <div id="transport">
@@ -112,6 +105,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=a3f556a6b1"></script>
+<script src="app.js?v=aa0a8a045a"></script>
 </body>
 </html>
