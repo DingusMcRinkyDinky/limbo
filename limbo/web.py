@@ -14,6 +14,7 @@ from pathlib import Path
 from . import aw_names, ground
 from . import quat as Q
 from .clip import Clip
+from . import armpose
 from .avatar import Avatar, load_avatar_bytes
 from .preview import _clip_json, _seq_json, _skeleton_json, avatar_json
 from .retarget import (DEFAULT_MAP, LIMB_SETS, RetargetOptions, RestPose, rest_pose_from_avatar, retarget,
@@ -208,13 +209,24 @@ def convert_to_aw(source_id: str, avatar_id: str | None, settings=None) -> dict:
     }
 
 
-def show_aw(source_id: str, avatar_id: str | None) -> dict:
-    """An AW sequence as loaded, on the avatar (or a stick figure), no conversion."""
+def show_aw(source_id: str, avatar_id: str | None, made_for: str = "auto") -> dict:
+    """An AW sequence on the avatar (or a stick figure). The only change made: arm limbs
+    are converted when the sequence was made for the other standing pose (arms down vs
+    T-pose). made_for: "auto" (guess), "down", "tpose" or "asis" (no conversion)."""
     src = _sources[source_id]
     if src["side"] != "aw":
         raise ValueError("source is a Second Life animation; use convert_to_aw")
     seq: SeqAnimation = src["seq"]
     model = _avatars[avatar_id]["model"] if avatar_id else None
+    guess, reason = armpose.guess_made_for(seq)
+    used = guess if made_for in (None, "", "auto") else (None if made_for == "asis" else made_for)
+    pivots = model.limb_pivots() if model is not None else None
+    target = armpose.avatar_kind(pivots)
+    changed: list = []
+    if used is not None:
+        seq, changed = armpose.convert(seq, used, pivots)
+    made = {"guess": guess or "asis", "reason": reason, "used": used or "asis", "avatar": target or "none",
+            "changed": len(changed)}
     skel = default_skeleton()
     return {
         "title": src["stem"], "source": {"duration": 0, "loop": True, "tracks": {}, "name": ""},
@@ -222,9 +234,10 @@ def show_aw(source_id: str, avatar_id: str | None) -> dict:
         "avatar": avatar_json(model) if model is not None else None,
         "limbMap": {k: v for k, v in DEFAULT_MAP.items()}, "slToAw": list(SL_TO_AW), "scale": 1.0,
         "sourceHeight": 1.76, "targetHeight": model.height_m() if model is not None else 1.76,
-        "notes": [f"Active Worlds sequence {src['name']}, shown exactly as stored: no conversion, no scaling. "
-                  "The fit controls only move the pelvis on top of it; the rotations stay as in the file."],
-        "names": "as loaded", "limbs": [lb.name for lb in seq.limbs],
+        "notes": [f"Active Worlds sequence {src['name']}, shown as stored apart from the arm conversion below; no scaling. "
+                  "The fit controls only move the pelvis on top of it."]
+                 + ([f"arms converted from {armpose.LABELS[used]} to {armpose.LABELS[target]}: {len(changed)} limbs"] if changed else []),
+        "names": "as loaded", "limbs": [lb.name for lb in seq.limbs], "madeFor": made,
     }
 
 

@@ -605,7 +605,7 @@
     try {
       const w = await python(); status('Reading ' + file.name + '…');
       const info = toJs(w.load_source(file.name, pyodide.toPy(bytes || await readFile(file))));
-      S.source = info; S.direction = info.side === 'sl' ? 'sl2aw' : 'aw';
+      S.source = info; S.direction = info.side === 'sl' ? 'sl2aw' : 'aw'; S.madeFor = 'auto'; $('madefor-line').hidden = true;
       $('source-file').hidden = false; $('source-name').textContent = info.name;
       const badge = $('source-badge'); badge.textContent = info.side === 'sl' ? 'Second Life' : 'Active Worlds'; badge.className = 'badge ' + info.side;
       $('source-meta').textContent = info.side === 'sl'
@@ -685,11 +685,28 @@
         const settings = { names: $('names').value, ground: 'none', neutral_first: $('neutral').checked };
         D = toJs(w.convert_to_aw(S.source.id, S.avatarId || null, pyodide.toPy(settings)));
       } else {
-        D = toJs(w.show_aw(S.source.id, S.avatarId || null));
+        D = toJs(w.show_aw(S.source.id, S.avatarId || null, S.madeFor || 'auto'));
+        showMadeFor(D.madeFor);
       }
       show(D); status('');
     } catch (e) { status(pyErr(e), true); }
   }
+  // which standing pose an Active Worlds sequence was made for: arms down (classic) or T-pose (skinned)
+  const KIND = { down: 'arms-down', tpose: 'T-pose' };
+  function showMadeFor(m) {
+    $('madefor-line').hidden = !m; if (!m) return;
+    $('made-for').value = m.used;
+    const guessed = !S.madeFor || S.madeFor === 'auto';
+    let note = '';
+    if (guessed) note = m.guess === 'asis' ? (m.reason === 'no shoulder limbs' ? ' (no arms in it)' : ' (could not tell)') : ' (guessed)';
+    if (m.used !== 'asis') {
+      if (m.avatar === 'none') note += '. This avatar has no arms to convert.';
+      else if (m.avatar === m.used) note += '. Matches this avatar.';
+      else note += `. Arms converted for this ${KIND[m.avatar]} avatar.`;
+    }
+    $('madefor-note').textContent = note;
+  }
+  $('made-for').addEventListener('change', e => { S.madeFor = e.target.value; run(); });
   dropzone('drop-source', 'file-source', loadSource);
   dropzone('drop-avatar', 'file-avatar', loadAvatarFile);
   $('avatar-select').addEventListener('change', onAvatarChange);

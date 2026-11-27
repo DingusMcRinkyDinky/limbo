@@ -151,3 +151,5 @@ button.small { padding: 2px 9px; font-size: 12px; }
 #empty.hidden { display: none; }
 #empty b { color: var(--fg); font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+.sentence.small { font-size: 12px; margin: 6px 0 0; color: var(--muted, #9aa3b2); }
