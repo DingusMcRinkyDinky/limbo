@@ -42,7 +42,13 @@ Ticking "joints" shows a dot on every limb's joint ("joints only" hides the surf
 Clicking a dot opens a small panel over the view: the limb (and, ticked by default, its
 mirror, with left and right reversed) turns [×0.6] times as far around its average or
 standing pose, then tilted by fixed angles; and moves [×1] times as far around its average
-or standing place, then shifted by fixed centimetres; "show original" flips the view to the unadjusted clip.
+or standing place, then shifted by fixed centimetres. A weight slider under each scale moves the scaling toward
+one end of the limb's main swing (forward or back, left or right; the middle scales evenly).
+While paused, "At this moment" corrects the limb at one moment: smooth (fading out over
+±N ms, ignoring where the keys are) or keyframe (on one of the limb's keys, blending to the
+neighbouring keys, so only that key changes). The selected limb's keys show as taller ticks
+on the timeline, its corrections as diamonds. "show original" flips the view to the
+unadjusted clip.
 Switching to another avatar keeps the adjustments and the cut; a new animation starts clean. Adjusted limbs are listed in the panel,
 drawn in blue, and baked into the saved file.
 

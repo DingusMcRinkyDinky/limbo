@@ -207,3 +207,11 @@ button.small { padding: 2px 9px; font-size: 12px; }
 #lp-nudges button { background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 1px 9px; color: var(--fg); font-size: 12px; cursor: pointer; }
 #lp-nudges button.on { border-color: var(--aw); }
 .lp-group p[hidden], .floatpanel [hidden] { display: none !important; }
+.floatpanel input.num { background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); text-align: right; }
+.floatpanel input.num:focus { outline: none; border-color: var(--aw); }
+.lp-group .weight input[type=range] { width: 160px; background: linear-gradient(var(--muted), var(--muted)) center / 1px 10px no-repeat; }
+.lp-group .wend { color: var(--muted); font-size: 12px; min-width: 6ch; }
+.lp-group .wend:first-of-type { text-align: right; }
+.lp-group h4 select { font-size: 11px; padding: 0 4px; margin-left: 6px; }
+#lp-keynav { margin-left: 8px; font-weight: 400; color: var(--fg); }
+#lp-keynav .linkbtn { padding: 0 6px; text-decoration: none; }
