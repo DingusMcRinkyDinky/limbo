@@ -235,7 +235,7 @@
       });
       return { low, ankle, tilt };
     }
-    P.part = 'either'; P.measure = 'joint'; P.extreme = 'lowest'; P.plantPart = 'either';
+    P.part = 'either'; P.measure = 'joint'; P.extreme = 'lowest'; P.plantPart = 'either'; P.plantMeasure = 'joint';
     let soleOffset = { L: 0, R: 0 };   // ankle height above the foot's lowest vertex at rest
     function restSoleOffsets() {
       const saved = { bob: P.bob, lift: P.lift, plant: P.plantCurve, lock: P.lock };
@@ -299,8 +299,10 @@
   const PART_NAME = { either: 'either foot', left: 'the left foot', right: 'the right foot', all: 'the whole avatar' };
   const FOOT = { L: 'the left foot', R: 'the right foot' };
   function readWords() {
-    V.P.part = $('s-part').value; V.P.extreme = $('s-extreme').value; V.P.plantPart = $('a-part').value;
-    V.P.measure = ($('mode').value === 'geometry' || V.P.part === 'all') ? 'geometry' : 'joint';   // snapping uses the joint
+    V.P.part = $('s-part').value; V.P.extreme = $('s-extreme').value; V.P.plantPart = $('a-part').value; V.P.plantMeasure = $('a-measure').value;
+    const mode = $('mode').value;
+    const base = mode === 'snap' ? V.P.plantMeasure : (mode === 'geometry' ? 'geometry' : 'joint');
+    V.P.measure = V.P.part === 'all' ? 'geometry' : base;
   }
   // which foot is the measured one at this instant (after a clearance() call)
   function footNow() {
@@ -324,8 +326,10 @@
     if (!V.D || !V.D.seq.limbs.length) { $('result').textContent = ''; return; }
     readWords();
     const n = 90, dur = V.duration; let low = Infinity, high = -Infinity, lowT = 0, highT = 0;
-    for (let i = 0; i <= n; i++) { const ts = dur * i / n; V.update(ts); const c = V.clearance(); if (c < low) { low = c; lowT = ts; } if (c > high) { high = c; highT = ts; } }
-    V.update(t); worstT = lowT; bestT = highT; lastLow = low; extremes = { low, high, lowT, highT };
+    const cs = [];
+    for (let i = 0; i <= n; i++) { const ts = dur * i / n; V.update(ts); const c = V.clearance(); cs.push(c); if (c < low - 1e-6) { low = c; lowT = ts; } if (c > high + 1e-6) { high = c; highT = ts; } }
+    const lowTies = cs.filter(c => Math.abs(c - low) < 0.001).length, highTies = cs.filter(c => Math.abs(c - high) < 0.001).length;
+    V.update(t); worstT = lowT; bestT = highT; lastLow = low; extremes = { low, high, lowT, highT, lowTies, highTies };
     renderResult();
   }
   function renderResult() {
@@ -340,7 +344,8 @@
       const f = footNow(); const L = V.last; const g = f === 'L' ? L.L : f === 'R' ? L.R : Math.min(L.L, L.R);
       if (isFinite(g) && g < -0.005) geo = ' Its geometry reaches <b>' + Math.abs(g).toFixed(3) + ' m below the floor</b> here, because the foot is pitched.';
     }
-    const clip = ' Over the clip: lowest ' + rel(low) + ' at ' + ms(lowT) + ', highest ' + rel(high) + ' at ' + ms(highT) + '.';
+    const tie = (k) => (extremes[k] > 3 ? ' (first of ' + extremes[k] + ' equal moments)' : '');
+    const clip = ' Over the clip: lowest ' + rel(low) + ' at ' + ms(lowT) + tie('lowTies') + ', highest ' + rel(high) + ' at ' + ms(highT) + tie('highTies') + '.';
     const auto = isAuto();
     el.innerHTML = here + geo + clip + (auto ? ' Footfalls are being snapped onto the floor.' : '');
     $('here-hint').textContent = auto ? '' : (justSet ? 'lift set to ' + sg(V.P.lift) + ' m' : (Math.abs(c) < 0.0005 ? 'already on the floor here' : 'sets the lift to ' + sg(V.P.lift - c) + ' m'));
@@ -375,7 +380,7 @@
     if (!V.D) return;
     if (!plantOn()) { V.P.plantCurve = null; V.P.srcBob = 1; setBobEnabled(V.pelvisMoves); return; }
     V.P.plantCurve = null;
-    const savedPart = V.P.part; V.P.part = V.P.plantPart;   // plant the foot named in the auto sentence
+    const savedPart = V.P.part, savedMeasure = V.P.measure; V.P.part = V.P.plantPart; V.P.measure = V.P.plantMeasure;   // plant as the snapping sentence says
     const n = V.P.PLANT_N, dur = V.duration;
     const useSrc = V.hasSource;
     if (useSrc) {  // fit the source figure's own amplitude so its stance plateaus sit at the minimum
@@ -393,7 +398,7 @@
       let t0 = prev, t1 = next; if (prev > i) t0 -= n; if (next < i) t1 += n;
       const u = t1 > t0 ? (i - t0) / (t1 - t0) : 0; curve[i] = need[prev] + (need[next] - need[prev]) * u;
     }
-    V.P.plantCurve = curve; V.P.part = savedPart; V.update(t);
+    V.P.plantCurve = curve; V.P.part = savedPart; V.P.measure = savedMeasure; V.update(t);
     setBobEnabled(idx.length < n + 1 && V.pelvisMoves);
   }
   function setBobEnabled(on) { $('bob').disabled = !on; $('usehint').disabled = !on; $('bob').title = on ? '' : 'no effect here: no up-and-down motion, or planting covers the whole clip'; }
@@ -421,7 +426,7 @@
     computePlant(); resetWorst(); scheduleVerdict();
   }
   function applyPart() { readWords(); scheduleVerdict(); }
-  for (const id of ['s-part', 's-extreme', 'a-part']) $(id).addEventListener('change', () => { if (id === 's-part') applyPart(); else { readWords(); if (id === 'a-part') computePlant(); scheduleVerdict(); } });
+  for (const id of ['s-part', 's-extreme', 'a-part', 'a-measure']) $(id).addEventListener('change', () => { if (id === 's-part') applyPart(); else { readWords(); if (id === 'a-part' || id === 'a-measure') computePlant(); scheduleVerdict(); } });
   let wasAuto = false;
   $('mode').addEventListener('change', () => {
     const auto = isAuto();
