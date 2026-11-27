@@ -485,15 +485,15 @@ def _add_convert_args(p, preview_only=False):
     p.add_argument("--source-height", type=float, default=1.76, help="height the SL animation was made for (default 1.76, the default SL skeleton)")
     p.add_argument("--scale", type=float, help="explicit translation scale factor (overrides heights)")
     p.add_argument("--scale-by", choices=["height", "hip"], help="derive the scale from total height or from pelvis height (default: hip when an avatar is given, else height)")
-    p.add_argument("--ground", default="none", choices=["none", "offset", "plant", "contact", "fit"],
-                   help="offset: lift the pelvis so the lowest point just touches the floor; plant: glue the lowest point to the floor at every key; "
+    p.add_argument("--ground", default="none", choices=["none", "offset", "flat", "plant", "contact", "fit"],
+                   help="offset: lift the pelvis so the lowest point just touches the floor; flat: constant lift taken where a foot is flattest; plant: glue the lowest point to the floor at every key; "
                         "contact: plant only while the SL figure has a foot down, flight phases keep their arc (recommended); "
                         "fit: find the vertical-motion scale that keeps the feet steadiest, then lift")
     p.add_argument("--bob", type=float, default=1.0, help="extra scale on the pelvis's up/down motion (taste; 1.0 = as scaled by height)")
     p.add_argument("--guess-source", action="store_true", help="estimate the leg length the animation was made for (walks/idles)")
     p.add_argument("--pelvis-offset", type=float, default=0.0, help="extra vertical pelvis offset in metres, applied before --ground")
-    p.add_argument("--floor-ref", default="stance", choices=["stance", "all"],
-                   help="what touches the floor: stance = body plus the standing foot (a rigid swing foot's toe may dip, default); all = lowest point of anything")
+    p.add_argument("--floor-ref", default="all", choices=["all", "stance", "flat"],
+                   help="what touches the floor: all = lowest point of anything (default); stance = body plus the standing foot (lower ankle); flat = body plus the flatter foot (a rigid swing foot's toe may dip)")
     p.add_argument("--neutral-first", action=argparse.BooleanOptionalAction, default=True,
                    help="identity key at 0 ms and the first pose at 1 ms (5.1+ convention; --no-neutral-first for old browsers)")
     p.add_argument("--child-translation", action="store_true", help="also write translations of non-pelvis limbs")

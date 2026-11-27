@@ -86,7 +86,8 @@ input[type=checkbox] { accent-color: var(--aw); }
 #extremes button { padding: 2px 8px; font-size: 12px; }
 #extremes[hidden] { display: none; }
 .num { display: inline-block; text-align: right; font-weight: 500; color: var(--fg); white-space: pre; }
-#c-now, #c-min, #c-max, #ex-low, #ex-high { width: 7ch; }
+#c-now, #c-min, #c-max, #ex-low, #ex-high, #c-abs { width: 7ch; }
+#c-abs-wrap[hidden] { display: none; }
 #ex-lowt, #ex-hight { width: 5ch; }
 #views { position: absolute; top: 14px; right: 14px; display: flex; gap: 6px; }
 #views button { padding: 4px 9px; background: rgba(27,34,48,.9); }

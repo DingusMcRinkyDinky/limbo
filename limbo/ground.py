@@ -178,6 +178,7 @@ def lowest_points(model: Model, anim: SeqAnimation | None, t_ms: float, trans_sc
     world_pos: list[Vec3] = []
     low = {"body": math.inf, "L": math.inf, "R": math.inf}
     ankle = {"L": math.inf, "R": math.inf}
+    tilt = {"L": math.inf, "R": math.inf}   # |y| of the toe direction: 0 = sole level with the floor
     for i, n in enumerate(model.nodes):
         q_anim, t_anim = pose.get(n.limb, (Q.IDENTITY, (0.0, 0.0, 0.0))) if n.limb else (Q.IDENTITY, (0.0, 0.0, 0.0))
         local_pos = Q.vadd(n.rest_pos, Q.vscale(t_anim, trans_scale))
@@ -193,25 +194,44 @@ def lowest_points(model: Model, anim: SeqAnimation | None, t_ms: float, trans_sc
         key = sides[i] or "body"
         if n.limb in ("lfankle", "rtankle"):
             ankle[sides[i]] = wp[1] - model.floor_y
+            tilt[sides[i]] = abs(Q.rotate(wr, (0.0, 0.0, 1.0))[1])   # toes point along +Z in the file frame
         for p in n.points:
             y = Q.vadd(wp, Q.rotate(wr, p))[1] - model.floor_y
             if y < low[key]:
                 low[key] = y
-    return {"body": low["body"], "L": low["L"], "R": low["R"], "ankleL": ankle["L"], "ankleR": ankle["R"]}
+    return {"body": low["body"], "L": low["L"], "R": low["R"], "ankleL": ankle["L"], "ankleR": ankle["R"],
+            "tiltL": tilt["L"], "tiltR": tilt["R"]}
 
 
 def clearance_at(model: Model, anim: SeqAnimation | None, t_ms: float, reference: str = "stance",
                  trans_scale: float = 1.0) -> tuple[float, float]:
-    """(clearance, swing-foot lowest) at t. reference 'all': lowest point of anything;
-    'stance': body plus the standing foot (the one with the lower ankle), so a rigid
-    swing foot pitching its toe through the floor does not count."""
+    """(clearance, other-foot lowest) at t. reference 'all': lowest point of anything;
+    'stance': body plus the standing foot (the lower ankle); 'flat': body plus the
+    flatter foot (sole closest to level). With 'stance' and 'flat' a rigid swing foot
+    pitching its toe through the floor does not count."""
     lp = lowest_points(model, anim, t_ms, trans_scale)
     feet = [v for v in (lp["L"], lp["R"]) if math.isfinite(v)]
-    if reference == "stance" and len(feet) == 2:
-        stance, swing = ("L", "R") if lp["ankleL"] <= lp["ankleR"] else ("R", "L")
-        return min(lp["body"], lp[stance]), lp[swing]
+    if reference in ("stance", "flat") and len(feet) == 2:
+        if reference == "stance":
+            pick = "L" if lp["ankleL"] <= lp["ankleR"] else "R"
+        else:
+            pick = "L" if lp["tiltL"] <= lp["tiltR"] else "R"
+        other = "R" if pick == "L" else "L"
+        return min(lp["body"], lp[pick]), lp[other]
     allv = min([lp["body"]] + feet)
     return allv, math.inf
+
+
+def flattest_contact(model: Model, anim: SeqAnimation, step_ms: int = 33, trans_scale: float = 1.0) -> tuple[float, int, str]:
+    """(lowest point of that foot, t_ms, side) at the moment a foot is flattest over the clip."""
+    best = (math.inf, 0, "L", math.inf)
+    for t in range(0, anim.duration_ms + 1, step_ms):
+        lp = lowest_points(model, anim, t, trans_scale)
+        for side in ("L", "R"):
+            tilt = lp["tilt" + side]
+            if math.isfinite(tilt) and tilt < best[3]:
+                best = (lp[side], t, side, tilt)
+    return best[0], best[1], best[2]
 
 
 def _world_points(model: Model, anim: SeqAnimation | None, t_ms: float, trans_scale: float = 1.0) -> list[Vec3]:
@@ -257,14 +277,14 @@ class GroundReport:
             s += f"; hovers at least {self.min_clearance:.3f} m"
         if self.fix != "none":
             s += f"; fix '{self.fix}' applied (pelvis lifted {self.applied_offset:+.3f} m)"
-        if self.reference == "stance":
-            s += "; measured against the standing foot"
+        if self.reference in ("stance", "flat"):
+            s += "; measured against the " + ("standing" if self.reference == "stance" else "flatter") + " foot"
             if self.toe_dip > 0.005:
-                s += f" (the swing foot's toe dips {self.toe_dip:.3f} m below, rigid foot)"
+                s += f" (the other foot's toe dips {self.toe_dip:.3f} m below, rigid foot)"
         return s
 
 
-REFERENCE = "stance"   # default floor reference for analyse / apply_fix
+REFERENCE = "all"   # default floor reference for analyse / apply_fix: all | stance | flat
 
 
 def analyse(anim: SeqAnimation, model: Model, step_ms: int = 33, trans_scale: float = 1.0,
@@ -377,6 +397,14 @@ def apply_fix(anim: SeqAnimation, model: Model, mode: str, trans_scale: float = 
             k.trans = (k.trans[0], k.trans[1] + lift, k.trans[2])
         rep = analyse(anim, model, trans_scale=trans_scale)
         rep.fix, rep.applied_offset = "offset", lift + offset
+        return rep
+    if mode == "flat":
+        low, t_flat, side = flattest_contact(model, anim, trans_scale=trans_scale)
+        lift = -low if math.isfinite(low) else 0.0
+        for k in pelvis.keys:
+            k.trans = (k.trans[0], k.trans[1] + lift, k.trans[2])
+        rep = analyse(anim, model, trans_scale=trans_scale)
+        rep.fix, rep.applied_offset = f"flattest foot ({side} at {t_flat} ms)", lift + offset
         return rep
     if mode == "fit":
         f, resid = fit_vertical_scale(anim, model)

@@ -58,11 +58,12 @@ top, feet, reset) line the camera up quickly. The notes box collapses on click. 
 translation live; the clearance readout shows how far the lowest point is above
 the floor and turns red when the avatar goes through it.
 
-`--floor-ref stance|all` chooses what touches the floor (default: the standing
-foot, since rigid feet dip their toes in the swing phase).
+`--floor-ref all|stance|flat` chooses what touches the floor (default: the lowest
+point of anything; the foot rules ignore a rigid swing foot's toe dip).
 
 Ground modes: `none` leaves the pelvis as converted, `offset` lifts the whole
-sequence so the lowest point just touches the floor, `plant` glues the lowest point
+sequence so the lowest point just touches the floor, `flat` lifts by a constant
+taken where a foot is flattest, `plant` glues the lowest point
 to the floor at every key (right for walks and idles, wrong for jumps), `contact`
 does the same only while the Second Life figure has a foot on the ground and lets
 flight phases keep their arc (the recommended mode), `fit` finds the up/down
@@ -79,12 +80,15 @@ animation was made for (walks/idles only). The page checks the whole sequence an
 shows one verdict (through the floor / never touches / grounded) and the two
 extremes, the deepest and the highest moment, each with a button that jumps there. The page also guesses the bounce scale that keeps the
 feet steadiest ("Use guess" applies it). "Floor fit" chooses what is adjusted: off
-(lift by hand), keep on the floor (one constant lift so the lowest point touches),
-ground the first frame (constant lift from frame 0, for clips that start standing),
-or plant the feet (pelvis height from this avatar's legs whenever a foot is down).
-"Measure against" chooses what counts as touching: the standing foot (default; a
-rigid swing foot pitching its toe through the floor is reported but not counted) or
-the lowest point of anything. When the result looks right, "download .seq"
+(default, lift by hand), keep on the floor (one constant lift so the lowest point
+touches), ground the first frame (constant lift from frame 0, for clips that start
+standing), ground the flattest foot (constant lift taken where a foot's sole is
+closest to level, the nearest thing a rigid foot has to real contact), or plant the
+feet (pelvis height from this avatar's legs whenever a foot is down). "Measure
+against" chooses what counts as touching: the lowest point of anything (default,
+what you see), the standing foot (lower ankle) or the flatter foot; with a foot
+rule the other foot's toe dip is reported, not counted, and the live line also
+shows the absolute lowest point. When the result looks right, "download .seq"
 writes the file straight from the page with height, up/down, lift and the plant
 curve baked into the pelvis, as text AWSQ, LifeForms binary or DirectX text
 (same limb names); "command" shows the

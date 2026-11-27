@@ -127,7 +127,7 @@ def forget(id_: str) -> None:
 def _settings(s: dict | None) -> dict:
     d = {"names": "auto", "scale_by": None, "source_height": 1.76, "height": None, "scale": None,
          "ground": "none", "bob": 1.0, "pelvis_offset": 0.0, "neutral_first": True, "limbs": None,
-         "child_translation": False, "loop_trim": True, "rest_fix": True, "floor_ref": "stance"}
+         "child_translation": False, "loop_trim": True, "rest_fix": True, "floor_ref": "all"}
     if s:
         try:
             s = s.to_py()

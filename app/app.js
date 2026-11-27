@@ -216,30 +216,36 @@
       return low - root.position.y;
     }
     // lowest world y of the body without feet, of each foot, and the ankle pivots
+    const _toe = new THREE.Vector3();
     function lowestGroups() {
-      const low = { body: Infinity, L: Infinity, R: Infinity }, ankle = { L: Infinity, R: Infinity };
+      const low = { body: Infinity, L: Infinity, R: Infinity }, ankle = { L: Infinity, R: Infinity }, tilt = { L: Infinity, R: Infinity };
       awRoot.updateMatrixWorld(true);
       awRoot.traverse(o => {
         const side = o.userData.foot;
-        if (side && (o === awNodes['lfankle'] || o === awNodes['rtankle'])) { ankle[side] = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).y; }
+        if (side && (o === awNodes['lfankle'] || o === awNodes['rtankle'])) {
+          ankle[side] = new THREE.Vector3().setFromMatrixPosition(o.matrixWorld).y;
+          _toe.set(0, 0, 1).transformDirection(o.matrixWorld); tilt[side] = Math.abs(_toe.y);   // toes along +Z in the file frame; 0 = sole level
+        }
         const a = o.geometry && o.geometry.attributes && o.geometry.attributes.position;
         if (!a || o.parent === awRoot || o.geometry === jointGeom || o.userData.isAxes || !(o.isMesh || o.isLine)) return;
         const key = side || 'body';
         for (let i = 0; i < a.count; i++) { _v.fromBufferAttribute(a, i).applyMatrix4(o.matrixWorld); if (_v.y < low[key]) low[key] = _v.y; }
       });
-      return { low, ankle };
+      return { low, ankle, tilt };
     }
-    P.reference = 'stance';
-    let lastSwing = Infinity;
+    P.reference = 'all';
+    let lastSwing = Infinity, lastAbs = Infinity, lastTilt = Infinity, lastFlatLow = Infinity;
     function clearance() {   // metres above the floor of whatever the reference says touches it
-      const { low, ankle } = lowestGroups();
-      if (P.reference === 'stance' && isFinite(low.L) && isFinite(low.R)) {
-        const stance = ankle.L <= ankle.R ? 'L' : 'R', swing = stance === 'L' ? 'R' : 'L';
-        lastSwing = low[swing];
-        return Math.min(low.body, low[stance]);
+      const { low, ankle, tilt } = lowestGroups();
+      lastAbs = Math.min(low.body, low.L, low.R);
+      const flat = tilt.L <= tilt.R ? 'L' : 'R'; lastTilt = tilt[flat]; lastFlatLow = low[flat];
+      if ((P.reference === 'stance' || P.reference === 'flat') && isFinite(low.L) && isFinite(low.R)) {
+        const pick = P.reference === 'stance' ? (ankle.L <= ankle.R ? 'L' : 'R') : flat, other = pick === 'L' ? 'R' : 'L';
+        lastSwing = low[other];
+        return Math.min(low.body, low[pick]);
       }
       lastSwing = Infinity;
-      return Math.min(low.body, low.L, low.R);
+      return lastAbs;
     }
     const srcLowest = () => lowestOf(srcRoot);
     function render() { renderer.render(scene, camera); }
@@ -251,7 +257,7 @@
         return [k[0], k[1], k[2], k[3], k[4], tx, ty, tz];
       }) }));
     }
-    return { P, load, layout, update, render, clearance, srcLowest, adjustedLimbs, get lastSwing() { return lastSwing; }, get duration() { return duration; }, get D() { return D; },
+    return { P, load, layout, update, render, clearance, srcLowest, adjustedLimbs, get lastSwing() { return lastSwing; }, get lastAbs() { return lastAbs; }, get lastTilt() { return lastTilt; }, get lastFlatLow() { return lastFlatLow; }, get duration() { return duration; }, get D() { return D; },
              get hasSource() { return !!(D && D.source && D.source.duration > 0); }, get pelvisMoves() { const l = seqByClassic['pelvis']; return !!(l && l.keys.some(k => Math.abs(k[6] - pelvisMeanY) > 1e-4)); } };
   })();
 
@@ -271,6 +277,7 @@
     const c = V.clearance();
     if (isFinite(c)) { worstLow = Math.min(worstLow, c); worstHigh = Math.max(worstHigh, c);
       $('c-now').textContent = sg(c); $('c-min').textContent = sg(worstLow); $('c-max').textContent = sg(worstHigh);
+      const foot = V.P.reference !== 'all'; $('c-abs-wrap').hidden = !foot; if (foot) $('c-abs').textContent = sg(V.lastAbs);
       $('clear').className = 'ready' + (c < -0.005 ? ' bad' : ''); }
     V.render();
   }
@@ -281,15 +288,21 @@
   const plantOn = () => fitMode() === 'plant';
   function sequenceVerdict() {
     if (!V.D || !V.D.seq.limbs.length) { $('verdict').textContent = ''; return; }
-    const n = 90, dur = V.duration; let low = Infinity, high = -Infinity, lowT = 0, highT = 0, dip = 0;
-    for (let i = 0; i <= n; i++) { const ts = dur * i / n; V.update(ts); const c = V.clearance(); if (c < low) { low = c; lowT = ts; } if (c > high) { high = c; highT = ts; } if (isFinite(V.lastSwing)) dip = Math.max(dip, -V.lastSwing); }
+    const n = 90, dur = V.duration; let low = Infinity, high = -Infinity, lowT = 0, highT = 0, dip = 0, flatTilt = Infinity, flatLow = Infinity, flatT = 0;
+    for (let i = 0; i <= n; i++) {
+      const ts = dur * i / n; V.update(ts); const c = V.clearance();
+      if (c < low) { low = c; lowT = ts; } if (c > high) { high = c; highT = ts; }
+      if (isFinite(V.lastSwing)) dip = Math.max(dip, -V.lastSwing);
+      if (V.lastTilt < flatTilt) { flatTilt = V.lastTilt; flatLow = V.lastFlatLow; flatT = ts; }
+    }
     const mode = fitMode();
+    if (mode === 'flat' && isFinite(flatLow)) { const d = -flatLow; V.P.lift += d; low += d; high += d; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); $('fitmode-hint').textContent = FIT_HINTS.flat + ' Flattest at ' + Math.round(flatT * 1000) + ' ms.'; }
     if (mode === 'floor' && isFinite(low)) { const d = -low; V.P.lift += d; low += d; high += d; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); }
     if (mode === 'first') { V.update(0); const c0 = V.clearance(); if (isFinite(c0)) { const d = -c0; V.P.lift += d; low += d; high += d; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); } }
     V.update(t); worstT = lowT; bestT = highT; lastLow = low;
     const el = $('verdict'), ms = Math.round(lowT * 1000);
     if (!isFinite(low)) { el.textContent = ''; $('extremes').hidden = true; return; }
-    const ref = V.P.reference === 'stance' ? ' (standing foot' + (dip > 0.005 ? '; swing-foot toe dips ' + dip.toFixed(3) + ' m' : '') + ')' : '';
+    const ref = V.P.reference !== 'all' ? ' (' + (V.P.reference === 'stance' ? 'standing' : 'flatter') + ' foot' + (dip > 0.005 ? '; the other foot dips ' + dip.toFixed(3) + ' m' : '') + ')' : '';
     if (low < -0.005) { el.className = 'bad'; el.textContent = 'Through the floor by ' + (-low).toFixed(3) + ' m at ' + ms + ' ms' + ref; }
     else if (low > 0.02) { el.className = 'hover'; el.textContent = 'Never touches the floor: closest ' + low.toFixed(3) + ' m at ' + ms + ' ms' + ref; }
     else { el.className = ''; el.textContent = 'Grounded over the whole clip' + ref; }
@@ -362,14 +375,16 @@
     off: 'Nothing is adjusted; set the lift yourself.',
     floor: 'Sets the lift so the lowest point of the clip just touches the floor. One constant for the whole clip; the motion itself is unchanged.',
     first: 'Sets the lift so the first frame stands on the floor, and keeps that constant for the rest. For clips that start standing.',
+    flat: 'Finds the moment a foot is flattest (sole level with the floor), sets the lift so that foot touches there, and keeps that constant. A rigid foot is closest to real contact when it is flat.',
     plant: 'Recomputes the pelvis height from this avatar\'s own legs whenever a foot is down, so feet neither sink nor hover when proportions differ. Changes the motion.',
   };
   const REF_HINTS = {
+    all: 'The lowest point of anything, toes included: what you see.',
     stance: 'The standing foot (the lower ankle) and the rest of the body. A rigid swing foot pitching its toe into the floor is reported but not counted.',
-    all: 'The lowest point of anything, toes included.',
+    flat: 'Whichever foot is closest to level, and the rest of the body. Ignores a pitched foot the same way.',
   };
   function applyAuto() {
-    const mode = fitMode(); const auto = mode === 'floor' || mode === 'first';
+    const mode = fitMode(); const auto = mode === 'floor' || mode === 'first' || mode === 'flat';
     $('lift').disabled = auto; $('touch').disabled = auto;
     $('fitmode-hint').textContent = FIT_HINTS[mode]; $('floorref-hint').textContent = REF_HINTS[$('floorref').value];
     computePlant(); resetWorst(); scheduleVerdict();
@@ -387,7 +402,7 @@
     $('fit-live').hidden = false;
     heightEl.value = baseHeight().toFixed(2); heightEl.dispatchEvent(new Event('input'));
     $('bob').value = '1'; $('bobv').textContent = 'x1.00'; $('lift').value = '0'; $('liftv').textContent = '+0.000 m'; $('plantv').textContent = '';
-    if (fitMode() === 'plant') $('fitmode').value = 'floor';
+    if (fitMode() === 'plant') $('fitmode').value = 'off';
     $('notes').textContent = (D.notes || []).join('\n');
     $('cap-sl').textContent = V.hasSource ? 'Second Life source on the default skeleton' : '';
     $('overlay').disabled = !V.hasSource; $('overlay-label').classList.toggle('off', !V.hasSource);
