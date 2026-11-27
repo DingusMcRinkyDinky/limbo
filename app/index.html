@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=90bb031458">
+<link rel="stylesheet" href="style.css?v=b7b72222e6">
 </head>
 <body>
 <div id="app">
@@ -19,6 +19,7 @@
         <label class="drop" id="drop-source">Add .anim, .bvh or .seq<input type="file" id="file-source" accept=".anim,.bvh,.seq,.zip"></label>
         <select id="seq-select" title="free sequences that ship with Active Worlds"><option value="">Official sequences…</option></select>
       </div>
+      <p class="drophint">You can also drop a file on the button.</p>
       <div class="file" id="source-file" hidden><span class="badge" id="source-badge"></span><span class="name" id="source-name"></span></div>
       <div class="meta" id="source-meta"></div>
     </section>
@@ -27,7 +28,7 @@
       <h2>Avatar</h2>
       <div class="inline">
         <select id="avatar-select"><option value="">Stick figure (no avatar)</option></select>
-        <label class="drop" id="drop-avatar" style="padding:5px 10px">Add .rwx<input type="file" id="file-avatar" accept=".rwx,.zip"></label>
+        <label class="drop" id="drop-avatar">Add .rwx<input type="file" id="file-avatar" accept=".rwx,.zip"></label>
       </div>
       <div class="meta" id="avatar-meta">Limb names, size and the floor check come from the avatar.</div>
     </section>
@@ -87,6 +88,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=90bb031458"></script>
+<script src="app.js?v=b7b72222e6"></script>
 </body>
 </html>
