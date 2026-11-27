@@ -235,7 +235,7 @@
       });
       return { low, ankle, tilt };
     }
-    P.part = 'either'; P.measure = 'joint'; P.extreme = 'lowest'; P.plantPart = 'either'; P.plantMeasure = 'joint';
+    P.part = 'either'; P.measure = 'joint'; P.extreme = 'lowest'; P.plantPart = 'either'; P.plantMeasure = 'joint'; P.plantThreshold = 0.03;
     let soleOffset = { L: 0, R: 0 };   // ankle height above the foot's lowest vertex at rest
     function restSoleOffsets() {
       const saved = { bob: P.bob, lift: P.lift, plant: P.plantCurve, lock: P.lock };
@@ -300,9 +300,9 @@
   const FOOT = { L: 'the left foot', R: 'the right foot' };
   function readWords() {
     V.P.part = $('s-part').value; V.P.extreme = $('s-extreme').value; V.P.plantPart = $('a-part').value; V.P.plantMeasure = $('a-measure').value;
-    const mode = $('mode').value;
-    const base = mode === 'snap' ? V.P.plantMeasure : (mode === 'geometry' ? 'geometry' : 'joint');
-    V.P.measure = V.P.part === 'all' ? 'geometry' : base;
+    V.P.plantThreshold = Math.max(0, parseFloat($('a-threshold').value) || 0) / 100;
+    V.P.measure = V.P.part === 'all' ? 'geometry' : $('s-measure').value;   // Skip measures as its own sentence says
+    $('s-measure').disabled = V.P.part === 'all';
   }
   // which foot is the measured one at this instant (after a clearance() call)
   function footNow() {
@@ -348,7 +348,9 @@
     const clip = ' Over the clip: lowest ' + rel(low) + ' at ' + ms(lowT) + tie('lowTies') + ', highest ' + rel(high) + ' at ' + ms(highT) + tie('highTies') + '.';
     const auto = isAuto();
     el.innerHTML = here + geo + clip + (auto ? ' Footfalls are being snapped onto the floor.' : '');
-    $('here-hint').textContent = auto ? '' : (justSet ? 'lift set to ' + sg(V.P.lift) + ' m' : (Math.abs(c) < 0.0005 ? 'already on the floor here' : 'sets the lift to ' + sg(V.P.lift - c) + ' m'));
+    let ch = c;
+    if (!auto && V.P.part !== 'all') { const saved = V.P.measure; V.P.measure = $('mode').value === 'geometry' ? 'geometry' : 'joint'; V.update(t); ch = V.clearance(); V.P.measure = saved; V.update(t); }
+    $('here-hint').textContent = auto ? '' : (justSet ? 'lift set to ' + sg(V.P.lift) + ' m' : (Math.abs(ch) < 0.0005 ? 'already on the floor here' : 'sets the lift to ' + sg(V.P.lift - ch) + ' m'));
     el.className = low < -0.005 ? 'bad' : (low > 0.02 ? 'hover' : 'ok');
     el.querySelectorAll('a.jump').forEach(a => a.addEventListener('click', () => jumpTo(parseFloat(a.dataset.t))));
     $('setfloor').title = 'put ' + subj.replace(/<\/?b>/g, '') + ' on ' + refName() + ' at ' + Math.round(t * 1000) + ' ms';
@@ -389,7 +391,8 @@
     }
     const ref = [], need = [];
     for (let i = 0; i <= n; i++) { V.update(dur * i / n); ref.push(useSrc ? V.srcLowest() : V.clearance()); need.push(-V.clearance()); }
-    const lo = Math.min(...ref), contact = ref.map(v => v - lo <= 0.03), idx = contact.map((c, i) => c ? i : -1).filter(i => i >= 0);
+    const thr = isFinite(V.P.plantThreshold) ? V.P.plantThreshold : 0.03;
+    const lo = Math.min(...ref), contact = ref.map(v => v - lo <= thr), idx = contact.map((c, i) => c ? i : -1).filter(i => i >= 0);
     const curve = new Array(n + 1).fill(0);
     for (let i = 0; i <= n && idx.length; i++) {
       if (contact[i]) { curve[i] = need[i]; continue; }
@@ -426,7 +429,7 @@
     computePlant(); resetWorst(); scheduleVerdict();
   }
   function applyPart() { readWords(); scheduleVerdict(); }
-  for (const id of ['s-part', 's-extreme', 'a-part', 'a-measure']) $(id).addEventListener('change', () => { if (id === 's-part') applyPart(); else { readWords(); if (id === 'a-part' || id === 'a-measure') computePlant(); scheduleVerdict(); } });
+  for (const id of ['s-part', 's-extreme', 's-measure', 'a-part', 'a-measure', 'a-threshold']) $(id).addEventListener('change', () => { if (id === 's-part') applyPart(); else { readWords(); if (id.startsWith('a-')) computePlant(); scheduleVerdict(); } });
   let wasAuto = false;
   $('mode').addEventListener('change', () => {
     const auto = isAuto();
@@ -436,11 +439,12 @@
   });
   $('skip').addEventListener('click', () => { readWords(); sequenceVerdict(); jumpTo(V.P.extreme === 'lowest' ? extremes.lowT : extremes.highT); renderResult(); });
   $('setfloor').addEventListener('click', () => {
-    readWords(); V.update(t); const c = V.clearance(); if (!isFinite(c)) return;
+    readWords(); const saved = V.P.measure; if (V.P.part !== 'all') V.P.measure = $('mode').value === 'geometry' ? 'geometry' : 'joint';
+    V.update(t); const c = V.clearance(); V.P.measure = saved; if (!isFinite(c)) return;
     V.P.lift -= c; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; justSet = true; resetWorst(); scheduleVerdict();
   });
   $('skip').addEventListener('click', () => { justSet = false; });
-  for (const id of ['s-part', 's-extreme', 'mode', 'lift']) $(id).addEventListener(id === 'lift' ? 'input' : 'change', () => { justSet = false; });
+  for (const id of ['s-part', 's-extreme', 's-measure', 'mode', 'lift']) $(id).addEventListener(id === 'lift' ? 'input' : 'change', () => { justSet = false; });
   $('scrub').addEventListener('change', () => { justSet = false; renderResult(); });
 
 

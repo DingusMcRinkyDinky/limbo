@@ -84,14 +84,15 @@ feet steadiest ("Use guess" applies it). The floor is set in the viewport by two
 above the floor when the avatar stands at rest (the foot as if flat, so a pitched toe
 may still dip and the result line says so); by geometry puts the lowest vertex on the
 floor (a pitched toe counts); "here" does it at the current moment and a note beside
-it says what the lift will become. By snapping footfalls: each footfall (a foot within
-3 cm of its lowest in the clip) of either foot, the left foot or the right foot is
-snapped onto the floor by its joint, and between footfalls the snap fades from one to
-the next; the lift does not apply and "here" is grayed. "Skip to [either foot | the
-left foot | the right foot | the whole avatar] at its [lowest | highest] point now"
-scrubs there and pauses; a result line says what you are looking at, naming the foot
-that is actually lowest, with the clip's extremes as links. Changing a word changes
-nothing by itself. A clip whose pelvis travels steadily in
+it says what the lift will become. By snapping footfalls: "Each footfall of [either
+foot | the left foot | the right foot] is snapped onto the floor by its [joint |
+geometry] if it comes within [3] cm of its lowest point in the clip; between footfalls
+the snap fades from one to the next"; the lift does not apply and "here" is grayed.
+"Skip to [either foot | the left foot | the right foot | the whole avatar] at its
+[lowest | highest] point, measured by [joint | geometry], now" scrubs there and
+pauses, always, whatever the floor mode; a result line says what you are looking at,
+naming the foot that is actually lowest, with the clip's extremes as links. Changing
+a word changes nothing by itself. A clip whose pelvis travels steadily in
 one direction is locked in place on load. When the result looks right, "download .seq"
 writes the file straight from the page with height, up/down, lift and the plant
 curve baked into the pelvis, as text AWSQ, LifeForms binary or DirectX text
