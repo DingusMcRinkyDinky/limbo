@@ -76,8 +76,8 @@ the same live. With "plant feet" on, the up/down factor still shapes flight phas
 (runs, jumps); it is grayed out when the whole sequence is in contact. `--bob 1.3`
 scales the up/down motion by taste; `--guess-source` estimates the leg length the
 animation was made for (walks/idles only). The page checks the whole sequence and
-shows one verdict (through the floor / never touches / grounded) with a button that
-jumps to the lowest moment. The page also guesses the bounce scale that keeps the
+shows one verdict (through the floor / never touches / grounded) and the two
+extremes, the deepest and the highest moment, each with a button that jumps there. The page also guesses the bounce scale that keeps the
 feet steadiest ("Use guess" applies it). "Floor fit" chooses what is adjusted: off
 (lift by hand), keep on the floor (one constant lift so the lowest point touches),
 ground the first frame (constant lift from frame 0, for clips that start standing),

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=7369c3820a">
+<link rel="stylesheet" href="style.css?v=c39ab6412e">
 </head>
 <body>
 <div id="app">
@@ -84,6 +84,10 @@
     <div id="view"></div>
     <div id="empty"><div><b>Nothing loaded yet.</b><br>Add an animation on the left. The viewer shows the Second Life figure in teal and the Active Worlds result in amber.</div></div>
     <div id="verdict"></div>
+    <div id="extremes" hidden>
+      <span>Deepest <b id="ex-low" class="num"></b> at <b id="ex-lowt" class="num"></b> ms <button id="go-low">go there</button></span>
+      <span>Highest <b id="ex-high" class="num"></b> at <b id="ex-hight" class="num"></b> ms <button id="go-high">go there</button></span>
+    </div>
     <div id="views">
       <button data-view="front">front</button><button data-view="side">side</button><button data-view="top">top</button><button data-view="feet">feet</button><button data-view="reset">reset</button>
     </div>
@@ -98,13 +102,13 @@
       <label><input id="bones" type="checkbox"> pivots</label>
       <label title="turn the avatar half a turn, if a file follows the other convention"><input id="turn" type="checkbox"> turn 180°</label>
       <label title="drop the sideways and forward pelvis travel so the avatar stays on the spot"><input id="lock" type="checkbox"> lock in place</label>
-      <span id="clear"></span>
+      <span id="clear">clearance <b class="num" id="c-now"></b> m (min <b class="num" id="c-min"></b>, max <b class="num" id="c-max"></b>)</span>
     </div>
   </main>
 </div>
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=7369c3820a"></script>
+<script src="app.js?v=c39ab6412e"></script>
 </body>
 </html>

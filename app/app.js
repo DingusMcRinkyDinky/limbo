@@ -257,8 +257,8 @@
 
   // ------------------------------------------------------------------ playback + checks
   let playing = true, speed = 1, t = 0, last = performance.now();
-  let worstLow = Infinity, worstHigh = -Infinity, lastLow = Infinity, worstT = 0, verdictTimer = null, hintTimer = null, hintValue = null;
-  const sg = (x) => (x >= 0 ? '+' : '') + x.toFixed(3);
+  let worstLow = Infinity, worstHigh = -Infinity, lastLow = Infinity, worstT = 0, bestT = 0, verdictTimer = null, hintTimer = null, hintValue = null;
+  const sg = (x) => (x >= 0 ? '+' : '\u2212') + Math.abs(x).toFixed(3);
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = (now - last) / 1000; last = now;
@@ -270,28 +270,36 @@
     V.layout(); V.update(t);
     const c = V.clearance();
     if (isFinite(c)) { worstLow = Math.min(worstLow, c); worstHigh = Math.max(worstHigh, c);
-      const el = $('clear'); el.textContent = 'clearance ' + sg(c) + ' m (min ' + sg(worstLow) + ', max ' + sg(worstHigh) + ')'; el.className = c < -0.005 ? 'bad' : ''; }
+      $('c-now').textContent = sg(c); $('c-min').textContent = sg(worstLow); $('c-max').textContent = sg(worstHigh);
+      $('clear').className = 'ready' + (c < -0.005 ? ' bad' : ''); }
     V.render();
   }
   requestAnimationFrame(frame);
+  window.limboDebug = { V, state: S };   // for troubleshooting from the console
   function resetWorst() { worstLow = Infinity; worstHigh = -Infinity; }
   const fitMode = () => $('fitmode').value;
   const plantOn = () => fitMode() === 'plant';
   function sequenceVerdict() {
     if (!V.D || !V.D.seq.limbs.length) { $('verdict').textContent = ''; return; }
-    const n = 90, dur = V.duration; let low = Infinity, high = -Infinity, lowT = 0, dip = 0;
-    for (let i = 0; i <= n; i++) { const ts = dur * i / n; V.update(ts); const c = V.clearance(); if (c < low) { low = c; lowT = ts; } if (c > high) high = c; if (isFinite(V.lastSwing)) dip = Math.max(dip, -V.lastSwing); }
+    const n = 90, dur = V.duration; let low = Infinity, high = -Infinity, lowT = 0, highT = 0, dip = 0;
+    for (let i = 0; i <= n; i++) { const ts = dur * i / n; V.update(ts); const c = V.clearance(); if (c < low) { low = c; lowT = ts; } if (c > high) { high = c; highT = ts; } if (isFinite(V.lastSwing)) dip = Math.max(dip, -V.lastSwing); }
     const mode = fitMode();
     if (mode === 'floor' && isFinite(low)) { const d = -low; V.P.lift += d; low += d; high += d; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); }
     if (mode === 'first') { V.update(0); const c0 = V.clearance(); if (isFinite(c0)) { const d = -c0; V.P.lift += d; low += d; high += d; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); } }
-    V.update(t); worstT = lowT; lastLow = low;
+    V.update(t); worstT = lowT; bestT = highT; lastLow = low;
     const el = $('verdict'), ms = Math.round(lowT * 1000);
-    if (!isFinite(low)) { el.textContent = ''; return; }
+    if (!isFinite(low)) { el.textContent = ''; $('extremes').hidden = true; return; }
     const ref = V.P.reference === 'stance' ? ' (standing foot' + (dip > 0.005 ? '; swing-foot toe dips ' + dip.toFixed(3) + ' m' : '') + ')' : '';
     if (low < -0.005) { el.className = 'bad'; el.textContent = 'Through the floor by ' + (-low).toFixed(3) + ' m at ' + ms + ' ms' + ref; }
     else if (low > 0.02) { el.className = 'hover'; el.textContent = 'Never touches the floor: closest ' + low.toFixed(3) + ' m at ' + ms + ' ms' + ref; }
-    else { el.className = ''; el.textContent = 'Grounded: lowest ' + low.toFixed(3) + ' m at ' + ms + ' ms, highest ' + high.toFixed(3) + ' m' + ref; }
+    else { el.className = ''; el.textContent = 'Grounded over the whole clip' + ref; }
+    $('ex-low').textContent = sg(low); $('ex-lowt').textContent = String(ms).padStart(5, ' ');
+    $('ex-high').textContent = sg(high); $('ex-hight').textContent = String(Math.round(highT * 1000)).padStart(5, ' ');
+    $('extremes').hidden = false;
   }
+  function jumpTo(ts) { t = ts; playing = false; $('play').textContent = 'Play'; }
+  $('go-low').addEventListener('click', () => jumpTo(worstT));
+  $('go-high').addEventListener('click', () => jumpTo(bestT));
   function scheduleVerdict() { clearTimeout(verdictTimer); verdictTimer = setTimeout(() => { if (plantOn()) computePlant(); sequenceVerdict(); }, 150); }
   function clearanceSpread(factor) {
     const saved = V.P.bob, savedPlant = V.P.plantCurve; V.P.bob = factor; V.P.plantCurve = null;
@@ -466,7 +474,7 @@
       const w = await python(); await ensureAvatar();
       const D = toJs(w.show_avatar(S.avatarId || null));
       show(D); $('save').disabled = true; $('fit-live').hidden = true; $('step-fit').classList.remove('done');
-      playing = false; t = 0; $('transport').hidden = true; $('captions').hidden = true;
+      playing = false; t = 0; $('transport').hidden = true; $('captions').hidden = true; $('extremes').hidden = true;
       $('cap-aw').textContent = (S.avatars[S.avatarId] ? S.avatars[S.avatarId].name : 'stick figure') + ', standing still';
       status('');
     } catch (e) { status(pyErr(e), true); }
