@@ -210,7 +210,7 @@
     }
     const slMat = new THREE.MeshStandardMaterial({ color: 0x3fb8af, emissive: 0x0f3b38 }), slLine = new THREE.LineBasicMaterial({ color: 0x3fb8af });
     const awMat = new THREE.MeshStandardMaterial({ color: 0xf2b134, emissive: 0x4a3410 }), awLine = new THREE.LineBasicMaterial({ color: 0xf2b134 });
-    const P = { bob: 1, lift: 0, liftActive: true, srcBob: 1, heightScale: 1, plantCurve: null, PLANT_N: 70, turn: false, lock: false, limbAdj: {}, selected: null, jointsOnly: false };
+    const P = { bob: 1, lift: 0, liftActive: true, srcBob: 1, heightScale: 1, plantCurve: null, PLANT_N: 70, turn: false, lock: false, limbAdj: {}, selected: null, jointsOnly: false, bridge: null };
     function dispose(root) { if (!root) return; root.traverse(o => { if (o.geometry && o.geometry !== jointGeom) o.geometry.dispose(); }); scene.remove(root); }
 
     function load(data) {
@@ -330,7 +330,7 @@
       const tms = ts * 1000, unit = hasAvatar ? 0.1 : 1.0;
       for (const [classic, g] of Object.entries(awNodes)) {
         const l = seqByClassic[classic]; if (!l) continue;
-        const s = sampleSeq(l.keys, tms); s.q = scaleRot(classic, s.q, false, tms); s.p = adjPos(classic, s.p);
+        const s = poseAt(l, tms);
         if (classic === 'pelvis') { s.p.y = pelvisMeanY + (s.p.y - pelvisMeanY) * P.bob; if (P.lock) { s.p.x = 0; s.p.z = 0; } }
         s.p.multiplyScalar(unit * P.heightScale);
         if (classic === 'pelvis') s.p.y += ((P.liftActive ? P.lift : 0) + plantLift(ts)) * unit;   // under snapping the lift does not apply
@@ -445,19 +445,60 @@
         return [k[0], k[1], k[2], k[3], k[4], tx, ty, tz];
       }) }));
     }
-    function poseJump(t1, t2) {   // largest rotation difference of any limb between two moments (degrees), and which limb
+    // a limb's pose as played: adjustments included; past the end bracket, the loop bridge moves on into the start pose
+    function adjusted(l, tms) { const s = sampleSeq(l.keys, tms); s.q = scaleRot(l.classic, s.q, false, tms); s.p = adjPos(l.classic, s.p); return s; }
+    const startMs = (a) => a * 1000 + (a <= 1e-6 ? 1 : 0);   // skip a neutral key at 0 ms
+    function poseAt(l, tms) {
+      const br = P.bridge;
+      if (br && tms > br.b * 1000) {
+        const u = Math.min(1, (tms - br.b * 1000) / br.ms), e = adjusted(l, br.b * 1000), st = adjusted(l, startMs(br.a));
+        return { q: e.q.clone().slerp(st.q, u), p: e.p.clone().lerp(st.p, u) };
+      }
+      return adjusted(l, tms);
+    }
+    const angDeg = (a, b) => 2 * Math.acos(Math.min(1, Math.abs(a.dot(b)))) * 180 / Math.PI;
+    function poseJump(t1, t2) {   // largest rotation difference of any limb between two moments (degrees), adjustments included
       let worst = 0, limb = '';
       for (const l of D.seq.limbs) {
         if (!l.keys.length) continue;
-        const a = sampleSeq(l.keys, t1 * 1000).q, b = sampleSeq(l.keys, t2 * 1000).q;
-        const d = 2 * Math.acos(Math.min(1, Math.abs(a.dot(b)))) * 180 / Math.PI;
+        const d = angDeg(adjusted(l, startMs(t1)).q, adjusted(l, t2 * 1000).q);
         if (d > worst) { worst = d; limb = l.name; }
       }
       return { deg: worst, limb };
     }
+    // every limb's jump at the loop point; for each, whether it skips ahead (the jump goes the way the limb is moving)
+    // and how long it would take at its own speed there; the bridge takes the middle of those times, bigger jumps weighing more
+    function seamJumps(a, b) {
+      const dt = 1000 / 30, out = [];
+      for (const l of D.seq.limbs) {
+        if (!l.keys.length) continue;
+        const e0 = adjusted(l, Math.max(a * 1000, b * 1000 - dt)).q, e1 = adjusted(l, b * 1000).q, s0 = adjusted(l, startMs(a)).q, s1 = adjusted(l, startMs(a) + dt).q;
+        const deg = angDeg(e1, s0); if (deg < 0.5) continue;
+        const vel = rotVec(e0.clone().invert().multiply(e1)).add(rotVec(s0.clone().invert().multiply(s1))).multiplyScalar(0.5);
+        const jump = rotVec(e1.clone().invert().multiply(s0)), speed = vel.length() / dt;
+        const ahead = speed > 1e-7 && jump.dot(vel) > 0;
+        out.push({ limb: l.name, deg, ahead, ms: ahead ? jump.length() / speed : null });
+      }
+      return out.sort((x, y) => y.deg - x.deg);
+    }
+    function bridgeFor(a, b) {
+      const js = seamJumps(a, b); if (!js.length) return null;
+      const ahead = js.filter(j => j.ahead), wAhead = ahead.reduce((s, j) => s + j.deg, 0), wAll = js.reduce((s, j) => s + j.deg, 0);
+      let ms = null;
+      if (wAhead > wAll / 2) {   // most of the jumping skips ahead: bridge with the weighted middle time
+        const sorted = [...ahead].sort((x, y) => x.ms - y.ms); let acc = 0;
+        for (const j of sorted) { acc += j.deg; if (acc >= wAhead / 2) { ms = j.ms; break; } }
+        ms = Math.round(Math.min(500, Math.max(10, ms)));
+      }
+      // a missing step: nearly all the jumping skips ahead, and the limbs agree on how much time is missing
+      const times = ahead.map(j => j.ms).sort((x, y) => x - y), q = (f) => times[Math.min(times.length - 1, Math.floor(f * times.length))];
+      const lo = times.length ? q(0.25) : null, hi = times.length ? q(0.75) : null;
+      const agree = ms != null && wAhead >= 0.7 * wAll && ahead.length >= 2 && (hi - lo) <= Math.max(20, 0.5 * ms);
+      return { jumps: js, ahead: ms != null, ms, agree, nAhead: ahead.length, lo: lo && Math.round(lo), hi: hi && Math.round(hi) };
+    }
     function keyTimes() { const s = new Set([0, Math.round(duration * 1000)]); for (const l of D.seq.limbs) for (const k of l.keys) s.add(k[0]); return [...s].sort((a, b) => a - b).map(x => x / 1000); }
     function sample(keys, tms) { return sampleSeq(keys, tms); }
-    function limbNow(classic, tms) {   // tilt forward/back, tilt sideways and turn, degrees, as played (scaling included)
+    function limbNow(classic, tms) {   // tilt forward/back, roll and yaw, degrees, as played (adjustments included)
       const l = seqByClassic[classic]; if (!l || !l.keys.length) return null;
       const smp = sampleSeq(l.keys, tms), q = scaleRot(classic, smp.q, false, tms), pp = adjPos(classic, smp.p);
       const e = new THREE.Euler().setFromQuaternion(q, 'ZXY');   // x: about the side-to-side axis, z: about the front-to-back axis, y: about the up axis
@@ -467,7 +508,7 @@
     }
     const endName = (classic, kind, sign) => endNames(classic, kind)[sign > 0 ? 1 : 0];
     function limbKeyTimes(classic) { const l = seqByClassic[classic]; return l ? l.keys.map(k => k[0] / 1000) : []; }
-    return { P, load, layout, update, render, clearance, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
+    return { P, load, layout, update, render, clearance, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
              get hasSource() { return !!(D && D.source && D.source.duration > 0); }, get pelvisMoves() { const l = seqByClassic['pelvis']; return !!(l && l.keys.some(k => Math.abs(k[6] - pelvisMeanY) > 1e-4)); } };
   })();
 
@@ -480,10 +521,10 @@
     const dt = (now - last) / 1000; last = now;
     if (!V.D) return;
     const dur = V.duration;
-    const a = R.a, b = rangeEnd();
+    const a = R.a, b = rangeEnd() + (V.P.bridge ? V.P.bridge.ms / 1000 : 0);   // the bridge plays after the end bracket
     if (playing) { t += dt * speed; if (t > b) t = a + ((t - b) % Math.max(1e-6, b - a)); }
     if (t < a) t = a; if (t > b) t = b;
-    $('playhead').style.left = (t / dur * 100) + '%';
+    $('playhead').style.left = (Math.min(t, dur) / dur * 100) + '%';
     $('time').textContent = String(Math.round(t * 1000)).padStart(5, ' ') + ' / ' + Math.round(dur * 1000) + ' ms';
     V.layout(); V.update(t);
     if (V.P.selected && !$('limb-panel').hidden) { const key = (playing ? 'p' : 's') + Math.round(t * 1000); if (key !== lastMomentKey) { lastMomentKey = key; showMoment(); } }
@@ -530,13 +571,36 @@
     $('r-dur').textContent = Math.round(dur * 1000);
     const full = a <= 1e-6 && b >= dur - 1e-6;
     $('r-reset').hidden = full;
-    const j = V.poseJump(a, b), seam = $('seam');
-    if (j.deg < 0.5) { seam.textContent = '· the end pose meets the start pose'; seam.className = ''; }
-    else { seam.textContent = `· looping jumps up to ${j.deg.toFixed(1)}° (${j.limb}) from end to start`; seam.className = j.deg > 5 ? 'jump' : ''; }
+    if (V.P.bridge && (Math.abs(V.P.bridge.a - a) > 1e-6 || Math.abs(V.P.bridge.b - b) > 1e-6)) V.P.bridge = null;   // moved a bracket: the bridge no longer fits
+    renderSeam();
     $('h-in').setAttribute('aria-valuenow', Math.round(a * 1000)); $('h-out').setAttribute('aria-valuenow', Math.round(b * 1000));
     if (t < a || t > b) t = Math.min(Math.max(t, a), b);
     if (changed) { resetWorst(); scheduleVerdict(); scheduleHint(); }
   }
+  function renderSeam() {
+    const seam = $('seam'), a = R.a, b = rangeEnd(); seam.innerHTML = ''; seam.className = '';
+    if (V.P.bridge) {
+      seam.append(`· bridged with ${V.P.bridge.ms} ms: the end moves on into the start pose `);
+      const x = document.createElement('button'); x.className = 'linkbtn'; x.textContent = 'remove'; x.onclick = () => { V.P.bridge = null; afterBridge(); }; seam.append(x); return;
+    }
+    const br = V.bridgeFor(a, b);
+    if (!br) { seam.textContent = '· the end pose meets the start pose'; return; }
+    const js = br.jumps, top = js.slice(0, 3).map(j => `${j.limb} ${j.deg.toFixed(1)}°`).join(', ');
+    const sp = document.createElement('span');
+    sp.textContent = `· looping jumps in ${js.length} limb${js.length > 1 ? 's' : ''}: ${top}${js.length > 3 ? ` (+${js.length - 3} more)` : ''}`;
+    sp.title = 'from end to start:\n' + js.map(j => `${j.limb}: ${j.deg.toFixed(1)}°${j.ahead ? ', skips ahead' : ', jumps back'}`).join('\n');
+    seam.append(sp); seam.className = js[0].deg > 5 ? 'jump' : '';
+    if (br.ahead) {
+      const v = document.createElement('span');
+      v.textContent = br.agree ? ` · looks like a missing step of about ${br.ms} ms: ${br.nAhead} of ${js.length} limbs skip ahead by ${br.lo}–${br.hi} ms`
+                               : ` · ${br.nAhead} of ${js.length} limbs skip ahead, but they disagree on the gap (${br.lo}–${br.hi} ms)`;
+      seam.append(v);
+      const x = document.createElement('button'); x.className = 'linkbtn'; x.textContent = `bridge it (+${br.ms} ms)`;
+      x.title = 'the motion runs on through the loop point but a step is missing: add ' + br.ms + ' ms after the end in which every limb moves on into the start pose, at the speed it has there';
+      x.onclick = () => { V.P.bridge = { a, b, ms: br.ms }; afterBridge(); }; seam.append(' · ', x);
+    }
+  }
+  function afterBridge() { renderSeam(); resetWorst(); scheduleVerdict(); }
   function timeAt(clientX) { const r = $('track').getBoundingClientRect(); return Math.min(1, Math.max(0, (clientX - r.left) / r.width)) * V.duration; }
   function snap(ts, free) {
     if (free || !R.keys.length) return ts;
@@ -582,6 +646,18 @@
 
   // the saved clip: only the part between the brackets, time starting at 0, exact keys at the cuts
   function cropLimbs(limbs, a, b) {
+    const out = cropOnly(limbs, a, b), br = V.P.bridge;
+    if (!br) return out;
+    // the bridge: one more key per limb, the start pose, br.ms after the end
+    const end = out.duration_ms + br.ms;
+    const limbs2 = out.limbs.map(l => {
+      if (!l.keys.length) return l;
+      const first = (l.keys.length > 1 && l.keys[0][4] === 0 && l.keys[1][0] <= 1) ? l.keys[1] : l.keys[0];   // skip a neutral key
+      return { ...l, keys: [...l.keys, [end, ...first.slice(1)]] };
+    });
+    return { limbs: limbs2, duration_ms: end };
+  }
+  function cropOnly(limbs, a, b) {
     const ams = Math.round(a * 1000), bms = Math.round(b * 1000), full = ams <= 0 && bms >= Math.round(V.duration * 1000);
     if (full) return { limbs, duration_ms: V.D.seq.duration_ms };
     const toKey = (tms, s) => { const ax = new THREE.Vector3(), q = s.q.clone().normalize(); let ang = 2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI;
@@ -683,7 +759,7 @@
     const a = readPanel(), mir = mirrorOf(c), both = mir && V.limbs.includes(mir) && $('lp-both').checked;
     if (isNeutral(a)) delete V.P.limbAdj[c]; else V.P.limbAdj[c] = a;
     if (both) { if (isNeutral(a)) delete V.P.limbAdj[mir]; else V.P.limbAdj[mir] = mirrored(a, c, mir); }
-    renderLimbList(); V.drawJoints(); resetWorst(); justSet = false;
+    renderLimbList(); V.drawJoints(); resetWorst(); justSet = false; renderSeam();
     if (plantOn()) computePlant(); scheduleVerdict(); scheduleHint();
   }
   const describe = (a) => {
@@ -1028,7 +1104,7 @@
     // a new animation starts clean; another avatar for the same animation keeps the limb adjustments, the cut and the moment
     S.shownSource = S.source ? S.source.id : null;
     if (!sameClip) {
-      V.P.limbAdj = {}; selectLimb(null); V.P.showOriginal = false; $('lp-orig').setAttribute('aria-pressed', 'false'); $('lp-orig').textContent = 'show original';
+      V.P.limbAdj = {}; V.P.bridge = null; selectLimb(null); V.P.showOriginal = false; $('lp-orig').setAttribute('aria-pressed', 'false'); $('lp-orig').textContent = 'show original';
       t = 0; resetRange();
     } else {
       const keepA = R.a, keepB = R.b, sel = V.P.selected; resetRange();
@@ -1171,7 +1247,7 @@
       const w = await python(); status('Writing…');
       const cut = cropLimbs(V.adjustedLimbs(), R.a, rangeEnd());
       const limbs = pyodide.toPy(cut.limbs), dms = cut.duration_ms;
-      const note = dms !== V.D.seq.duration_ms ? `, cut to ${Math.round(R.a * 1000)}-${Math.round(rangeEnd() * 1000)} ms` : '';
+      const note = (Math.round(R.a * 1000) > 0 || R.b != null ? `, cut to ${Math.round(R.a * 1000)}-${Math.round(rangeEnd() * 1000)} ms` : '') + (V.P.bridge ? `, loop bridged with ${V.P.bridge.ms} ms` : '');
       let bytes, name;
       if (fmt === 'anim' || fmt === 'bvh') {
         const scale = (V.D.scale || 1) * V.P.heightScale;

@@ -35,8 +35,11 @@ under `.x` names but are really Assimp binary dumps (`.assbin`), which are read 
 The timeline under the view has three handles: the round playhead and two brackets
 that set the part that plays and is saved (they snap to keyframes; hold Alt for any
 time, or type the times). Saving cuts the clip there, with exact keys at the cuts and
-time starting at 0; the line under the track says how far the pose jumps where the
-loop restarts. A click on the view starts and stops playback; a drag turns the camera.
+time starting at 0; the line under the track lists the limbs whose pose jumps where the
+loop restarts. When the motion runs on through the loop point but a step is missing (the
+limbs skip ahead and agree on how much time is missing), it says so and offers to bridge
+it: a short stretch after the end in which every limb moves on into the start pose at the
+speed it has there; saving lengthens the clip by that much. A click on the view starts and stops playback; a drag turns the camera.
 
 Ticking "joints" shows a dot on every limb's joint ("joints only" hides the surface).
 Clicking a dot opens a small panel over the view: the limb (and, ticked by default, its
