@@ -60,6 +60,7 @@ input[type=checkbox] { accent-color: var(--aw); }
 .row label { flex: 1; }
 .row .val { min-width: 9ch; text-align: right; color: var(--muted); }
 .field { margin: 8px 0; }
+.field select.wide { width: 100%; }
 .field > label { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
 .field .val { color: var(--muted); }
 .check { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
