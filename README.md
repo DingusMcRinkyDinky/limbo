@@ -42,8 +42,8 @@ Ticking "joints" shows a dot on every limb's joint ("joints only" hides the surf
 Clicking a dot opens a small panel over the view: the limb (and, ticked by default, its
 mirror, with left and right reversed) turns [×0.6] times as far around its average or
 standing pose, then tilted by fixed angles; and moves [×1] times as far around its average
-or standing place, then shifted by fixed centimetres. Its rotation and position at the
-current moment are shown live; "show original" flips the view to the unadjusted clip. Adjusted limbs are listed in the panel,
+or standing place, then shifted by fixed centimetres; "show original" flips the view to the unadjusted clip.
+Switching to another avatar keeps the adjustments and the cut; a new animation starts clean. Adjusted limbs are listed in the panel,
 drawn in blue, and baked into the saved file.
 
 Nothing is dropped between the two worlds: Second Life joints without a limb on

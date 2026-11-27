@@ -173,6 +173,7 @@
 
     function load(data) {
       D = data; dispose(srcRoot); dispose(awRoot); slNodes = {}; awNodes = {}; P.plantCurve = null;
+      if (boneLines) { scene.remove(boneLines); boneLines.geometry.dispose(); boneLines = null; }
       duration = Math.max(D.source.duration || 0, D.seq.duration_ms / 1000, 0.001);
       srcRoot = new THREE.Group(); scene.add(srcRoot);
       for (const b of D.skeleton) {
@@ -256,7 +257,7 @@
       for (const [limb, side] of [['lfankle', 'L'], ['rtankle', 'R']]) { const g = awNodes[limb]; if (g) g.traverse(o => { o.userData.foot = side; }); }
       seqByClassic = {}; for (const l of D.seq.limbs) seqByClassic[l.classic] = l;
       const pl = seqByClassic['pelvis']; pelvisMeanY = (pl && pl.keys.length) ? pl.keys.reduce((a, k) => a + k[6], 0) / pl.keys.length : 0;
-      P.bob = 1; P.lift = 0; P.srcBob = 1; P.heightScale = 1; P.limbAdj = {}; P.selected = null;
+      P.bob = 1; P.lift = 0; P.srcBob = 1; P.heightScale = 1;
       layout();
     }
     function layout() {
@@ -433,12 +434,7 @@
     $('playhead').style.left = (t / dur * 100) + '%';
     $('time').textContent = String(Math.round(t * 1000)).padStart(5, ' ') + ' / ' + Math.round(dur * 1000) + ' ms';
     V.layout(); V.update(t);
-    if (V.P.selected && !$('limb-panel').hidden) {
-      const n = V.limbNow(V.P.selected, t * 1000), f = (x) => (x >= 0 ? '+' : '\u2212') + Math.abs(x).toFixed(1).padStart(4, ' ') + '°';
-      const cm = (x) => (x >= 0 ? '+' : '\u2212') + Math.abs(x).toFixed(1) + ' cm';
-      $('lp-now').textContent = n ? `At ${Math.round(t * 1000)} ms: tilted ${f(n.fwd)} forward, ${f(n.side)} to the left, turned ${f(n.turn)}; ${n.total.toFixed(1)}° from standing.` : 'This limb has no keys in the clip.';
-      $('lp-pnow').textContent = n ? `At ${Math.round(t * 1000)} ms: ${cm(n.left)} to the left, ${cm(n.up)} up, ${cm(n.ahead)} forward of its standing place.` : '';
-    }
+
     const c = V.clearance();
     if (isFinite(c)) { worstLow = Math.min(worstLow, c); worstHigh = Math.max(worstHigh, c);
     }
@@ -853,7 +849,8 @@
     V.load(D); V.restSoleOffsets();
     const hasLimbs = D.seq && D.seq.limbs.length > 0;
     $('transport').hidden = !hasLimbs; $('captions').hidden = !hasLimbs; $('floorbar').hidden = !hasLimbs; lastShownMs = -1;
-    if (hasLimbs) { playing = true; $('play').textContent = 'Pause'; }
+    const sameClip = S.shownSource && S.source && S.shownSource === S.source.id;   // only the avatar changed
+    if (hasLimbs && !sameClip) { playing = true; $('play').textContent = 'Pause'; }
     $('empty').classList.add('hidden');
     $('fit-live').hidden = false;
     // the slider spans half to one and a half times the avatar's own height, so a cat or a giant starts at x1.00
@@ -872,8 +869,17 @@
     if (travel) { (D.notes = D.notes || []).push('Locked in place automatically: the pelvis travels ' + travel.net.toFixed(2) + ' m in one direction over the clip (a travelling animation). Untick "lock in place" to see it travel.'); $('notes').textContent = D.notes.join('\n'); }
     $('cap-aw').textContent = D.avatar ? (($('avatar-select').selectedOptions[0] || {}).textContent || S.avatars[S.avatarId].name) : 'stick figure';
     $('save').disabled = false; $('step-fit').classList.add('done');
-    selectLimb(null); renderLimbList(); V.P.showOriginal = false; $('lp-orig').setAttribute('aria-pressed', 'false'); $('lp-orig').textContent = 'show original';
-    t = 0; resetRange(); resetWorst(); applyAuto(); setTimeout(() => { sequenceVerdict(); computeHint(); }, 60);
+    // a new animation starts clean; another avatar for the same animation keeps the limb adjustments, the cut and the moment
+    S.shownSource = S.source ? S.source.id : null;
+    if (!sameClip) {
+      V.P.limbAdj = {}; selectLimb(null); V.P.showOriginal = false; $('lp-orig').setAttribute('aria-pressed', 'false'); $('lp-orig').textContent = 'show original';
+      t = 0; resetRange();
+    } else {
+      const keepA = R.a, keepB = R.b, sel = V.P.selected; resetRange();
+      R.a = Math.min(keepA, V.duration); R.b = keepB == null ? null : Math.min(keepB, V.duration); updateRange(false);
+      selectLimb(sel && V.limbs.includes(sel) ? sel : null);
+    }
+    renderLimbList(); resetWorst(); applyAuto(); setTimeout(() => { sequenceVerdict(); computeHint(); }, 60);
   }
 
   // ------------------------------------------------------------------ files
