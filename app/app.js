@@ -240,7 +240,11 @@
     function clearance() {   // metres above the floor of whatever the reference says touches it
       const { low, ankle, tilt } = lowestGroups();
       lastAbs = Math.min(low.body, low.L, low.R);
-      const flat = tilt.L <= tilt.R ? 'L' : 'R'; lastTilt = tilt[flat]; lastFlatLow = low[flat];
+      // flat rule: among feet within 10 degrees of level the lower one; if neither is flat, the flatter one
+      const FLAT = Math.sin(10 * Math.PI / 180);
+      const flatFeet = ['L', 'R'].filter(s => tilt[s] <= FLAT);
+      const flat = flatFeet.length ? flatFeet.reduce((a, b) => low[a] <= low[b] ? a : b) : (tilt.L <= tilt.R ? 'L' : 'R');
+      lastTilt = Math.min(tilt.L, tilt.R); lastFlatLow = low[flat];
       if ((P.reference === 'stance' || P.reference === 'flat') && isFinite(low.L) && isFinite(low.R)) {
         const pick = P.reference === 'stance' ? (ankle.L <= ankle.R ? 'L' : 'R') : flat, other = pick === 'L' ? 'R' : 'L';
         lastSwing = low[other];
@@ -383,7 +387,7 @@
   const REF_HINTS = {
     all: 'Every vertex of the avatar (joints and bone ends on the stick figure), toes included: what you see.',
     stance: 'The vertices of the standing foot (the lower ankle) and of the body without feet. A rigid swing foot pitching its toe into the floor is reported but not counted.',
-    flat: 'The vertices of whichever foot is closest to level, and of the body without feet. Ignores a pitched foot the same way.',
+    flat: 'The vertices of the flat foot and of the body without feet: among feet within 10° of level, the lower one; if neither is flat, the flatter one. A raised but level foot does not win, and a pitched swing foot is ignored like above.',
   };
   function applyAuto() {
     const mode = fitMode(); const auto = mode === 'floor' || mode === 'first' || mode === 'flat';

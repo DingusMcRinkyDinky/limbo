@@ -215,11 +215,23 @@ def clearance_at(model: Model, anim: SeqAnimation | None, t_ms: float, reference
         if reference == "stance":
             pick = "L" if lp["ankleL"] <= lp["ankleR"] else "R"
         else:
-            pick = "L" if lp["tiltL"] <= lp["tiltR"] else "R"
+            pick = _flat_foot(lp)
         other = "R" if pick == "L" else "L"
         return min(lp["body"], lp[pick]), lp[other]
     allv = min([lp["body"]] + feet)
     return allv, math.inf
+
+
+FLAT_TILT = math.sin(math.radians(10.0))   # a sole within 10 degrees of level counts as flat
+
+
+def _flat_foot(lp: dict) -> str:
+    """The foot to measure under the 'flat' rule: among feet that are flat, the lower one;
+    if neither is flat, the flatter one (so a raised but level foot does not win)."""
+    flat = [s for s in ("L", "R") if lp["tilt" + s] <= FLAT_TILT]
+    if flat:
+        return min(flat, key=lambda s: lp[s])
+    return "L" if lp["tiltL"] <= lp["tiltR"] else "R"
 
 
 def flattest_contact(model: Model, anim: SeqAnimation, step_ms: int = 33, trans_scale: float = 1.0) -> tuple[float, int, str]:

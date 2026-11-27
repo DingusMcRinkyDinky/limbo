@@ -82,7 +82,7 @@ extremes, the deepest and the highest moment, each with a button that jumps ther
 feet steadiest ("Use guess" applies it). Two dropdowns control the floor. "What touches the floor" says what is measured,
 always on the avatar's geometry (mesh vertices, or joints and bone ends for the
 stick figure): all of it (default, what you see), the standing foot and the body,
-or the flatter foot and the body; with a foot rule the other foot's toe dip is
+or the flat foot and the body (among feet within 10° of level the lower one, else the flatter one); with a foot rule the other foot's toe dip is
 reported, not counted, and the live line also shows the absolute lowest point.
 "Floor fit" says how the pelvis is moved: off (default, lift by hand); lift once so
 the measured part touches at the clip's lowest moment, in the first frame, or at
