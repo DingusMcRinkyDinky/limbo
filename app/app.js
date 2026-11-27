@@ -269,7 +269,8 @@
   }
   function computeHint() {
     const el = $('hint'); if (!V.D || !V.D.seq.limbs.length) return;
-    if (!V.pelvisMoves) { el.textContent = 'No up and down motion to fit.'; hintValue = null; return; }
+    if (!V.pelvisMoves) { el.textContent = 'No up-and-down motion in this clip.'; hintValue = null; setBobEnabled(false); return; }
+    if (!$('plant').checked) setBobEnabled(true);
     let best = 1, bestS = Infinity;
     for (let f = 0.2; f <= 3.0001; f += 0.1) { const s = clearanceSpread(f); if (s < bestS) { bestS = s; best = f; } }
     for (let f = Math.max(0, best - 0.1); f <= best + 0.1001; f += 0.02) { const s = clearanceSpread(f); if (s < bestS) { bestS = s; best = f; } }
@@ -278,7 +279,7 @@
   function scheduleHint() { clearTimeout(hintTimer); hintTimer = setTimeout(computeHint, 200); }
   function computePlant() {
     const el = $('plantv'); if (!V.D) return;
-    if (!$('plant').checked) { V.P.plantCurve = null; V.P.srcBob = 1; el.textContent = ''; setBobEnabled(true); return; }
+    if (!$('plant').checked) { V.P.plantCurve = null; V.P.srcBob = 1; el.textContent = ''; setBobEnabled(V.pelvisMoves); return; }
     V.P.plantCurve = null;
     const n = V.P.PLANT_N, dur = V.duration;
     const useSrc = V.hasSource;
@@ -298,10 +299,10 @@
       const u = t1 > t0 ? (i - t0) / (t1 - t0) : 0; curve[i] = need[prev] + (need[next] - need[prev]) * u;
     }
     V.P.plantCurve = curve; V.update(t);
-    el.textContent = 'contact ' + idx.length + '/' + (n + 1);
-    setBobEnabled(idx.length < n + 1);
+    el.textContent = '(foot down in ' + idx.length + ' of ' + (n + 1) + ' samples)';
+    setBobEnabled(idx.length < n + 1 && V.pelvisMoves);
   }
-  function setBobEnabled(on) { $('bob').disabled = !on; $('usehint').disabled = !on; }
+  function setBobEnabled(on) { $('bob').disabled = !on; $('usehint').disabled = !on; $('bob').title = on ? '' : 'no effect here: no up-and-down motion, or planting covers the whole clip'; }
 
   // ------------------------------------------------------------------ controls
   $('play').addEventListener('click', () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; });
