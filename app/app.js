@@ -325,9 +325,10 @@
     if ($('plant').checked) plant = ' <b>Feet kept on the floor</b>: the pelvis follows the feet at the moments they are lowest; the motion is changed.';
     el.innerHTML = 'Measuring ' + partPhrase() + '. ' + state + (flatSide ? ' Flattest sole: ' + (flatSide === 'L' ? 'left' : 'right') + ' foot at ' + ms(flatT) + '.' : '') + plant;
     el.className = cls;
-    $('setfloor').innerHTML = 'Set floor here: put ' + partPhrase().replace(/<\/?b>/g, '') + ' on the floor at ' + ms(t);
+    $('setfloor').textContent = 'Set floor here';
+    $('setfloor').title = 'put ' + partPhrase().replace(/<\/?b>/g, '') + ' on the floor at the current moment (' + ms(t) + ')';
   }
-  function jumpTo(ts) { t = ts; playing = false; $('play').textContent = 'Play'; $('setfloor').textContent = 'Set floor here: put ' + partPhrase().replace(/<\/?b>/g, '') + ' on the floor at ' + Math.round(t * 1000) + ' ms'; }
+  function jumpTo(ts) { t = ts; playing = false; $('play').textContent = 'Play'; $('setfloor').title = 'put ' + partPhrase().replace(/<\/?b>/g, '') + ' on the floor at the current moment (' + Math.round(t * 1000) + ' ms)'; }
   document.querySelectorAll('#find button').forEach(b => b.addEventListener('click', () => { setPill('find', b.dataset.value); jumpTo(moments[b.dataset.value] || 0); }));
   $('setfloor').addEventListener('click', () => {
     V.update(t); const c = V.clearance(); if (!isFinite(c)) return;
@@ -401,6 +402,7 @@
   function applyAuto() { computePlant(); resetWorst(); scheduleVerdict(); }
   function applyPart() {
     const all = V.P.part === 'all';
+    if (all) { setPill('measure', 'lowest'); V.P.measure = 'lowest'; }
     document.querySelectorAll('#measure button').forEach(b => { b.disabled = all; });
     $('measure').classList.toggle('off', all);
     document.querySelector('#find button[data-value=flat]').disabled = all;
