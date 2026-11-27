@@ -230,3 +230,9 @@ button.small { padding: 2px 9px; font-size: 12px; }
 #sp-win { width: 6ch; }
 .floatpanel .sp-row input.num { background: var(--panel-2); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; text-align: right; }
 #sp-speed { width: 6ch; }
+
+/* number boxes: no spinner arrows (arrow keys and dragging the word still change them), room for -180.5 or 0.25 */
+input[type=number] { -moz-appearance: textfield; appearance: textfield; font-variant-numeric: tabular-nums; }
+input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.floatpanel input.num, #sp-fix input.num, #sp-win, #sp-speed { width: 9ch; min-width: 9ch; box-sizing: border-box; }
+.sentence input.num { width: 5.5em; }
