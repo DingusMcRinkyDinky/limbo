@@ -299,6 +299,7 @@
   const fitMode = () => ($('plant').checked ? 'plant' : 'off');
   const plantOn = () => $('plant').checked;
   const moments = { lowest: 0, highest: 0, first: 0, flat: 0 };
+  let jumpAfterVerdict = false;   // set when Part or Measure changes: scrub to the sentence's main moment
   const PART_NAME = { either: 'either foot', left: 'the left foot', right: 'the right foot', all: 'the whole avatar' };
   const MEASURE_NAME = { lowest: 'lowest point', sole: 'sole' };
   function partPhrase() { return V.P.part === 'all' ? 'the <b>lowest point</b> of <b>the whole avatar</b>' : 'the <b>' + MEASURE_NAME[V.P.measure] + '</b> of <b>' + PART_NAME[V.P.part] + '</b>'; }
@@ -316,7 +317,7 @@
     moments.lowest = lowT; moments.highest = highT; moments.first = 0; moments.flat = flatT;
     const el = $('sentence'); $('verdict').textContent = '';
     if (!isFinite(low)) { el.textContent = 'Nothing to measure for this part.'; el.className = ''; return; }
-    const ms = (x) => Math.round(x * 1000) + ' ms';
+    const ms = (x) => '<a class="jump" data-t="' + x + '" title="scrub to this moment">' + Math.round(x * 1000) + ' ms</a>';
     let state, cls;
     if (low < -0.005) { cls = 'bad'; state = 'It goes <b>' + (-low).toFixed(3) + ' m below</b> the floor at ' + ms(lowT) + ' and is highest, ' + sg(high) + ' m, at ' + ms(highT) + '.'; }
     else if (low > 0.02) { cls = 'hover'; state = 'It <b>never reaches</b> the floor: closest ' + low.toFixed(3) + ' m at ' + ms(lowT) + ', farthest ' + high.toFixed(3) + ' m at ' + ms(highT) + '.'; }
@@ -325,6 +326,8 @@
     if ($('plant').checked) plant = ' <b>Feet kept on the floor</b>: the pelvis follows the feet at the moments they are lowest; the motion is changed.';
     el.innerHTML = 'Measuring ' + partPhrase() + '. ' + state + (flatSide ? ' Flattest sole: ' + (flatSide === 'L' ? 'left' : 'right') + ' foot at ' + ms(flatT) + '.' : '') + plant;
     el.className = cls;
+    el.querySelectorAll('a.jump').forEach(a => a.addEventListener('click', () => jumpTo(parseFloat(a.dataset.t))));
+    if (jumpAfterVerdict) { jumpAfterVerdict = false; jumpTo(lowT); }
     $('setfloor').textContent = 'Set floor here';
     $('setfloor').title = 'put ' + partPhrase().replace(/<\/?b>/g, '') + ' on the floor at the current moment (' + ms(t) + ')';
   }
@@ -408,8 +411,8 @@
     document.querySelector('#find button[data-value=flat]').disabled = all;
     applyAuto();
   }
-  document.querySelectorAll('#part button').forEach(b => b.addEventListener('click', () => { setPill('part', b.dataset.value); V.P.part = b.dataset.value; applyPart(); }));
-  document.querySelectorAll('#measure button').forEach(b => b.addEventListener('click', () => { setPill('measure', b.dataset.value); V.P.measure = b.dataset.value; applyAuto(); }));
+  document.querySelectorAll('#part button').forEach(b => b.addEventListener('click', () => { setPill('part', b.dataset.value); V.P.part = b.dataset.value; jumpAfterVerdict = true; applyPart(); }));
+  document.querySelectorAll('#measure button').forEach(b => b.addEventListener('click', () => { setPill('measure', b.dataset.value); V.P.measure = b.dataset.value; jumpAfterVerdict = true; applyAuto(); }));
   $('plant').addEventListener('change', applyAuto);
   $('floorhelp').addEventListener('click', () => { const t = $('floorhelp-text'); t.textContent = HELP; t.hidden = !t.hidden; });
 
