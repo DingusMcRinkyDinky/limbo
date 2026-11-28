@@ -153,7 +153,7 @@
     // figures
     let D = null, srcRoot = null, awRoot = null, slNodes = {}, awNodes = {}, seqByClassic = {}, meanQ = {}, meanP = {}, axisR = {}, axisP = {}, jointMarks = [], boneLines = null, jointParent = {}, skelRoot = null, ringGroup = null, mirrorRings = null, skelGap = 0.8, pelvisMeanY = 0, srcPelvisMeanZ = 0, hasAvatar = false, duration = 1, texMats = [];
     // the avatar's own images: fetched by name through textureUrl (set by the page), loaded once per name
-    const texObjs = {};
+    let texObjs = {};
     function loadTex(name) {
       if (!(name in texObjs)) texObjs[name] = (async () => {
         const url = V.textureUrl ? await V.textureUrl(name) : null; if (!url) return null;
@@ -864,7 +864,7 @@
       const up = new THREE.Vector3(0, 1, 0).applyQuaternion(now.multiply(rest.invert()));
       return Math.acos(Math.min(1, Math.max(-1, up.y))) * 180 / Math.PI;
     }
-    return { compileExpr, moves, levelError, jointPose, solveCorrection, textureUrl: null, get hasImages() { return texMats.length > 0; }, get slNodes() { return slNodes; }, syncSkelDist, centerX, setView: (p) => setView(p), cropSource, warp, unwarp, keyTimesOrig, P, load, layout, update, render, clearance, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
+    return { clearTextures: () => { texObjs = {}; }, compileExpr, moves, levelError, jointPose, solveCorrection, textureUrl: null, get hasImages() { return texMats.length > 0; }, get slNodes() { return slNodes; }, syncSkelDist, centerX, setView: (p) => setView(p), cropSource, warp, unwarp, keyTimesOrig, P, load, layout, update, render, clearance, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
              get hasSource() { return !!(D && D.source && D.source.duration > 0); }, get pelvisMoves() { const l = seqByClassic['pelvis']; return !!(l && l.keys.some(k => Math.abs(k[6] - pelvisMeanY) > 1e-4)); } };
   })();
 
@@ -2162,12 +2162,12 @@
 
   // ------------------------------------------------------------------ files
   function readFile(file) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(new Uint8Array(r.result)); r.onerror = rej; r.readAsArrayBuffer(file); }); }
-  function dropzone(labelId, inputId, handler) {
-    const label = $(labelId), input = $(inputId);
+  function dropzone(labelId, inputId, handler, many = false) {
+    const label = $(labelId), input = $(inputId), give = (fl) => { if (fl && fl.length) handler(many ? [...fl] : fl[0]); };
     label.addEventListener('dragover', e => { e.preventDefault(); label.classList.add('over'); });
     label.addEventListener('dragleave', () => label.classList.remove('over'));
-    label.addEventListener('drop', e => { e.preventDefault(); label.classList.remove('over'); if (e.dataTransfer.files[0]) handler(e.dataTransfer.files[0]); });
-    input.addEventListener('change', () => { if (input.files[0]) handler(input.files[0]); input.value = ''; });
+    label.addEventListener('drop', e => { e.preventDefault(); label.classList.remove('over'); give(e.dataTransfer.files); });
+    input.addEventListener('change', () => { give(input.files); input.value = ''; });
   }
   async function loadSource(file, bytes) {
     try {
@@ -2184,6 +2184,22 @@
       status('');
       if (info.side === 'aw') await run(); else await run();
     } catch (e) { status(pyErr(e), true); }
+  }
+  // a model with its images: dropped together, or zipped together; the images are used before any looked up online
+  const IMAGE_RE = /\.(jpe?g|png|bmp|gif|tga)$/i;
+  async function loadAvatarFiles(files) {
+    const model = files.find(f => !IMAGE_RE.test(f.name)), images = files.filter(f => IMAGE_RE.test(f.name));
+    if (!model) { status('Drop the model (.rwx, .x, .assbin or .zip) together with its images.', true); return; }
+    const local = {};
+    for (const f of images) local[f.name.toLowerCase()] = URL.createObjectURL(f);
+    if (/\.zip$/i.test(model.name)) {
+      try { const w = await python(); const imgs = toJs(w.zip_images(pyodide.toPy(new Uint8Array(await readFile(model)))));
+        for (const [n, b] of Object.entries(imgs || {})) if (!local[n.toLowerCase()]) local[n.toLowerCase()] = URL.createObjectURL(new Blob([b])); } catch (e) { /* no images in it */ }
+    }
+    for (const u of Object.values(S.localTextures || {})) URL.revokeObjectURL(u);
+    S.localTextures = local; resetTextureCache();
+    await loadAvatarFile(model);
+    const n = Object.keys(local).length; if (n) status(`Using ${n} image${n === 1 ? '' : 's'} given with the model.`);
   }
   async function loadAvatarFile(file) {
     try {
@@ -2284,7 +2300,7 @@
   }
   $('made-for').addEventListener('change', e => { S.madeFor = e.target.value; run(); });
   dropzone('drop-source', 'file-source', loadSource);
-  dropzone('drop-avatar', 'file-avatar', loadAvatarFile);
+  dropzone('drop-avatar', 'file-avatar', loadAvatarFiles, true);
   $('avatar-select').addEventListener('change', onAvatarChange);
   for (const id of ['names', 'neutral', 'keepextra']) $(id).addEventListener('change', () => { if (S.source && S.source.side === 'sl') run(); });
 
@@ -2369,9 +2385,17 @@
     return null;
   }
   // the avatar's images: from its own object path, then the official one, then the megapath; kept in the cache like the models
-  const texUrls = {};
+  let texUrls = {};
+  function resetTextureCache() { texUrls = {}; V.clearTextures(); }
   V.textureUrl = (name) => {
     if (!(name in texUrls)) texUrls[name] = (async () => {
+      const lower = name.toLowerCase(), stem = lower.replace(/\.[^.]+$/, ''), local = S.localTextures || {};
+      if (!S.avatarEntry) {   // a model you added: the images given with it first (by name, or by name without its extension)
+        if (local[lower]) return local[lower];
+        const k = Object.keys(local).find(x => x.replace(/\.[^.]+$/, '') === stem); if (k) return local[k];
+      } else if (S.avatarEntry.src === 'bundled') {   // the bundled OCM avatars carry their images
+        try { const r = await fetch('avatars/textures/' + encodeURIComponent(name)); if (r.ok) return URL.createObjectURL(await r.blob()); } catch (e) { /* then online */ }
+      }
       const own = LIB_SOURCES.find(x => x.dir && S.avatarEntry && x.id === S.avatarEntry.src);
       const order = [own, ...LIB_SOURCES.filter(x => x.dir)].filter((x, i, a) => x && a.indexOf(x) === i);
       for (const src of order) for (const n of [...new Set([name, name.toLowerCase()])]) {
@@ -2392,6 +2416,7 @@
   }
   $('texture').addEventListener('change', () => { S.textureChosen = true; });
   async function chooseAvatar(src, a) {
+    resetTextureCache();
     S.avatarEntry = { src: src.id, ...a };
     if (src.id === 'bundled') { const off = await officialEntryFor(a); if (off) S.avatarEntry = off; }
     const value = src.id === 'bundled' ? 'bundled:' + a.geometry : 'lib:' + src.id + ':' + a.geometry.replace(/\.[^.]+$/, '');

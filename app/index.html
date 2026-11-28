@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="42df6dd94f">
+<meta name="limbo-build" content="838cdfb379">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=42df6dd94f">
+<link rel="stylesheet" href="style.css?v=838cdfb379">
 </head>
 <body>
 <div id="app">
@@ -19,7 +19,7 @@
       <div class="inline">
         <button id="avatar-pick" class="picker" title="pick an avatar from the Active Worlds object paths">Stick figure</button>
         <select id="avatar-select" hidden><option value="">Stick figure (no avatar)</option></select>
-        <label class="drop" id="drop-avatar" title="or drop a file on this button">Add .rwx or .x<input type="file" id="file-avatar" accept=".rwx,.x,.assbin,.zip"></label>
+        <label class="drop" id="drop-avatar" title="or drop files on this button; add the model's images too (or a zip of the model with its images) to see it textured">Add .rwx or .x<input type="file" id="file-avatar" accept=".rwx,.x,.assbin,.zip,.jpg,.jpeg,.png,.bmp,.gif" multiple></label>
       </div>
       <div class="meta" id="avatar-meta"></div>
       <p class="sentence small" id="texture-line" hidden>Texture
@@ -227,6 +227,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=42df6dd94f"></script>
+<script src="app.js?v=838cdfb379"></script>
 </body>
 </html>

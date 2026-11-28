@@ -27,8 +27,10 @@ Active Worlds object paths hosted at
 the megapath): the pickers follow the object path's `avatars.dat`, with its sections (the
 browser's submenus), each avatar's own motions and gesture groups, and a search box. Everything fetched from the library is kept in the browser's own storage, so
 each file comes over the network once. Skinned avatars (.x) wear their own images from the
-object path (Texture: its own images / checkered / none, under the avatar); .rwx textures
-are not read yet. An "OCM (bundled)" tab offers the OCM material
+object path (Texture: its own images / checkered / none, under the avatar); the bundled
+OCM avatars carry their images; a model you add can bring its own: drop its images
+together with it, or a zip of the model with its images (those are used first, and only
+missing ones are looked up online). .rwx textures are not read yet. An "OCM (bundled)" tab offers the OCM material
 that ships with limbo (it is on neither path). "This
 avatar" lists everything the object path's `avatars.dat` assigns to the chosen avatar
 (motions such as walk and wait, and gestures in their groups). Then

@@ -309,6 +309,23 @@ def export_sl(limbs_json, duration_ms: int, fmt: str, avatar_id: str | None = No
     return write_anim(clip)
 
 
+IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".bmp", ".gif", ".tga")
+
+
+def zip_images(data) -> dict:
+    """The images inside a zip (a model zipped with its textures): file name (no folders) -> bytes."""
+    raw = _bytes(data)
+    out = {}
+    if raw[:2] != b"PK":
+        return out
+    import io, zipfile
+    with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+        for n in zf.namelist():
+            if n.lower().endswith(IMAGE_SUFFIXES) and not n.endswith("/"):
+                out[n.replace("\\", "/").rsplit("/", 1)[-1]] = zf.read(n)
+    return out
+
+
 def unzip_text(data) -> str:
     """The first file of a zip (or a gzip, or plain bytes) as text: object-path registries
     such as avatars.zip -> avatars.dat."""
