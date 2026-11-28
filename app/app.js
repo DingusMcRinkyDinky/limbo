@@ -93,7 +93,7 @@
     window.addEventListener('keydown', e => {
       if (['INPUT', 'SELECT', 'BUTTON'].includes(e.target.tagName)) return;
       const step = 12;
-      if (e.key === 'ArrowLeft') pan(-step, 0); else if (e.key === 'ArrowRight') pan(step, 0); else if (e.key === 'ArrowUp') pan(0, -step); else if (e.key === 'ArrowDown') pan(0, step);
+      if (e.key === 'ArrowLeft') pan(step, 0); else if (e.key === 'ArrowRight') pan(-step, 0); else if (e.key === 'ArrowUp') pan(0, step); else if (e.key === 'ArrowDown') pan(0, -step);   // the view moves the way the arrow points
       else if (e.key === 'PageUp') { orbit.r = Math.max(0.1, orbit.r * 0.9); placeCamera(); } else if (e.key === 'PageDown') { orbit.r = Math.min(30, orbit.r * 1.1); placeCamera(); }
       else if (e.key === ' ') $('play').click(); else return;
       e.preventDefault();
@@ -992,9 +992,12 @@
   $('lp-kt').addEventListener('change', moveFromField); $('lp-kt').addEventListener('input', () => { const c = V.P.selected; if (!c) return; const k = nearestKey(c, t * 1000); if (k) moveKey(c, k.t, parseFloat($('lp-kt').value)); });
   $('lp-mode').addEventListener('change', () => { if (keyMode() && V.P.selected) { const k = nearestKey(V.P.selected, t * 1000); if (k) seek(k.t / 1000); } showMoment(); });
   for (const [id, dir] of [['lp-kprev', -1], ['lp-knext', 1]]) $(id).addEventListener('click', () => {
-    const c = V.P.selected; if (!c) return; const ks = limbKeysMs(c), now = t * 1000;
-    const tgt = dir > 0 ? ks.find(x => x > now + 0.5) : [...ks].reverse().find(x => x < now - 0.5);
-    if (tgt != null) { seek(tgt / 1000); showMoment(); }
+    const c = V.P.selected; if (!c) return; const now = t * 1000;
+    const ks = limbKeysMs(c).filter(x => x >= R.a * 1000 - 0.5 && x <= rangeEnd() * 1000 + 0.5);   // keys in the part that plays
+    if (!ks.length) return;
+    let tgt = dir > 0 ? ks.find(x => x > now + 0.5) : [...ks].reverse().find(x => x < now - 0.5);
+    if (tgt == null) tgt = dir > 0 ? ks[0] : ks[ks.length - 1];   // past the last key: on round to the first, like the loop
+    seek(tgt / 1000); showMoment();
   });
   $('lp-reset').addEventListener('click', () => {
     const c = V.P.selected; if (!c) return; delete V.P.limbAdj[c];
