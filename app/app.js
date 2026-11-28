@@ -1920,6 +1920,20 @@
     V.P.floorOff -= c; justSet = true; syncFloor(); resetWorst(); scheduleVerdict();
   });
   $('floor-reset').addEventListener('click', () => { V.P.floorOff = 0; justSet = false; syncFloor(); resetWorst(); scheduleVerdict(); });
+  // reset: back to the file's own floor (no snapping, no offset, no foot fixes); undo brings the settings back
+  const FLOOR_BOXES = ['level-toes', 'bounce-on', 'level-on'];
+  function floorState() { return { mode: $('mode').value, off: V.P.floorOff, boxes: FLOOR_BOXES.map(id => $(id).checked) }; }
+  function setFloorState(st) {
+    V.P.floorOff = st.off; justSet = false;
+    if ($('mode').value !== st.mode) { $('mode').value = st.mode; $('mode').dispatchEvent(new Event('change')); }
+    FLOOR_BOXES.forEach((id, i) => { $(id).checked = st.boxes[i]; });
+    autoLevel(); syncFloor(); syncHere(); resetWorst(); scheduleVerdict();
+  }
+  $('g-reset').addEventListener('click', () => {
+    S.floorUndo = floorState(); setFloorState({ mode: 'joint', off: 0, boxes: FLOOR_BOXES.map(() => false) }); $('g-undo').hidden = false;
+  });
+  $('g-undo').addEventListener('click', () => { if (S.floorUndo) setFloorState(S.floorUndo); S.floorUndo = null; $('g-undo').hidden = true; });
+  for (const id of ['mode', 'setfloor', 'floor-reset', ...FLOOR_BOXES]) $(id).addEventListener(id === 'setfloor' || id === 'floor-reset' ? 'click' : 'change', e => { if (e.isTrusted) $('g-undo').hidden = true; });
   // what Set floor is doing: its offset line, and an orange edge while it changes the clip
   function syncFloor() {
     const auto = isAuto(), off = V.P.floorOff;

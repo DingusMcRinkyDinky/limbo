@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="0bf9fdb71b">
+<meta name="limbo-build" content="cbc62eac31">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=0bf9fdb71b">
+<link rel="stylesheet" href="style.css?v=cbc62eac31">
 </head>
 <body>
 <div id="app">
@@ -159,7 +159,7 @@
     <div id="captions"><span class="sl" id="cap-sl"></span><span class="aw" id="cap-aw"></span></div>
     <div id="floorbar" hidden>
       <div class="floatpanel toolwin" id="g-floor" hidden>
-        <div class="fp-head" data-drag="g-floor" title="drag to move"><span>Set floor</span><span><button id="g-orig" class="linkbtn" aria-pressed="false" title="show the clip without what Set floor does: its floor offset or snapping, and the foot fixes; your Lift and your own corrections stay (O)">show original</button><button class="linkbtn" data-close="t-floor">close</button></span></div>
+        <div class="fp-head" data-drag="g-floor" title="drag to move"><span>Set floor</span><span><button id="g-reset" class="linkbtn" title="back to the file's own floor: no snapping, no offset, no foot fixes">reset</button><button id="g-undo" class="linkbtn" hidden title="bring back what reset removed">undo</button><button id="g-orig" class="linkbtn" aria-pressed="false" title="show the clip without what Set floor does: its floor offset or snapping, and the foot fixes; your Lift and your own corrections stay (O)">show original</button><button class="linkbtn" data-close="t-floor">close</button></span></div>
         <p class="sentence"><select id="mode" class="word"><option value="joint">by joint</option><option value="geometry">by geometry</option><option value="snap">by snapping footfalls</option></select>
           <button id="setfloor" class="primary" title="set the lift so the measured point touches at the current moment">here</button>
           <span class="hint" id="here-hint"></span><span id="floor-off" class="hint" hidden>Floor moved <b id="floor-off-v"></b> <button id="floor-reset" class="linkbtn" title="back to the file's own floor">reset</button></span><span class="hint" id="snap-rec" hidden>(recommended for walks)</span></p>
@@ -215,6 +215,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=0bf9fdb71b"></script>
+<script src="app.js?v=cbc62eac31"></script>
 </body>
 </html>
