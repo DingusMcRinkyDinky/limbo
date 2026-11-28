@@ -294,16 +294,32 @@ segments that AW ignores); Helmut's own walk `helmut01` sinks 6 cm below our flo
 model, which makes it a good in-world calibration case for the floor reference
 (bounding-box bottom vs origin) and the translation unit.
 
-Later ideas (2026-11-28, from the user):
-- Animate joints a sequence leaves alone (e.g. spine0 on Tourist Male's walk): an
-  "add a key here" that gives the joint a track (this key plus standing keys at the
-  start and end), after which it is edited and saved like any other joint.
-- One-click actions like "Fit as a walk": if more are added, put them all behind one
-  "Actions" button that opens a list. Not only fits: e.g. a full turn (360 degrees, or any
-  angle) about a chosen axis spread over the whole clip, or over the selected part
-  (between the brackets) when there is one; fits for idles or dances.
-- Add extra keys to joints that already move (a key between two existing ones), for
-  finer corrections than the sequence's own key spacing allows.
+## Roadmap (2026-11-28, agreed order pending)
+
+1. Code health, before anything big. app/app.js is one 2,600-line closure where parts
+   reach into each other (floor, corrections, motions, bridges, windows), so a change in
+   one place has broken another several times. Split it into modules with small, named
+   interfaces (viewer, timeline and key lane, windows and tools, floor and foot fixes,
+   limb panel, Motion, Actions, settings and storage, clip edits); one place that changes
+   the clip, with undo and redo; the Playwright checks used during development turned into
+   a browser test suite in the repo, run before every push. Then a review pass.
+2. Keys tool (a window, on top of 1's undo): add a key at the playhead, or click keys onto
+   the timeline while a button is held; insert a key halfway between two; double the keys
+   (halve the spacing) or halve them; thin out (remove keys where it changes the motion
+   least, adjusting the neighbours); delete the selected key (Del); smooth the motion over a
+   chosen number of keys (all joints, the selected one, or it and its mirror); start from an
+   empty clip with keys every N ms (then build motion with Motion); right-click menus on
+   joints and on the timeline. Giving a joint the sequence leaves alone (spine0) a key
+   gives it a track, which covers "animate unmoved joints".
+3. Motion: turn the walking path too (walk in a circle); a live preview of the formula
+   while typing (sampled at a fixed number of points, so long clips stay quick).
+4. Second Life .anim: once the four test uploads (~/Hämtningar/limbo-anim-tests) show the
+   cause, apply option a or b (likely: leave Active Worlds-only joints out of .anim; .bvh
+   keeps them).
+5. Textures: classic .rwx textures and masks; the megapath's zipped textures.
+6. Loose ends: the "Using N images" note is overwritten; check the OCM micro avatars
+   (m_ versions) after the frame fix; more Actions (fits for idles, dances).
+7. Later, not soon: configurable keybindings and gestures.
 
 ## Verification so far (2026-11-27)
 
