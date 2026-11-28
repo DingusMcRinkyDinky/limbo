@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="98c78630d8">
+<meta name="limbo-build" content="eeb6b4111d">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=98c78630d8">
+<link rel="stylesheet" href="style.css?v=eeb6b4111d">
 </head>
 <body>
 <div id="app">
@@ -158,13 +158,13 @@
         <p class="sentence" id="bounce-line" hidden><label title="a foot that touches down, lifts a little and touches down again flickers in and out of the snap (a tap); this smooths its height (a correction on the ankle's position at those keys)"><input type="checkbox" id="bounce-on"> Filter out bounces</label>: when a foot comes down, lifts again by up to
           <input id="bounce-cm" class="word num" type="number" min="0.5" max="10" step="0.5" value="2.5"> cm and comes back down, it
           <select id="bounce-how" class="word"><option value="down">stays down from the first touch</option><option value="up">stays up until the second</option></select>.</p>
-        <p class="sentence" id="level-line" hidden><label title="keep the feet levelled at their footfalls: each key where the foot is down (its joint within the distance above of its lowest) and already nearly flat gets a correction that makes the sole level; untick to remove them all (corrections you made yourself stay)"><input type="checkbox" id="level-on"> Level each foot</label>
+        <p class="sentence" id="toes-line" hidden><label title="behind the body the foot tips onto its toes: tilt it back just enough that the toes rest on the floor instead of going through it; as the heel rises the foot may tip more, and once the toes clear the floor nothing changes; the front of the step is never touched"><input type="checkbox" id="level-toes"> Keep the toes out of the floor as the foot rolls off behind</label>.</p>
+        <p class="sentence" id="level-line" hidden><label title="keys where the foot is down and already nearly flat get a correction that makes the sole level; untick to remove them all (corrections you made yourself stay)"><input type="checkbox" id="level-on"> Level each foot</label>
           while it is down and <span class="scrub" data-scrub="level-deg" data-step="0.2" data-default="12">within</span> <input id="level-deg" class="word num" type="number" min="0" max="90" step="1" value="12">° of flat
-          (the front of the step, toes still up, keeps its own motion);
-          <label title="behind the body the foot tips onto its toes: tilt it back just enough that the toes rest on the floor instead of going through it; as the heel rises the foot may tip more, and once the toes clear the floor nothing changes"><input type="checkbox" id="level-toes" checked> keep the toes out of the floor as it rolls off behind</label>;
+          (the front of the step, toes still up, keeps its own motion),
           easing out over <input id="level-ease" class="word num" type="number" min="0" max="6" step="1" value="1" title="keys just outside a corrected stretch get part of its correction, so the foot does not snap back"> key,
-          filling gaps of up to <input id="level-gap" class="word num" type="number" min="0" max="6" step="1" value="1" title="unlevelled keys between levelled ones, while the foot is still down, are levelled too"> key.
-          <span class="hint" id="level-note"></span></p>
+          filling gaps of up to <input id="level-gap" class="word num" type="number" min="0" max="6" step="1" value="1" title="unlevelled keys between levelled ones, while the foot is still down, are levelled too"> key.</p>
+        <p class="sentence"><span class="hint" id="level-note"></span></p>
       </div>
       <div class="floatpanel toolwin" id="g-skip" hidden>
         <div class="fp-head" data-drag="g-skip" title="drag to move"><span>Skip to</span><button class="linkbtn" data-close="t-skip">close</button></div>
@@ -205,6 +205,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=98c78630d8"></script>
+<script src="app.js?v=eeb6b4111d"></script>
 </body>
 </html>

@@ -1299,7 +1299,7 @@
   // level the feet at their footfalls, kept up to date while ticked: keys where a foot is down and already nearly flat
   // get a correction (marked auto) that makes the sole level; keys just outside ease out; short gaps are filled.
   // Keys with a correction made by hand are left alone; unticking removes only the automatic ones.
-  const levelSettings = () => ({ on: ($('level-on').checked || $('bounce-on').checked) && plantOn(), level: $('level-on').checked,
+  const levelSettings = () => ({ on: ($('level-on').checked || $('bounce-on').checked || $('level-toes').checked) && plantOn(), level: $('level-on').checked,
     bounce: $('bounce-on').checked, bounceCm: Math.max(0, num('bounce-cm', 2.5)), bounceHow: $('bounce-how').value, deg: Math.max(0, num('level-deg', 12)),
     ease: Math.max(0, Math.round(num('level-ease', 1))), gap: Math.max(0, Math.round(num('level-gap', 1))), toes: $('level-toes').checked });
   function clearAutoLevel() {
@@ -1374,7 +1374,7 @@
       keys.forEach((x, i) => { if (!lev[i]) return; autoNudge(c, x.k); levelKey(c, x.k); const n = (adj() && adj().nudges || []).find(m => m.t === x.k.t && m.mode === 'key'); if (n) { n.auto = true; n.kind = 'level'; rot[i] = n.rot; } });
       // the back of the step: toes down and through the floor -> tilt back until the toes just rest on it
       const toe = keys.map(() => false);
-      if (L.level && L.toes) {
+      if (L.toes) {
         V.P.plantCurve = savedCurve; V.P.part = side === 'L' ? 'left' : 'right'; V.P.measure = 'geometry';
         const geo = (ts) => { V.update(ts); return V.clearance(); };
         keys.forEach((x, i) => {
@@ -1391,7 +1391,7 @@
         V.P.plantCurve = null; V.P.part = 'left'; V.P.measure = 'joint';
       }
       let eased = 0;   // ease out: the nearest corrected key's correction, a share that shrinks with the distance in keys
-      if (L.level && L.ease > 0) keys.forEach((x, i) => {
+      if (L.level && L.ease > 0) keys.forEach((x, i) => {   // (toe corrections fade out by themselves as the toes leave the floor)
         if (lev[i] || toe[i] || manual[i] || !inside[i]) return;
         let best = null;
         for (let d = 1; d <= L.ease && !best; d++) for (const j of [i - d, i + d]) if (rot[j] && !best) best = { r: rot[j], f: (L.ease + 1 - d) / (L.ease + 1) };
@@ -1407,7 +1407,8 @@
       const nLev = lev.filter(Boolean).length, nToe = toe.filter(Boolean).length;
       const bits = [];
       if (bounced) bits.push(`${bounced} key${bounced === 1 ? '' : 's'} smoothing a bounce`);
-      if (L.level) bits.push(`${nLev} key${nLev === 1 ? '' : 's'} levelled` + (filled ? ` (${filled} filling gaps)` : '') + (nToe ? `, ${nToe} with the toes kept on the floor` : '') + (eased ? `, ${eased} eased` : ''));
+      if (L.level) bits.push(`${nLev} key${nLev === 1 ? '' : 's'} levelled` + (filled ? ` (${filled} filling gaps)` : '') + (eased ? `, ${eased} eased` : ''));
+      if (L.toes) bits.push(`${nToe} key${nToe === 1 ? '' : 's'} with the toes kept on the floor`);
       notes.push(`${side === 'L' ? 'left' : 'right'} foot: ` + (bits.join(', ') || 'nothing to change'));
     }
     V.P.plantCurve = savedCurve; V.P.part = savedPart; V.P.measure = savedMeasure;
@@ -1415,10 +1416,10 @@
     afterFeetChanged();
   }
   let levelTimer = null;
-  function scheduleLevel() { if (!$('level-on').checked && !$('bounce-on').checked && !$('level-note').textContent) return; clearTimeout(levelTimer); levelTimer = setTimeout(autoLevel, 150); }
-  for (const id of ['level-on', 'bounce-on']) $(id).addEventListener('change', () => { if (playing) $('play').click(); autoLevel(); });
+  function scheduleLevel() { if (!$('level-on').checked && !$('bounce-on').checked && !$('level-toes').checked && !$('level-note').textContent) return; clearTimeout(levelTimer); levelTimer = setTimeout(autoLevel, 150); }
+  for (const id of ['level-on', 'bounce-on', 'level-toes']) $(id).addEventListener('change', () => { if (playing) $('play').click(); autoLevel(); });
   for (const id of ['level-deg', 'level-ease', 'level-gap', 'a-threshold', 'bounce-cm']) $(id).addEventListener('input', scheduleLevel);
-  for (const id of ['a-part', 'mode', 'level-toes', 'bounce-how']) $(id).addEventListener('change', scheduleLevel);
+  for (const id of ['a-part', 'mode', 'bounce-how']) $(id).addEventListener('change', scheduleLevel);
   function afterFeetChanged() {
     renderLimbList(); V.drawJoints(); drawTicks(); resetWorst(); renderSeam();
     if (plantOn()) computePlant(); scheduleVerdict(); scheduleHint();
@@ -1777,7 +1778,7 @@
   function isAuto() { return $('mode').value === 'snap'; }
   function applyAuto() {
     const auto = isAuto();
-    $('auto-sentence').hidden = !auto; $('level-line').hidden = !auto; $('bounce-line').hidden = !auto; $('setfloor').disabled = auto;
+    $('auto-sentence').hidden = !auto; $('level-line').hidden = !auto; $('bounce-line').hidden = !auto; $('toes-line').hidden = !auto; $('setfloor').disabled = auto;
     V.P.liftActive = !auto;
     $('lift').disabled = auto; if (auto) $('lift').value = '0';
     $('liftv').textContent = auto ? 'set automatically' : sg(V.P.lift) + ' m';
@@ -1852,7 +1853,7 @@
     heightEl.min = (Math.floor(bh * 0.5 / step) * step).toFixed(2); heightEl.max = (Math.ceil(bh * 1.5 / step) * step).toFixed(2); heightEl.step = String(step);
     heightEl.value = bh.toFixed(2); heightEl.dispatchEvent(new Event('input'));
     $('bob').value = '1'; $('bobv').textContent = 'x1.00'; $('lift').value = '0'; $('liftv').textContent = '+0.000 m';
-    $('mode').value = 'joint'; wasAuto = false; $('auto-sentence').hidden = true; $('level-line').hidden = true; $('bounce-line').hidden = true; $('level-note').textContent = ''; $('setfloor').disabled = false; $('lift').disabled = false; handLift = 0;
+    $('mode').value = 'joint'; wasAuto = false; $('auto-sentence').hidden = true; $('level-line').hidden = true; $('bounce-line').hidden = true; $('toes-line').hidden = true; $('level-note').textContent = ''; $('setfloor').disabled = false; $('lift').disabled = false; handLift = 0;
     $('notes').textContent = (D.notes || []).join('\n');
     $('cap-sl').textContent = V.hasSource ? 'Second Life source' : '';
     $('overlay-label').hidden = !V.hasSource;   // only meaningful with a Second Life figure to overlay
