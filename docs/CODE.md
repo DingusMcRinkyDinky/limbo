@@ -12,7 +12,9 @@ function and puts what it offers on the shared `limbo` object.
 - A few things everyone uses are taken directly: `$`, `el`, `status` and the number helpers
   (Core), `S` and `R` (State), `V` (the viewer).
 - What a part offers is listed at its end: `Object.assign(limbo.Floor, { ... })`.
-- A part does not change another part's variables. It calls a function of that part instead.
+- A part does not change another part's variables or what they hold. It calls a function of
+  that part instead. The shared data model is the exception, written by everyone on purpose:
+  `S` (what is loaded), `R` (the part that plays) and `V.P` (the layers of edits).
   Variables a part shares are read-only for the others; `tools/check.sh` fails if a part
   writes into another (`node tools/parts.js --check`).
 - After an edit, the part that made it only says what kind of edit it was:

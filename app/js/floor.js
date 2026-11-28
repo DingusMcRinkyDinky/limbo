@@ -258,8 +258,8 @@
     resetWorst();
     if (['adjust', 'feet', 'motions', 'original', 'restore'].includes(kind) && plantOn()) computePlant();   // the pose changed: where the feet land
     scheduleVerdict();
-    if (['adjust', 'feet', 'fit', 'range'].includes(kind)) scheduleHint();
-  });
+    if (['adjust', 'feet', 'height', 'range'].includes(kind)) scheduleHint();   // the bounce guess: not on bounce or lift, it does not depend on them
+  }, 'compute');
 
   Object.assign(limbo.Floor, { applyAuto, computeHint, isAuto, plantOn, resetWorst, noteClearance, timeMovedByHand, resetForNewClip, sequenceVerdict, syncFloor, syncHere, updateHereHint });
   Object.defineProperties(limbo.Floor, {   // read only

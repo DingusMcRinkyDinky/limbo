@@ -247,6 +247,27 @@ def test_foot_fixes_settle_after_an_edit(app):
     app.js("limboDebug.selectLimb('lfknee')"); p.click("#lp-tab-global"); p.wait_for_timeout(200)
     p.fill("#lp-fv", "1.2"); p.dispatch_event("#lp-fv", "change"); p.wait_for_timeout(5000)
     adj = lambda: app.js("JSON.stringify(limboDebug.V.P.limbAdj)")
-    a = adj(); p.wait_for_timeout(2500); b = adj()
-    assert a == b, "the automatic foot fixes keep changing after they should have settled"
-    assert '"auto":true' in a
+    a = adj(); n = app.js("limboDebug.edits().feet || 0"); p.wait_for_timeout(2500)
+    assert app.js("limboDebug.edits().feet || 0") == n, "the automatic foot fixes keep re-running after they should have settled"
+    assert adj() == a and n > 0 and '"auto":true' in a
+
+
+def test_window_positions_not_restored_when_remembering_is_off(app):
+    p = app.page
+    app.js("localStorage.setItem('limbo-window-positions', JSON.stringify({ 'g-floor': { left: '333px', top: '111px' } }))")
+    app.tool("set"); p.uncheck("#remember-pos"); p.wait_for_timeout(200)
+    p.reload(); app.wait_ready()
+    assert not p.is_checked("#remember-pos")
+    assert app.js("document.getElementById('g-floor').style.left") != "333px"
+    p.check("#remember-pos")
+
+
+def test_limb_panel_shows_the_recomputed_pose_after_the_foot_fixes(app):
+    """The foot fixes change where the feet land; the This-key fields show the pose after that, not before."""
+    p = app.page; app.tool("floor"); p.check("#snap-on"); p.wait_for_timeout(800)
+    _key_setup(app, limb="lfankle", ts=0.9)
+    app.js("document.getElementById('level-toes').click()"); p.wait_for_timeout(3000)   # (the limb panel covers the box)
+    fields = ("lp-nf", "lp-ns", "lp-nt", "lp-nx", "lp-ny", "lp-nz")
+    shown = [p.input_value("#" + f) for f in fields]
+    app.js("limboDebug.selectLimb('lfankle')"); p.click("#lp-tab-key"); p.wait_for_timeout(300)
+    assert [p.input_value("#" + f) for f in fields] == shown

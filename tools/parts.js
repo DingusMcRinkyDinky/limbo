@@ -17,16 +17,33 @@ const parts = order.map(f => {
 let writes = 0, total = 0;
 for (const p of parts) {
   const peers = new Set(), uses = {}, changes = [];
-  walk.simple(p.ast, {   // const { A, B } = limbo;  names the parts this one uses
-    VariableDeclarator(d) { if (d.init && d.init.type === 'Identifier' && d.init.name === 'limbo' && d.id.type === 'ObjectPattern') for (const q of d.id.properties) peers.add(q.key.name); },
+  const local = {};   // local name -> part: const { A, B: Bee } = limbo;
+  walk.simple(p.ast, {
+    VariableDeclarator(d) { if (d.init && d.init.type === 'Identifier' && d.init.name === 'limbo' && d.id.type === 'ObjectPattern') for (const q of d.id.properties) { peers.add(q.key.name); local[q.value.name || q.key.name] = q.key.name; } },
   });
-  walk.ancestor(p.ast, {
-    MemberExpression(m, anc) {
-      if (m.object.type !== 'Identifier' || !peers.has(m.object.name) || m.computed) return;
-      const k = m.object.name + '.' + m.property.name; (uses[m.object.name] = uses[m.object.name] || new Set()).add(m.property.name);
-      const par = anc[anc.length - 2];
-      if (par && ((par.type === 'AssignmentExpression' && par.left === m) || par.type === 'UpdateExpression')) changes.push(`${k} (line ${m.loc.start.line})`);
+  // a write is an assignment, ++/--, delete, or a destructuring target whose innermost object is another part
+  const rootOf = (n) => { while (n && n.type === 'MemberExpression') n = n.object; return n; };
+  const targets = (n, out = []) => {
+    if (!n) return out;
+    if (n.type === 'MemberExpression') out.push(n);
+    else if (n.type === 'ObjectPattern') n.properties.forEach(q => targets(q.value || q.argument, out));
+    else if (n.type === 'ArrayPattern') n.elements.forEach(e => targets(e, out));
+    else if (n.type === 'AssignmentPattern') targets(n.left, out);
+    else if (n.type === 'RestElement') targets(n.argument, out);
+    return out;
+  };
+  const noteWrite = (m) => { const r = rootOf(m); if (r && r.type === 'Identifier' && local[r.name]) changes.push(`${local[r.name]}${src(m).slice(r.name.length)} (line ${m.loc.start.line})`); };
+  const src = (n) => p.src.slice(n.start, n.end);
+  walk.simple(p.ast, {
+    MemberExpression(m) {
+      if (m.object.type !== 'Identifier' || !local[m.object.name] || m.computed) return;
+      const part = local[m.object.name]; (uses[part] = uses[part] || new Set()).add(m.property.name);
     },
+    AssignmentExpression(a) { targets(a.left).forEach(noteWrite); },
+    UpdateExpression(u) { targets(u.argument).forEach(noteWrite); },
+    UnaryExpression(u) { if (u.operator === 'delete') targets(u.argument).forEach(noteWrite); },
+    ForOfStatement(f) { if (f.left.type !== 'VariableDeclaration') targets(f.left).forEach(noteWrite); },
+    ForInStatement(f) { if (f.left.type !== 'VariableDeclaration') targets(f.left).forEach(noteWrite); },
   });
   const n = Object.values(uses).reduce((a, s) => a + s.size, 0); total += n; writes += changes.length;
   console.log(`${p.f.padEnd(14)} uses ${String(n).padStart(3)} names from ${Object.keys(uses).length} parts` + (changes.length ? `, changes ${changes.length} of theirs` : ''));

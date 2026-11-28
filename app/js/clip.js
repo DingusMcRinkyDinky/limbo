@@ -77,11 +77,7 @@
     if (hasLimbs && !sameClip) Playback.play();
     $('empty').classList.add('hidden');
     $('fit-live').hidden = false;
-    // the slider spans half to one and a half times the avatar's own height, so a cat or a giant starts at x1.00
-    const bh = Fitting.baseHeight(), step = bh < 0.5 ? 0.01 : 0.05;
-    Fitting.heightEl.min = (Math.floor(bh * 0.5 / step) * step).toFixed(2); Fitting.heightEl.max = (Math.ceil(bh * 1.5 / step) * step).toFixed(2); Fitting.heightEl.step = String(step);
-    if (!fromBake) Fitting.heightEl.value = bh.toFixed(2);   // a bridge keeps the avatar, so its height setting too
-    Fitting.heightEl.dispatchEvent(new Event('input'));
+    Fitting.fitHeightSlider(!fromBake);   // a bridge keeps the avatar, so its height setting too
     if (sameClip || fromBake) {   // the same animation (another avatar, or a bridge applied or undone): the fit and Set floor stay as set
       $('bob').dispatchEvent(new Event('input')); $('lift').dispatchEvent(new Event('input')); V.P.floorOff = keepOff; Floor.syncFloor(); Floor.syncHere();
     } else {

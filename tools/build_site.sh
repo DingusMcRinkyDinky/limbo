@@ -8,7 +8,8 @@
 set -eu
 STABLE=$1; ALPHA=$2; OUT=$3
 
-build() {   # test, vendor (its own Pyodide and three.js) and pack one tree
+build() {   # check the parts' rules, test, vendor (its own Pyodide and three.js) and pack one tree
+  if [ -f "$1/tools/parts.js" ]; then (cd "$1" && npm ci --silent && node tools/parts.js --check) || return 1; fi
   (cd "$1" && PYTHONPATH=. python -m pytest -q tests --ignore=tests/browser) || return 1   # (no browser on the deploy)
   [ -d "$1/app/vendor/pyodide" ] || (cd "$1" && python tools/fetch_vendor.py) || return 1
   (cd "$1" && python tools/build_app.py) || return 1

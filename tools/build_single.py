@@ -94,7 +94,8 @@ def main() -> int:
     html, n = re.subn(r'<link rel="stylesheet" href="vendor/fonts\.css">\n<link rel="stylesheet" href="style\.css(\?v=[0-9a-f]+)?">',
                       lambda m: f"<style>\n{fonts_css}\n{css}\n</style>", html)
     assert n == 1, "stylesheet links not found"   # (a lambda: the CSS must not be read as a pattern)
-    html = re.sub(r'<script src="js/[a-z]+\.js(\?v=[0-9a-f]+)?"></script>\n?', '', html)
+    html, n = re.subn(r'<script src="js/[A-Za-z0-9_.-]+\.js(\?v=[0-9a-f]+)?"></script>\n?', '', html)
+    assert n == len(order), f"index.html loads {n} parts, ORDER.txt lists {len(order)}"
     html = html.replace('<script src="vendor/three.min.js"></script>\n',
                         "\n".join(blob_tags) + shim
                         + f"<script>{three_js}</script>\n<script>{asm_js}</script>\n<script>{pyodide_js}</script>\n<script>{app_js}</script>")

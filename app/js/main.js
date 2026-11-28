@@ -1,13 +1,14 @@
 /* limbo: start: the first avatar and clip; the debug handle. */
 (function () {
   'use strict';
-  const { $, status } = limbo.Core;
+  const { $, status, onEdit } = limbo.Core;
   const { S, R } = limbo.State;
   const { V } = limbo.Viewer;
-  const { Playback, Splash, Py, Timeline, Limbs, Clip, Files, Library, Hist } = limbo;   // the other parts this one uses
+  const { Playback, Splash, Py, Timeline, Limbs, Clip, Files, Library, Hist, Windows } = limbo;   // the other parts this one uses
 
-  window.limboDebug = { V, state: S, hist: () => ({ undo: Hist.hist.undo.length, redo: Hist.hist.redo.length }), seek: (ts) => Timeline.seek(ts), range: R, setEdge: Timeline.setEdge, selectLimb: Limbs.selectLimb, applyPanel: Limbs.applyPanel };   // for troubleshooting from the console
-  Playback.start();
+  window.limboDebug = { edits: () => ({ ...edits }), V, state: S, hist: () => ({ undo: Hist.hist.undo.length, redo: Hist.hist.redo.length }), seek: (ts) => Timeline.seek(ts), range: R, setEdge: Timeline.setEdge, selectLimb: Limbs.selectLimb, applyPanel: Limbs.applyPanel };   // for troubleshooting from the console
+  const edits = {}; onEdit((kind) => { edits[kind] = (edits[kind] || 0) + 1; });   // counted, for the tests
+  Windows.restoreWindowPos(); Playback.start();
   const embedded = JSON.parse($('data').textContent || 'null');
   // both lists first (they race on a slow connection), then the demo: the first bundled avatar doing its own walk
   Promise.all([Files.loadBundledAvatars(), Files.loadBundledSeqs()]).then(async () => {

@@ -22,7 +22,13 @@ def main():
     index = ROOT / "app" / "index.html"
     html = index.read_text(encoding="utf-8")
     html = re.sub(r'(href="style\.css)(\?v=[0-9a-f]+)?"', rf'\1?v={stamp}"', html)
-    html = re.sub(r'(src="js/[a-z]+\.js)(\?v=[0-9a-f]+)?"', rf'\1?v={stamp}"', html)
+    # the parts, in the order of app/js/ORDER.txt (the one list of them), each stamped
+    order = (ROOT / "app" / "js" / "ORDER.txt").read_text(encoding="utf-8").split()
+    missing = sorted({p.name for p in parts} - set(order)) + sorted(set(order) - {p.name for p in parts})
+    assert not missing, f"app/js and ORDER.txt disagree: {missing}"
+    tags = "\n".join(f'<script src="js/{f}?v={stamp}"></script>' for f in order)
+    html, n = re.subn(r'(<script src="js/[A-Za-z0-9_.-]+\.js(\?v=[0-9a-f]+)?"></script>\n?)+', tags + "\n", html)
+    assert n == 1, "the block of part scripts in index.html was not found (or is split in two)"
     html = re.sub(r'<meta name="limbo-build" content="[0-9a-f]*">', f'<meta name="limbo-build" content="{stamp}">', html)
     index.write_text(html, encoding="utf-8")
     print(OUT, OUT.stat().st_size, "bytes; stamp", stamp)

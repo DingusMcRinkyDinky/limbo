@@ -96,15 +96,15 @@
     const all = store.get(POS_KEY) || {}; all[w.id] = { left: w.style.left, top: w.style.top }; store.set(POS_KEY, all);
   }
   document.addEventListener('pointerup', e => { const hd = e.target.closest && e.target.closest('.fp-head'); if (hd) saveWindowPos(hd.closest('.floatpanel')); }, true);
-  (function restoreWindowPos() {
+  function restoreWindowPos() {   // Main calls it once every part (the settings too) has loaded
     if (!$('remember-pos').checked) return;
     for (const [id, pos] of Object.entries(store.get(POS_KEY) || {})) { const w = $(id); if (w && pos) { w.style.left = pos.left; w.style.top = pos.top; w.dataset.moved = '1'; } }
-  })();
+  }
   $('forget-pos').addEventListener('click', () => {
     store.del(POS_KEY);
     document.querySelectorAll('.floatpanel').forEach(w => { delete w.dataset.moved; w.style.left = ''; w.style.top = ''; });
     placeWindows(); status('Window positions forgotten: windows open in their usual places again.');
   });
 
-  Object.assign(limbo.Windows, { setOriginal, syncTools });
+  Object.assign(limbo.Windows, { setOriginal, syncTools, restoreWindowPos });
 })();

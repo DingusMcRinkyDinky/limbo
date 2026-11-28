@@ -174,7 +174,7 @@
     edited('feet'); V.update(Playback.t);
   }
 
-  onEdit((kind) => { if (['adjust', 'motions', 'range', 'restore'].includes(kind)) scheduleLevel(); });   // never on 'feet'
+  onEdit((kind) => { if (['adjust', 'motions', 'range', 'restore'].includes(kind)) scheduleLevel(); }, 'compute');   // never on 'feet'
 
   Object.assign(limbo.Feet, { autoLevel, scheduleLevel });
 })();

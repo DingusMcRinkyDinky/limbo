@@ -315,7 +315,7 @@
   onEdit((kind) => {
     if (['adjust', 'feet', 'restore'].includes(kind)) { renderLimbList(); V.drawJoints(); }
     if (kind === 'restore' && V.P.selected) selectLimb(V.P.limbAdj[V.P.selected] || V.limbs.includes(V.P.selected) ? V.P.selected : null);
-    if (kind === 'feet' && V.P.selected) selectLimb(V.P.selected);   // the panel shows the new corrections
+    if (kind === 'feet' && V.P.selected) { const undo = !$('lp-undo').hidden; selectLimb(V.P.selected); $('lp-undo').hidden = !undo; }   // the new corrections; a pending undo stays
     if (['feet', 'original', 'restore'].includes(kind) && V.P.selected && panelTab === 'key') showMoment();
   });
 

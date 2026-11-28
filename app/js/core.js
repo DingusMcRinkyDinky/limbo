@@ -17,12 +17,14 @@
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* not kept */ } }, del(k) { try { localStorage.removeItem(k); } catch (e) { /* nothing */ } } };
   // After an edit, the part that made it says what kind it was; each part that shows or derives something from it
   // refreshes itself. Kinds: 'adjust' (the user's limb changes and corrections), 'feet' (the automatic foot fixes),
-  // 'motions', 'fit' (height, bounce, lift, lock), 'range' (the part that plays), 'bridge', 'original' (a Show
+  // 'motions', 'fit' (bounce, lift, lock), 'height', 'range' (the part that plays), 'bridge', 'original' (a Show
   // original switch), 'restore' (undo or redo: anything may have changed). The foot fixes re-run on the user's
   // edits but never on 'feet', so they cannot set themselves off.
-  const editListeners = [];
-  const onEdit = (fn) => { editListeners.push(fn); };
-  const edited = (kind) => { for (const fn of editListeners) fn(kind); };
+  // Parts that recompute something (where the feet land) listen with onEdit(fn, 'compute') and run first; parts
+  // that only show things listen with onEdit(fn) and see the recomputed state.
+  const editListeners = { compute: [], show: [] };
+  const onEdit = (fn, stage = 'show') => { editListeners[stage].push(fn); };
+  const edited = (kind) => { for (const fn of [...editListeners.compute, ...editListeners.show]) fn(kind); };
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
   Object.assign(limbo.Core, { onEdit, edited, $, el, status, num, sg, r1, r2, versioned, store, KEY_PREFIX, SETTINGS_KEY, POS_KEY, BUILD, PYODIDE_URL });

@@ -198,7 +198,7 @@
   $('r-reset').addEventListener('click', () => { R.a = 0; R.b = null; updateRange(); });
 
   onEdit((kind) => {
-    if (kind === 'restore') updateRange();
+    if (kind === 'restore') updateRange(false);   // 'restore' already covers the range
     if (['adjust', 'feet', 'original', 'restore'].includes(kind)) drawTicks();
   });
 
