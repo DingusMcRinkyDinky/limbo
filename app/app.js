@@ -368,7 +368,7 @@
       const ax = false, bn = $('bones').checked;   // the big axis arrows are gone: the corner gizmo shows the directions
       srcRoot.traverse(o => { if (o.userData.isAxes) o.visible = ax; });
       awRoot.traverse(o => { if (o.userData.isAxes) o.visible = o.userData.pivot ? false : ax; });
-      P.showJoints = bn; P.jointsOnly = bn && $('skelplace').value === 'only'; P.skelPlace = $('skelplace').value === 'only' ? 'on' : $('skelplace').value; syncSkelDist(); checkerU.uChecker.value = $('checker').checked ? 1 : 0;
+      P.showJoints = bn; P.jointsOnly = bn && $('skelplace').value === 'only'; P.skelPlace = $('skelplace').value === 'only' ? 'on' : $('skelplace').value; syncSkelDist(); checkerU.uChecker.value = $('texture').value === 'checker' ? 1 : 0;
       awRoot.traverse(o => { if ((o.isMesh || o.isSkinnedMesh) && !o.userData.isJoint && o.geometry !== jointGeom) o.visible = !P.jointsOnly; });
       drawJoints();
     }
@@ -446,7 +446,7 @@
     function pickGizmo(clientX, clientY) {   // 'left' / 'up' / 'fwd' label under the pointer, or null
       const g = gizmo.rect; if (!g) return null; const r = renderer.domElement.getBoundingClientRect();
       const lx = clientX - r.left - g.x, ly = clientY - r.top - g.top; if (lx < 0 || ly < 0 || lx > g.S || ly > g.S) return null;
-      let best = null, bd = 22;
+      let best = null, bd = 28;
       for (const e of gizmo.ends) { const v = e.pos.clone().project(gizmo.cam), px = (v.x + 1) / 2 * g.S, py = (1 - v.y) / 2 * g.S, d = Math.hypot(px - lx, py - ly); if (d < bd) { bd = d; best = e.txt; } }
       return best || 'inside';
     }
@@ -542,7 +542,7 @@
     function render() {
       drawJoints(); if (P.showJoints || P.jointsOnly) { awRoot && awRoot.updateMatrixWorld(true); sizeJointDots(); }
       renderer.render(scene, camera);
-      const W = renderer.domElement.clientWidth, H = renderer.domElement.clientHeight, S = 110, x = W - S - 18, y = H - S - 6;   // top-right corner, the view buttons below it
+      const W = renderer.domElement.clientWidth, H = renderer.domElement.clientHeight, S = 150, x = W - S - 14, y = H - S - 4;   // top-right corner, the view buttons below it
       gizmo.rect = { x, top: H - y - S, S };
       gizmo.cam.position.copy(camera.position).sub(orbit.target).normalize().multiplyScalar(4); gizmo.cam.up.copy(camera.up); gizmo.cam.lookAt(0, 0, 0);
       renderer.autoClear = false; renderer.setScissorTest(true); renderer.setScissor(x, y, S, S); renderer.setViewport(x, y, S, S);
@@ -1388,7 +1388,7 @@
   $('play').addEventListener('click', () => { stopSeamModes(); playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; });
 
   $('speed').addEventListener('input', e => { speed = parseFloat(e.target.value); $('speedv').textContent = speed.toFixed(1) + 'x'; });
-  for (const id of ['overlay', 'bones', 'checker']) $(id).addEventListener('change', () => V.layout());
+  for (const id of ['overlay', 'bones', 'texture']) $(id).addEventListener('change', () => V.layout());
   $('skelplace').addEventListener('change', () => { V.P.skelDistManual = null; V.layout(); });
   $('skeldist').addEventListener('input', e => { V.P.skelDistManual = parseFloat(e.target.value); V.layout(); });
   $('skeldist').addEventListener('dblclick', () => { V.P.skelDistManual = null; V.layout(); });

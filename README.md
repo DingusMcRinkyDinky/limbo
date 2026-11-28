@@ -59,7 +59,8 @@ previous or next key (the selected limb's, or any key), wrapping round; the scro
 zooms. While "show original" is on, a striped banner at the top says so. A small direction gizmo
 in the top-right corner turns with the camera (red left, green up, blue forward); clicking
 a label looks along that axis, and the view buttons sit under it.
-"checker" draws a checker pattern stuck to the surface, so turning parts such as eyes show.
+"texture: checkered" draws a checker pattern stuck to the surface, so turning parts such
+as eyes show.
 Clicking a dot opens a small panel over the view: the limb (and, ticked by default, its
 mirror, with left and right reversed) turns [×0.6] times as far around its average or
 standing pose, then tilted by fixed angles; and moves [×1] times as far around its average

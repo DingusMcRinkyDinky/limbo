@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="d7bee52d8b">
+<meta name="limbo-build" content="17069791fd">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=d7bee52d8b">
+<link rel="stylesheet" href="style.css?v=17069791fd">
 </head>
 <body>
 <div id="app">
@@ -172,7 +172,7 @@
       <label title="the avatar's skeleton: a dot per joint with its axes; click one to adjust that limb"><input id="bones" type="checkbox" checked> skeleton</label>
       <label title="where the skeleton stands; auto: behind wide T-pose avatars, beside the others"><select id="skelplace"><option value="auto">auto</option><option value="beside">beside</option><option value="behind">behind</option><option value="on">on the avatar</option><option value="only" title="hide the avatar's surface and show only its skeleton">only</option></select></label>
       <label id="skeldist-label" title="distance between the avatar and its skeleton; double-click for the automatic distance">distance <input id="skeldist" type="range" min="0.2" max="4" step="0.05" value="1" style="width:80px"><span id="skeldistv"></span></label>
-      <label title="a checker pattern stuck to the surface, so turning parts (eyes, wrists) show"><input id="checker" type="checkbox"> checker</label>
+      <label title="how the avatar's surface is drawn; checkered: a pattern stuck to the surface, so turning parts (eyes, wrists) show">texture <select id="texture"><option value="none">none</option><option value="checker">checkered</option></select></label>
       <label title="turn the avatar half a turn, if a file follows the other convention"><input id="turn" type="checkbox"> turn 180°</label>
       <label id="lock-label" title="drop the sideways and forward pelvis travel so the avatar stays on the spot"><input id="lock" type="checkbox"> lock in place</label>
     </div>
@@ -181,6 +181,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=d7bee52d8b"></script>
+<script src="app.js?v=17069791fd"></script>
 </body>
 </html>
