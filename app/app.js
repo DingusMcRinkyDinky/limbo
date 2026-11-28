@@ -1085,6 +1085,25 @@
   });
   $('r-in').addEventListener('change', e => setEdge('in', (parseFloat(e.target.value) || 0) / 1000));
   $('r-out').addEventListener('change', e => setEdge('out', (parseFloat(e.target.value) || 0) / 1000));
+  // dragging the words 'Plays' and 'to' moves the brackets live (typing still waits for Enter or leaving the box)
+  $('r-in').addEventListener('input', e => { if (!e.isTrusted) setEdge('in', (parseFloat(e.target.value) || 0) / 1000); });
+  $('r-out').addEventListener('input', e => { if (!e.isTrusted) setEdge('out', (parseFloat(e.target.value) || 0) / 1000); });
+  // Shift + drag on the timeline selects the part that plays (snapping to keys; Alt for any time)
+  $('track').addEventListener('pointerdown', e => {
+    if (!V.D || e.button !== 0 || !e.shiftKey) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const tr = $('track'); tr.setPointerCapture(e.pointerId);
+    const anchor = snap(timeAt(e.clientX), e.altKey), dur = V.duration;
+    const mv = (ev) => {
+      const cur = snap(timeAt(ev.clientX), ev.altKey), lo = Math.min(anchor, cur), hi = Math.max(anchor, cur);
+      showTip(ev.clientX, 'plays ' + Math.round(lo * 1000) + '–' + Math.round(hi * 1000) + ' ms');
+      if (hi - lo < MIN_SPAN) return;
+      R.a = lo; R.b = hi >= dur - 1e-6 ? null : hi; updateRange();
+    };
+    const up = () => { hideTip(); tr.removeEventListener('pointermove', mv); tr.removeEventListener('pointerup', up); tr.removeEventListener('pointercancel', up); };
+    tr.addEventListener('pointermove', mv); tr.addEventListener('pointerup', up); tr.addEventListener('pointercancel', up);
+    mv(e);
+  }, true);
   $('r-reset').addEventListener('click', () => { R.a = 0; R.b = null; updateRange(); });
 
   // the saved clip: only the part between the brackets, time starting at 0, exact keys at the cuts

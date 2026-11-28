@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="27a8a397bd">
+<meta name="limbo-build" content="c0bd191101">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=27a8a397bd">
+<link rel="stylesheet" href="style.css?v=c0bd191101">
 </head>
 <body>
 <div id="app">
@@ -190,7 +190,7 @@
           <canvas id="curve-cv"></canvas><div id="curve-head"></div><span id="curve-legend"></span>
         </div>
         <div id="lane"><canvas id="keylane" title="the selected joint's keys: drag one to move it in time; click elsewhere to go there"></canvas><div id="lane-head"></div></div>
-        <div id="track" title="drag the brackets to set the part that plays and is saved; drag anywhere else to move the playhead (the joint's keys are in the lane above)">
+        <div id="track" title="drag the brackets to set the part that plays and is saved, or Shift + drag to select it; drag anywhere else to move the playhead (the joint's keys are in the lane above)">
           <canvas id="ticks"></canvas>
           <div class="cut" id="cut-l"></div><div class="cut" id="cut-r"></div><div id="span"></div>
           <div class="bracket in" id="h-in" tabindex="0" role="slider" aria-label="start of the part that plays and is saved" title="start: snaps to keyframes, hold Alt for any time"></div>
@@ -199,7 +199,7 @@
         </div>
       </div>
       <label id="speed-label">speed <input id="speed" type="range" min="0.1" max="2" step="0.1" value="1" style="width:70px"><span id="speedv">1.0x</span></label>
-      <div id="range-line">Plays <input id="r-in" class="ms" type="number" min="0" step="1"> to <input id="r-out" class="ms" type="number" min="0" step="1"> of <span id="r-dur"></span> ms<button id="r-reset" class="linkbtn" hidden>play all</button></div>
+      <div id="range-line" title="the part that plays and is saved; Shift + drag on the timeline to select it"><span class="scrub" data-scrub="r-in" data-step="1" data-default="0">Plays</span> <input id="r-in" class="ms" type="number" min="0" step="1"> <span class="scrub" data-scrub="r-out" data-step="1" data-default="">to</span> <input id="r-out" class="ms" type="number" min="0" step="1"> of <span id="r-dur"></span> ms<button id="r-reset" class="linkbtn" hidden>play all</button></div>
       <span id="time"></span>
     </div>
   </main>
@@ -208,6 +208,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=27a8a397bd"></script>
+<script src="app.js?v=c0bd191101"></script>
 </body>
 </html>
