@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="a73fc8a033">
+<meta name="limbo-build" content="98c78630d8">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=a73fc8a033">
+<link rel="stylesheet" href="style.css?v=98c78630d8">
 </head>
 <body>
 <div id="app">
@@ -84,6 +84,7 @@
       <p class="lp-title"><b id="lp-name"></b><label class="lp-both" id="lp-both-label" title="apply the same changes to the other side, left and right reversed"><input type="checkbox" id="lp-both" checked> also <span id="lp-mirror"></span></label>
         <button id="lp-reset" class="linkbtn" title="undo this limb's whole-clip changes (the keys keep their corrections)">reset</button><button id="lp-undo" class="linkbtn" hidden title="bring back what reset removed">undo</button><button id="lp-level" class="linkbtn" hidden title="turn the foot (tilt and roll only) so the sole is level, as when standing, at the current key (or moment); shown under This key">level the foot</button><span id="lp-levelnote" class="hint"></span>
         <span class="lp-tabs" role="tablist"><button id="lp-tab-global" role="tab" aria-selected="true" title="changes that apply to the whole clip">Whole clip</button><button id="lp-tab-key" role="tab" aria-selected="false" title="changes at one key (or one moment)">This key</button></span></p>
+      <p id="lp-still" class="hint" hidden></p>
       <div class="lp-group lp-global"><h4>Rotation <span>· the whole clip</span></h4>
         <p><span class="scrub" data-scrub="lp-fv" data-step="0.005" data-default="1">Scale</span> <input id="lp-f" type="range" min="0" max="2" step="0.01" value="1"> <input id="lp-fv" class="num" type="number" min="0" max="5" step="0.05" value="1"> around its
           <select id="lp-about"><option value="avg">average pose</option><option value="rest">standing pose</option></select>
@@ -102,11 +103,11 @@
           <label class="link"><input type="checkbox" id="lp-tlink" checked> same for all axes</label></p>
         <p id="lp-taxes" hidden><span class="trio"><label class="ax-x"><span class="scrub" data-scrub="lp-tx" data-step="0.005" data-default="1">left</span> ×<input id="lp-tx" class="num" type="number" min="0" max="5" step="0.05" value="1"></label>
           <label class="ax-y"><span class="scrub" data-scrub="lp-ty" data-step="0.005" data-default="1">up</span> ×<input id="lp-ty" class="num" type="number" min="0" max="5" step="0.05" value="1"></label>
-          <label class="ax-z"><span class="scrub" data-scrub="lp-tz" data-step="0.005" data-default="1">forward</span> ×<input id="lp-tz" class="num" type="number" min="0" max="5" step="0.05" value="1"></label></span></p>
+          <label class="ax-z"><span class="scrub" data-scrub="lp-tz" data-step="0.005" data-default="1">fwd</span> ×<input id="lp-tz" class="num" type="number" min="0" max="5" step="0.05" value="1"></label></span></p>
         <p class="weight" title="where the scaling applies: the middle scales the whole movement evenly; toward an end, only that half">Weight <span id="lp-wp-neg" class="wend"></span><input id="lp-wp" type="range" min="-1" max="1" step="0.05" value="0"><span id="lp-wp-pos" class="wend"></span></p>
         <p>Offset <span class="trio"><label title="+ is the avatar's left" class="ax-x"><span class="scrub" data-scrub="lp-px" data-step="0.05" data-default="0">left</span> <input id="lp-px" class="num" type="number" step="0.5" value="0"> cm</label>
           <label class="ax-y"><span class="scrub" data-scrub="lp-py" data-step="0.05" data-default="0">up</span> <input id="lp-py" class="num" type="number" step="0.5" value="0"> cm</label>
-          <label class="ax-z"><span class="scrub" data-scrub="lp-pz" data-step="0.05" data-default="0">forward</span> <input id="lp-pz" class="num" type="number" step="0.5" value="0"> cm</label></span></p>
+          <label class="ax-z"><span class="scrub" data-scrub="lp-pz" data-step="0.05" data-default="0">fwd</span> <input id="lp-pz" class="num" type="number" step="0.5" value="0"> cm</label></span></p>
       </div>
       <div class="lp-group lp-local" id="lp-moment" hidden><h4>At this moment <span id="lp-at"></span>
         <select id="lp-mode" title="smooth: the correction fades out over a width you choose; keyframe: it changes one of this limb's keys and blends to the neighbouring keys"><option value="key" selected>keyframe</option><option value="smooth">smooth</option></select>
@@ -118,7 +119,7 @@
 </p>
         <p id="lp-npos">Position <span class="trio"><label class="ax-x"><span class="scrub" data-scrub="lp-nx" data-step="0.05" data-default="0">left</span> <input id="lp-nx" class="num" type="number" step="0.5" value="0"> cm</label>
           <label class="ax-y"><span class="scrub" data-scrub="lp-ny" data-step="0.05" data-default="0">up</span> <input id="lp-ny" class="num" type="number" step="0.5" value="0"> cm</label>
-          <label class="ax-z"><span class="scrub" data-scrub="lp-nz" data-step="0.05" data-default="0">forward</span> <input id="lp-nz" class="num" type="number" step="0.5" value="0"> cm</label></span></p>
+          <label class="ax-z"><span class="scrub" data-scrub="lp-nz" data-step="0.05" data-default="0">fwd</span> <input id="lp-nz" class="num" type="number" step="0.5" value="0"> cm</label></span></p>
         <p id="lp-nfoot"><span id="lp-smooth"><span class="scrub" data-scrub="lp-nw" data-step="2" data-default="200">fading out over ±</span> <input id="lp-nw" class="num" type="number" min="33" step="10" value="200"> ms</span> <span id="lp-ncorr" class="hint"></span> <button id="lp-ndel" class="linkbtn" hidden>remove this correction</button></p>
         <p id="lp-move" hidden><span class="scrub" data-scrub="lp-kt" data-step="1" data-default="">Move this key to</span> <input id="lp-kt" class="num" type="number" step="1"> ms <span class="hint">(or drag it in the key lane above the timeline)</span></p>
         <p id="lp-playing" class="hint">Pause to correct this limb at one moment.</p>
@@ -154,8 +155,16 @@
           is snapped onto the floor by its
           <select id="a-measure" class="word"><option value="joint">joint</option><option value="geometry">geometry</option></select>;
           between footfalls the snap fades from one to the next. The lift does not apply.</p>
-        <p class="sentence" id="level-line" hidden><button id="level-all" class="linkbtn" title="for each foot, at each of its keys while it is down (its joint within the distance above of its lowest), turn the foot so the sole is level; the corrections show in the key lane and can be changed or removed one by one">level the feet at every footfall</button>
-          <button id="level-undo" class="linkbtn" hidden title="bring back the feet as they were before levelling">undo</button> <span class="hint" id="level-note"></span></p>
+        <p class="sentence" id="bounce-line" hidden><label title="a foot that touches down, lifts a little and touches down again flickers in and out of the snap (a tap); this smooths its height (a correction on the ankle's position at those keys)"><input type="checkbox" id="bounce-on"> Filter out bounces</label>: when a foot comes down, lifts again by up to
+          <input id="bounce-cm" class="word num" type="number" min="0.5" max="10" step="0.5" value="2.5"> cm and comes back down, it
+          <select id="bounce-how" class="word"><option value="down">stays down from the first touch</option><option value="up">stays up until the second</option></select>.</p>
+        <p class="sentence" id="level-line" hidden><label title="keep the feet levelled at their footfalls: each key where the foot is down (its joint within the distance above of its lowest) and already nearly flat gets a correction that makes the sole level; untick to remove them all (corrections you made yourself stay)"><input type="checkbox" id="level-on"> Level each foot</label>
+          while it is down and <span class="scrub" data-scrub="level-deg" data-step="0.2" data-default="12">within</span> <input id="level-deg" class="word num" type="number" min="0" max="90" step="1" value="12">° of flat
+          (the front of the step, toes still up, keeps its own motion);
+          <label title="behind the body the foot tips onto its toes: tilt it back just enough that the toes rest on the floor instead of going through it; as the heel rises the foot may tip more, and once the toes clear the floor nothing changes"><input type="checkbox" id="level-toes" checked> keep the toes out of the floor as it rolls off behind</label>;
+          easing out over <input id="level-ease" class="word num" type="number" min="0" max="6" step="1" value="1" title="keys just outside a corrected stretch get part of its correction, so the foot does not snap back"> key,
+          filling gaps of up to <input id="level-gap" class="word num" type="number" min="0" max="6" step="1" value="1" title="unlevelled keys between levelled ones, while the foot is still down, are levelled too"> key.
+          <span class="hint" id="level-note"></span></p>
       </div>
       <div class="floatpanel toolwin" id="g-skip" hidden>
         <div class="fp-head" data-drag="g-skip" title="drag to move"><span>Skip to</span><button class="linkbtn" data-close="t-skip">close</button></div>
@@ -196,6 +205,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=a73fc8a033"></script>
+<script src="app.js?v=98c78630d8"></script>
 </body>
 </html>

@@ -114,7 +114,11 @@ button.small { padding: 2px 9px; font-size: 12px; }
 #captions span { padding: 3px 9px; border-radius: var(--radius); background: rgba(27,34,48,.75); }
 #captions .sl { color: var(--sl); } #captions .aw { color: var(--aw); }
 #floorbar { position: absolute; left: 0; right: 0; top: 0; bottom: var(--transport-h, 96px); font-size: 13px; }   /* holds the floor and skip windows */
-#floorbar .toolwin { top: 46px; width: min(420px, calc(100% - 28px)); z-index: 4; }
+#floorbar .toolwin { top: 46px; z-index: 4; max-width: calc(100% - 28px); }
+#g-floor { width: min(640px, calc(100% - 28px)); }
+#g-skip { width: max-content; }
+#g-skip .sentence { white-space: nowrap; }
+#g-skip #result { width: 0; min-width: calc(100% - 20px); }   /* the readout wraps to the sentence's width */
 .toolwin[hidden] { display: none; }
 .toolwin .sentence { margin: 6px 10px; line-height: 2.1; }
 .toolwin #result { margin: 4px 10px 8px; }
@@ -296,3 +300,8 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 #pk-list button.item .sub { color: var(--muted); font-size: 12px; }
 #pk-list button.item.on { color: var(--aw); }
 #pk-list .note { color: var(--muted); font-size: 12px; padding: 6px 8px; }
+
+/* joints the sequence does not move: nothing to adjust */
+.limbpanel.still .lp-group, .limbpanel.still .lp-tabs, .limbpanel.still #lp-reset, .limbpanel.still #lp-level, .limbpanel.still #lp-both-label, .limbpanel.still #lp-nudges { display: none !important; }
+#lp-still { margin: 6px 12px 10px; }
+#level-note { display: block; line-height: 1.5; }

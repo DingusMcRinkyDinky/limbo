@@ -294,6 +294,13 @@ segments that AW ignores); Helmut's own walk `helmut01` sinks 6 cm below our flo
 model, which makes it a good in-world calibration case for the floor reference
 (bounding-box bottom vs origin) and the translation unit.
 
+Later ideas (2026-11-28, from the user):
+- Animate joints a sequence leaves alone (e.g. spine0 on Tourist Male's walk): an
+  "add a key here" that gives the joint a track (this key plus standing keys at the
+  start and end), after which it is edited and saved like any other joint.
+- Add extra keys to joints that already move (a key between two existing ones), for
+  finer corrections than the sequence's own key spacing allows.
+
 ## Verification so far (2026-11-27)
 
 - 25 unit tests: byte-stable `.anim` roundtrip; BVH path matches the uploader's
