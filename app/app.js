@@ -1198,7 +1198,7 @@
   }
   // the floor and skip windows stack under their buttons; the limb panel opens beside them (or below, if there is no room);
   // a window that was dragged stays where it was put
-  let winOrder = ['g-floor', 'g-skip', 'seam-panel'];   // top to bottom: the one opened last goes on top
+  let winOrder = ['g-skip', 'g-floor', 'seam-panel'];   // top to bottom: the one opened last goes on top
   function placeWindows() {
     const tl = $('tools'); let y = tl.hidden ? 46 : tl.offsetTop + tl.offsetHeight + 6, right = 0;
     for (const w of winOrder.map(id => $(id))) {
