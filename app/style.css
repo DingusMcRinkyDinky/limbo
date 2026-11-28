@@ -386,13 +386,16 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 
 
 /* the tool column: icons, names on request (the » button), a tooltip on hover */
-#rail { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 0 4px 6px; width: 44px; border-right: 1px solid var(--line); overflow: hidden auto;
-  background: linear-gradient(var(--line), var(--line)) 0 42px / 1px 100% no-repeat, #182030; }   /* the side panel's edge, below the hide button */
-/* the side panel button is a tab of the side panel: its colour, with the panel's edge going round it */
-#rail #r-side { height: 42px; min-height: 42px; margin: 0 0 4px -4px; padding-left: 10px; background: var(--panel); border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); border-radius: 0 0 8px 0; }
-#rail #r-side:hover { background: var(--panel-2); border: 0; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+#rail { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 0 4px 6px; width: 44px; overflow: hidden auto;
+  /* its two edges start below the side panel button, which belongs to the top band with the options bar */
+  background: linear-gradient(var(--line), var(--line)) left 0 top 44px / 1px 100% no-repeat,
+              linear-gradient(var(--line), var(--line)) right 0 top 44px / 1px 100% no-repeat, #182030; }
+#app.side-off #rail { background: linear-gradient(var(--line), var(--line)) right 0 top 44px / 1px 100% no-repeat, #182030; }   /* no edge at the window's edge */
+/* the side panel button: the side panel's colour, joined to the options bar and sharing its bottom line */
+#rail #r-side, #rail #r-side:hover { height: 44px; min-height: 44px; margin: 0 -4px 4px; padding-left: 10px; background: var(--panel); border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+#rail #r-side:hover { color: var(--fg); }
 @media (max-width: 860px) {   /* the side panel sits above: a plain button */
-  #rail { padding-top: 6px; background: #182030; }
+  #rail { padding-top: 6px; background: #182030; border-right: 1px solid var(--line); }
   #rail #r-side, #rail #r-side:hover { height: 36px; min-height: 36px; margin: 0; padding-left: 6px; border: 0; border-radius: 7px; background: transparent; }
   #rail #r-side:hover { background: #263043; }
 }
