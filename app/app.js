@@ -1076,7 +1076,10 @@
     tip.style.left = x + 'px'; tip.style.top = (tr.top - tip.offsetHeight - 30) + 'px';
   }
   function hideTip() { $('scrubtip').hidden = true; }
-  const timeTip = () => Math.round(t * 1000) + ' / ' + Math.round(V.duration * 1000) + ' ms';
+  const timeTip = () => (outsidePress ? 'Shift+click: play all' : Math.round(t * 1000) + ' / ' + Math.round(V.duration * 1000) + ' ms');
+  let outsidePress = false;   // the pointer is outside the part that plays (the playhead stops at its nearest end)
+  $('track').addEventListener('pointermove', e => { if (V.D && e.buttons) { const x = timeAt(e.clientX); outsidePress = x < R.a - 1e-3 || x > rangeEnd() + 1e-3; } }, true);
+  $('track').addEventListener('pointerdown', e => { if (V.D) { const x = timeAt(e.clientX); outsidePress = !e.shiftKey && (x < R.a - 1e-3 || x > rangeEnd() + 1e-3); } }, true);
   function dragWith(el, onMove, onEnd, label) {
     el.addEventListener('pointerdown', e => {
       if (!V.D || e.button !== 0) return; e.preventDefault(); e.stopPropagation();
@@ -1112,14 +1115,18 @@
     if (!V.D || e.button !== 0 || !e.shiftKey) return;
     e.preventDefault(); e.stopImmediatePropagation();
     const tr = $('track'); tr.setPointerCapture(e.pointerId);
-    const anchor = snap(timeAt(e.clientX), e.altKey), dur = V.duration;
+    const anchor = snap(timeAt(e.clientX), e.altKey), dur = V.duration, x0 = e.clientX; let dragged = false;
     const mv = (ev) => {
+      if (Math.abs(ev.clientX - x0) > 3) dragged = true; if (!dragged) { showTip(ev.clientX, 'play all'); return; }
       const cur = snap(timeAt(ev.clientX), ev.altKey), lo = Math.min(anchor, cur), hi = Math.max(anchor, cur);
       showTip(ev.clientX, 'plays ' + Math.round(lo * 1000) + '–' + Math.round(hi * 1000) + ' ms');
       if (hi - lo < MIN_SPAN) return;
       R.a = lo; R.b = hi >= dur - 1e-6 ? null : hi; updateRange();
     };
-    const up = () => { hideTip(); tr.removeEventListener('pointermove', mv); tr.removeEventListener('pointerup', up); tr.removeEventListener('pointercancel', up); };
+    const up = () => {
+      hideTip(); tr.removeEventListener('pointermove', mv); tr.removeEventListener('pointerup', up); tr.removeEventListener('pointercancel', up);
+      if (!dragged) { R.a = 0; R.b = null; updateRange(); }   // Shift+click without dragging: the whole clip again
+    };
     tr.addEventListener('pointermove', mv); tr.addEventListener('pointerup', up); tr.addEventListener('pointercancel', up);
     mv(e);
   }, true);
