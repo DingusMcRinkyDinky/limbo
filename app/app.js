@@ -236,21 +236,62 @@
     // per-limb adjustments: rotation scaled around a reference pose, then a fixed tilt; position likewise
     const offsetQ = (r) => new THREE.Quaternion().setFromEuler(new THREE.Euler(-r[0] * Math.PI / 180, r[2] * Math.PI / 180, r[1] * Math.PI / 180, 'ZXY'));
     const fade = (d, w) => (d >= w ? 0 : 0.5 * (1 + Math.cos(Math.PI * d / w)));   // 1 at the moment, 0 at ±w
-    // Actions > Turn the avatar: a steady turn about the avatar's up / left / fwd axis from a to b (seconds), held after b
-    const SPIN_AXIS = { up: [0, 1, 0], left: [1, 0, 0], fwd: [0, 0, 1] };
-    function spinAt(ts) {
-      let q = null;
-      for (const sp of P.spins) {
-        const u = Math.min(1, Math.max(0, (ts - sp.a) / Math.max(1e-6, sp.b - sp.a))); if (u <= 0) continue;
-        const r = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...SPIN_AXIS[sp.axis]), sp.deg * u * Math.PI / 180);
-        q = q ? r.multiply(q) : r;
+    // ---- Motion: added motions, each a formula over a stretch of time ----
+    // a motion: { on, joint, kind: 'rot' | 'pos', axis: 'up' | 'left' | 'fwd', expr, a, b (seconds) }; the formula gives
+    // degrees (rotation, about the axis in the joint's parent frame) or cm (offset); u runs 0..1 from a to b (held at 0
+    // before a and at 1 after b), t is the time in seconds
+    const AXIS = { up: [0, 1, 0], left: [1, 0, 0], fwd: [0, 0, 1] };
+    function compileExpr(src) {   // a small formula reader: numbers, u, t, pi, e, + - * / ^, brackets, and a few functions
+      const toks = [], re = /\s*(?:(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+)|([A-Za-z_]\w*)|(\*\*|[-+*\/^(),]))/y; let i = 0; src = String(src);
+      while (i < src.length) {
+        if (/^\s*$/.test(src.slice(i))) break;
+        re.lastIndex = i; const m = re.exec(src); if (!m) throw new Error('cannot read "' + src.slice(i).trim().slice(0, 10) + '"');
+        i = re.lastIndex; toks.push(m[1] != null ? { n: parseFloat(m[1]) } : m[2] != null ? { id: m[2] } : { op: m[3] === '**' ? '^' : m[3] });
       }
+      if (!toks.length) throw new Error('the formula is empty');
+      let k = 0; const peek = () => toks[k], next = () => toks[k++];
+      const FN = { sin: Math.sin, cos: Math.cos, tan: Math.tan, abs: Math.abs, sqrt: Math.sqrt, exp: Math.exp, log: Math.log, floor: Math.floor, round: Math.round, min: Math.min, max: Math.max, pow: Math.pow, sign: Math.sign };
+      const CONST = { pi: Math.PI, e: Math.E };
+      const close = () => { const c = next(); if (!c || c.op !== ')') throw new Error('a bracket is not closed'); };
+      function sum() { let x = product(); while (peek() && (peek().op === '+' || peek().op === '-')) { const o = next().op, y = product(), x0 = x; x = o === '+' ? (u, t) => x0(u, t) + y(u, t) : (u, t) => x0(u, t) - y(u, t); } return x; }
+      function product() { let x = unary(); while (peek() && (peek().op === '*' || peek().op === '/')) { const o = next().op, y = unary(), x0 = x; x = o === '*' ? (u, t) => x0(u, t) * y(u, t) : (u, t) => x0(u, t) / y(u, t); } return x; }
+      function unary() { if (peek() && (peek().op === '-' || peek().op === '+')) { const o = next().op, x = unary(); return o === '-' ? (u, t) => -x(u, t) : x; } return power(); }
+      function power() { const x = atom(); if (peek() && peek().op === '^') { next(); const y = unary(); return (u, t) => Math.pow(x(u, t), y(u, t)); } return x; }
+      function atom() {
+        const tk = next(); if (!tk) throw new Error('the formula ends too early');
+        if (tk.n != null) return () => tk.n;
+        if (tk.op === '(') { const x = sum(); close(); return x; }
+        if (tk.id) {
+          const id = tk.id.toLowerCase();
+          if (id === 'u') return (u) => u; if (id === 't') return (u, t) => t; if (id in CONST) return () => CONST[id];
+          if (id in FN) { const o = next(); if (!o || o.op !== '(') throw new Error(id + ' needs brackets: ' + id + '(...)');
+            const args = [sum()]; while (peek() && peek().op === ',') { next(); args.push(sum()); } close(); const f = FN[id]; return (u, t) => f(...args.map(g => g(u, t))); }
+          throw new Error('unknown word "' + tk.id + '" (use u, t, pi, sin, cos, abs, min, max, ...)');
+        }
+        throw new Error('unexpected "' + tk.op + '"');
+      }
+      const f = sum(); if (k < toks.length) { const x = toks[k]; throw new Error('unexpected "' + (x.op || x.id || x.n) + '" (an operator missing?)'); }
+      return f;
+    }
+    const fnCache = new Map();
+    function fnOf(expr) { if (!fnCache.has(expr)) { let f = null; try { f = compileExpr(expr); } catch (e) { f = null; } fnCache.set(expr, f); } return fnCache.get(expr); }
+    function motionsFor(classic, kind) { return P.motions.filter(m => m.on && m.joint === classic && m.kind === kind && fnOf(m.expr)); }
+    function motionValue(m, ts) { const u = Math.min(1, Math.max(0, (ts - m.a) / Math.max(1e-6, m.b - m.a))); const v = fnOf(m.expr)(u, ts); return isFinite(v) ? v : 0; }
+    function motionRot(classic, ts) {
+      let q = null;
+      for (const m of motionsFor(classic, 'rot')) { const r = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...AXIS[m.axis]), motionValue(m, ts) * Math.PI / 180); q = q ? r.multiply(q) : r; }
       return q;
     }
+    function motionPos(classic, ts) {
+      let v = null;
+      for (const m of motionsFor(classic, 'pos')) { const d = new THREE.Vector3(...AXIS[m.axis]).multiplyScalar(motionValue(m, ts) / 100); v = v ? v.add(d) : d; }
+      return v;
+    }
+    const motionsOn = (forSave) => P.motions.length && !(P.hideMotions && !forSave);
     function scaleRot(classic, q, forSave = false, tms = null) {
-      const sp = classic === 'pelvis' && P.spins.length && tms != null ? spinAt(tms / 1000) : null;   // the turn acts on the whole avatar
+      const mq = tms != null && motionsOn(forSave) ? motionRot(classic, tms / 1000) : null;
       const out0 = scaleRotLimb(classic, q, forSave, tms);
-      return sp ? sp.multiply(out0) : out0;
+      return mq ? mq.multiply(out0) : out0;
     }
     function scaleRotLimb(classic, q, forSave, tms) {
       const a = P.limbAdj[classic]; if (!a || (P.showOriginal && !forSave)) return q;
@@ -281,6 +322,10 @@
                               : fade(Math.abs(tms - n.t), n.w);
     }
     function adjPos(classic, p, forSave = false, tms = null) {   // p: the key's translation in metres, avatar file axes (+x left, +y up, +z forward)
+      const out = adjPosLimb(classic, p, forSave, tms), mv = tms != null && motionsOn(forSave) ? motionPos(classic, tms / 1000) : null;
+      return mv ? out.clone().add(mv) : out;
+    }
+    function adjPosLimb(classic, p, forSave, tms) {
       const a = P.limbAdj[classic]; if (!a || (P.showOriginal && !forSave)) return p;
       const ref = a.tabout === 'rest' ? new THREE.Vector3() : (meanP[classic] || new THREE.Vector3());
       const dev = p.clone().sub(ref), tf = a.tf == null ? 1 : a.tf;
@@ -297,7 +342,7 @@
     }
     const slMat = new THREE.MeshStandardMaterial({ color: 0x3fb8af, emissive: 0x0f3b38 }), slLine = new THREE.LineBasicMaterial({ color: 0x3fb8af });
     const awMat = new THREE.MeshStandardMaterial({ color: 0xf2b134, emissive: 0x4a3410 }), awLine = new THREE.LineBasicMaterial({ color: 0xf2b134 });
-    const P = { spins: [], bob: 1, lift: 0, floorOff: 0, hideFloor: false, hideBridge: false, srcBob: 1, heightScale: 1, plantCurve: null, PLANT_N: 70, turn: false, lock: false, limbAdj: {}, selected: null, jointsOnly: false, bridge: null };
+    const P = { motions: [], hideMotions: false, bob: 1, lift: 0, floorOff: 0, hideFloor: false, hideBridge: false, srcBob: 1, heightScale: 1, plantCurve: null, PLANT_N: 70, turn: false, lock: false, limbAdj: {}, selected: null, jointsOnly: false, bridge: null };
     function dispose(root) { if (!root) return; root.traverse(o => { if (o.geometry && o.geometry !== jointGeom) o.geometry.dispose(); }); scene.remove(root); }
 
     function load(data) {
@@ -611,18 +656,18 @@
     function adjustedLimbs() {
       const hs = P.heightScale;
       const withNudgeKeys = (l) => {   // a correction's fade needs keys inside its window, every 1/30 s
-        const a = P.limbAdj[l.classic], spins = l.classic === 'pelvis' ? P.spins : [];
-        if (((!a || !a.nudges || !a.nudges.length) && !spins.length) || !l.keys.length) return l.keys;
+        const a = P.limbAdj[l.classic], mots = P.motions.filter(m => m.on && m.joint === l.classic && fnOf(m.expr));
+        if (((!a || !a.nudges || !a.nudges.length) && !mots.length) || !l.keys.length) return l.keys;
         const ts = new Set(l.keys.map(k => k[0]));
         if (a && a.nudges) for (const n of a.nudges.filter(n => n.mode !== 'key')) for (let x = Math.max(0, n.t - n.w); x <= Math.min(duration * 1000, n.t + n.w); x += 1000 / 30) ts.add(Math.round(x));
-        for (const sp of spins) { for (let x = sp.a * 1000; x <= sp.b * 1000; x += 1000 / 30) ts.add(Math.round(x)); ts.add(Math.round(sp.b * 1000)); }
+        for (const m of mots) { for (let x = m.a * 1000; x <= m.b * 1000; x += 1000 / 30) ts.add(Math.round(x)); ts.add(Math.round(m.b * 1000)); }   // a key every 1/30 s through each motion
         return [...ts].sort((x, y) => x - y).map(tm => { const k0 = l.keys.find(k => k[0] === tm); if (k0) return k0;
           const s = sampleSeq(l.keys, tm), q = s.q.clone().normalize(), sn = Math.sqrt(Math.max(0, 1 - q.w * q.w)), sg = q.w < 0 ? -1 : 1;
           return sn < 1e-9 ? [tm, 0, 1, 0, 0, s.p.x, s.p.y, s.p.z] : [tm, sg * q.x / sn, sg * q.y / sn, sg * q.z / sn, 2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI, s.p.x, s.p.y, s.p.z]; });
       };
       const moved = (l, keys) => (warpPairs(l.classic) ? keys.map(k => [Math.round(unwarp(l.classic, k[0])), ...k.slice(1)]) : keys);
       return D.seq.limbs.map(l => ({ name: l.name, classic: l.classic, keys: moved(l, withNudgeKeys(l).map(k => {
-        if (P.limbAdj[l.classic] || (l.classic === 'pelvis' && P.spins.length)) {   // bake the limb's adjustments (and the turns) into the key
+        if (P.limbAdj[l.classic] || P.motions.some(m => m.on && m.joint === l.classic)) {   // bake the limb's adjustments (and added motions) into the key
           const q = scaleRot(l.classic, qOfKey(k), true, k[0]).normalize(), sn = Math.sqrt(Math.max(0, 1 - q.w * q.w)), sg = q.w < 0 ? -1 : 1;
           const ang = 2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI;
           const pp = adjPos(l.classic, new THREE.Vector3(k[5], k[6], k[7]), true, k[0]);
@@ -800,7 +845,7 @@
       const up = new THREE.Vector3(0, 1, 0).applyQuaternion(now.multiply(rest.invert()));
       return Math.acos(Math.min(1, Math.max(-1, up.y))) * 180 / Math.PI;
     }
-    return { moves, levelError, jointPose, solveCorrection, textureUrl: null, get hasImages() { return texMats.length > 0; }, get slNodes() { return slNodes; }, syncSkelDist, centerX, setView: (p) => setView(p), cropSource, warp, unwarp, keyTimesOrig, P, load, layout, update, render, clearance, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
+    return { compileExpr, moves, levelError, jointPose, solveCorrection, textureUrl: null, get hasImages() { return texMats.length > 0; }, get slNodes() { return slNodes; }, syncSkelDist, centerX, setView: (p) => setView(p), cropSource, warp, unwarp, keyTimesOrig, P, load, layout, update, render, clearance, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
              get hasSource() { return !!(D && D.source && D.source.duration > 0); }, get pelvisMoves() { const l = seqByClassic['pelvis']; return !!(l && l.keys.some(k => Math.abs(k[6] - pelvisMeanY) > 1e-4)); } };
   })();
 
@@ -983,8 +1028,8 @@
   function afterBridge() { renderSeam(); resetWorst(); scheduleVerdict(); }
   function applyBridge() {   // make the previewed bridge part of the clip: cut to the brackets, add the bridge, timeline grows
     const br = V.P.bridge; if (!br || !V.D) return;
-    const op = { a: br.a, b: br.b, ms: br.ms, before: structuredClone({ limbAdj: V.P.limbAdj, spins: V.P.spins }) }; (S.ops = S.ops || []).push(op);
-    V.P.spins = V.P.spins.map(sp => ({ ...sp, a: Math.max(0, sp.a - op.a), b: Math.min(op.b - op.a, sp.b - op.a) })).filter(sp => sp.b > sp.a);
+    const op = { a: br.a, b: br.b, ms: br.ms, before: structuredClone({ limbAdj: V.P.limbAdj, motions: V.P.motions }) }; (S.ops = S.ops || []).push(op);
+    V.P.motions = V.P.motions.map(m => ({ ...m, a: Math.max(0, m.a - op.a), b: Math.min(op.b - op.a, m.b - op.a) })).filter(m => m.b > m.a);
     for (const a of Object.values(V.P.limbAdj)) if (a.nudges) a.nudges = a.nudges.map(n => ({ ...n, t: n.t - Math.round(op.a * 1000), lo: n.lo != null ? n.lo - Math.round(op.a * 1000) : n.lo, hi: n.hi != null ? n.hi - Math.round(op.a * 1000) : n.hi }))
       .filter(n => n.t >= 0 && n.t <= Math.round((op.b - op.a) * 1000));
     for (const a of Object.values(V.P.limbAdj)) if (a.retimes) a.retimes = a.retimes.map(r => ({ orig: r.orig - Math.round(op.a * 1000), to: r.to - Math.round(op.a * 1000) })).filter(r => r.orig >= 0 && r.orig <= Math.round((op.b - op.a) * 1000));
@@ -992,7 +1037,7 @@
   }
   function undoBridge() {
     if (!S.ops || !S.ops.length || !S.baseD) return;
-    const op = S.ops.pop(); if (op.before) { V.P.limbAdj = op.before.limbAdj; V.P.spins = op.before.spins; }
+    const op = S.ops.pop(); if (op.before) { V.P.limbAdj = op.before.limbAdj; V.P.motions = op.before.motions; }
     V.load(structuredClone(S.baseD)); let D = V.D;
     for (const op of S.ops) { D = bakeOne(D, op); V.load(D); }
     show(D, true); status('Bridge undone.');
@@ -1240,14 +1285,14 @@
   }
   // tools: the floor and skip bars open from buttons in the top-left corner (remembered in this browser)
   function syncTools() {
-    for (const [btn, grp] of [['t-floor', 'g-floor'], ['t-skip', 'g-skip'], ['t-seam', 'seam-panel'], ['t-act', 'g-act']]) $(grp).hidden = $(btn).getAttribute('aria-pressed') !== 'true';
+    for (const [btn, grp] of [['t-floor', 'g-floor'], ['t-skip', 'g-skip'], ['t-seam', 'seam-panel'], ['t-mot', 'g-mot'], ['t-act', 'g-act']]) $(grp).hidden = $(btn).getAttribute('aria-pressed') !== 'true';
     if ($('seam-panel').hidden) stopSeamModes(); else renderSeamPanel();
     syncFloor();
     placeWindows();
   }
   // the floor and skip windows stack under their buttons; the limb panel opens beside them (or below, if there is no room);
   // a window that was dragged stays where it was put
-  let winOrder = ['g-skip', 'g-floor', 'seam-panel', 'g-act'];
+  let winOrder = ['g-skip', 'g-floor', 'seam-panel', 'g-mot', 'g-act'];
   // the window opened or clicked last is drawn in front of the others
   let zTop = 10;
   function raise(w) { if (w && w.style.zIndex != zTop) w.style.zIndex = ++zTop; }
@@ -1266,7 +1311,7 @@
     else if (right + 8 + lp.offsetWidth <= st.width - 14) { lp.style.left = (right + 8) + 'px'; lp.style.top = (tl.hidden ? 46 : tl.offsetTop + tl.offsetHeight + 6) + 'px'; }
     else { lp.style.left = '14px'; lp.style.top = y + 'px'; }
   }
-  for (const id of ['g-floor', 'g-skip', 'seam-panel', 'g-act', 'limb-panel', 'tools']) new ResizeObserver(() => placeWindows()).observe($(id));
+  for (const id of ['g-floor', 'g-skip', 'seam-panel', 'g-mot', 'g-act', 'limb-panel', 'tools']) new ResizeObserver(() => placeWindows()).observe($(id));
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => $(b.dataset.close).click()));
   document.querySelectorAll('.fp-head[data-drag]').forEach(h => {
     const w = $(h.dataset.drag); let d = null;
@@ -1275,11 +1320,11 @@
       w.style.left = Math.min(Math.max(0, e.clientX - d.x), st.width - w.offsetWidth) + 'px'; w.style.top = Math.min(Math.max(0, e.clientY - d.y), st.height - 60) + 'px'; });
     h.addEventListener('pointerup', () => { d = null; });
   });
-  for (const [btn, key] of [['t-floor', 'limbo-tool-floor'], ['t-skip', 'limbo-tool-skip'], ['t-seam', 'limbo-tool-seam'], ['t-act', 'limbo-tool-act']]) {
+  for (const [btn, key] of [['t-floor', 'limbo-tool-floor'], ['t-skip', 'limbo-tool-skip'], ['t-seam', 'limbo-tool-seam'], ['t-mot', 'limbo-tool-mot'], ['t-act', 'limbo-tool-act']]) {
     try { if (localStorage.getItem(key) === '1') $(btn).setAttribute('aria-pressed', 'true'); } catch (e) { /* no storage: start closed */ }
     $(btn).addEventListener('click', () => {
       const on = $(btn).getAttribute('aria-pressed') !== 'true'; $(btn).setAttribute('aria-pressed', String(on));
-      if (on) { const id = { 't-floor': 'g-floor', 't-skip': 'g-skip', 't-seam': 'seam-panel', 't-act': 'g-act' }[btn]; winOrder = [id, ...winOrder.filter(x => x !== id)]; }
+      if (on) { const id = { 't-floor': 'g-floor', 't-skip': 'g-skip', 't-seam': 'seam-panel', 't-mot': 'g-mot', 't-act': 'g-act' }[btn]; winOrder = [id, ...winOrder.filter(x => x !== id)]; }
       try { localStorage.setItem(key, on ? '1' : '0'); } catch (e) { /* not remembered */ }
       syncTools();
     });
@@ -1630,31 +1675,34 @@
   // only the automatic foot fixes. Each is its own switch (both may be on); the banner says what is hidden.
   // O flips the switch of the window used last (or the one that is open).
   function syncOriginal() {
-    const limbs = V.P.showOriginal, auto = V.P.hideAuto, bridge = V.P.hideBridge;
-    for (const [id, on] of [['lp-orig', limbs], ['g-orig', auto], ['sp-orig', bridge]]) { $(id).setAttribute('aria-pressed', String(on)); $(id).textContent = on ? 'showing original' : 'show original'; }
-    $('orig-banner').hidden = !(limbs || auto || bridge);
-    const parts = [limbs && 'limb adjustments', auto && 'Set floor', bridge && 'the bridge'].filter(Boolean);
+    const limbs = V.P.showOriginal, auto = V.P.hideAuto, bridge = V.P.hideBridge, mots = V.P.hideMotions;
+    for (const [id, on] of [['lp-orig', limbs], ['g-orig', auto], ['sp-orig', bridge], ['mo-orig', mots]]) { $(id).setAttribute('aria-pressed', String(on)); $(id).textContent = on ? 'showing original' : 'show original'; }
+    $('orig-banner').hidden = !(limbs || auto || bridge || mots);
+    const parts = [limbs && 'limb adjustments', auto && 'Set floor', bridge && 'the bridge', mots && 'added motions'].filter(Boolean);
     $('orig-text').textContent = 'Original: ' + (parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0] || '') + ' hidden';
     $('orig-banner').title = [limbs && 'all limb adjustments are hidden (yours and the automatic foot fixes)',
       auto && 'what Set floor does is hidden: its floor offset or snapping, and the foot fixes; your Lift and your own corrections stay',
-      bridge && 'the loop bridge is hidden: a previewed one is skipped, an applied one is cut off when playing to the end, so you see the seam as it was'].filter(Boolean).join('; ');
+      bridge && 'the loop bridge is hidden: a previewed one is skipped, an applied one is cut off when playing to the end, so you see the seam as it was',
+      mots && 'the motions added in Motion are hidden'].filter(Boolean).join('; ');
     if (seamPlay || !$('seam-panel').hidden) renderSeamPanel();
     drawTicks(); resetWorst(); if (plantOn()) computePlant(); scheduleVerdict(); if (V.P.selected && panelTab === 'key') showMoment();
   }
-  function setOriginal(which) { V.P.showOriginal = which === 'limbs' || which === 'both'; V.P.hideAuto = V.P.hideFloor = which === 'auto' || which === 'both'; V.P.hideBridge = false; syncOriginal(); }
+  function setOriginal(which) { V.P.showOriginal = which === 'limbs' || which === 'both'; V.P.hideAuto = V.P.hideFloor = which === 'auto' || which === 'both'; V.P.hideBridge = false; V.P.hideMotions = false; syncOriginal(); }
   $('orig-back').addEventListener('click', () => setOriginal(null));
   $('lp-orig').addEventListener('click', () => { V.P.showOriginal = !V.P.showOriginal; syncOriginal(); });
   $('g-orig').addEventListener('click', () => { V.P.hideAuto = V.P.hideFloor = !V.P.hideAuto; syncOriginal(); });
   $('sp-orig').addEventListener('click', () => { V.P.hideBridge = !V.P.hideBridge; syncOriginal(); });
+  $('mo-orig').addEventListener('click', () => { V.P.hideMotions = !V.P.hideMotions; syncOriginal(); });
   let lastWin = 'limb';
   $('limb-panel').addEventListener('pointerdown', () => { lastWin = 'limb'; }, true);
   $('g-floor').addEventListener('pointerdown', () => { lastWin = 'floor'; }, true);
   $('seam-panel').addEventListener('pointerdown', () => { lastWin = 'seam'; }, true);
+  $('g-mot').addEventListener('pointerdown', () => { lastWin = 'motion'; }, true);
   window.addEventListener('limbo-origkey', () => {
-    const open = { limb: !$('limb-panel').hidden, floor: !$('g-floor').hidden, seam: !$('seam-panel').hidden };
-    const win = open[lastWin] ? lastWin : ['limb', 'floor', 'seam'].find(w => open[w]);
-    if (win) $({ limb: 'lp-orig', floor: 'g-orig', seam: 'sp-orig' }[win]).click();
-    else status('O compares with the original in Adjust a limb, Set floor or Loop seam: open one of them first.');
+    const open = { limb: !$('limb-panel').hidden, floor: !$('g-floor').hidden, seam: !$('seam-panel').hidden, motion: !$('g-mot').hidden };
+    const win = open[lastWin] ? lastWin : ['limb', 'floor', 'seam', 'motion'].find(w => open[w]);
+    if (win) $({ limb: 'lp-orig', floor: 'g-orig', seam: 'sp-orig', motion: 'mo-orig' }[win]).click();
+    else status('O compares with the original in Adjust a limb, Set floor, Loop seam or Motion: open one of them first.');
   });
   (() => {   // drag the panel by its header
     const lp = $('limb-panel'), h = $('lp-drag'); let d = null;
@@ -1880,22 +1928,76 @@
   heightEl.addEventListener('input', () => { V.P.heightScale = Math.abs(parseFloat(heightEl.value) - baseHeight()) <= parseFloat(heightEl.step || "0.05") / 2 + 1e-9 ? 1 : parseFloat(heightEl.value) / baseHeight(); $('heightv').textContent = parseFloat(heightEl.value).toFixed(2) + ' m, translation x' + ((V.D ? V.D.scale : 1) * V.P.heightScale).toFixed(2); resetWorst(); scheduleVerdict(); scheduleHint(); });
   $('bob').addEventListener('input', e => { V.P.bob = parseFloat(e.target.value); $('bobv').textContent = 'x' + V.P.bob.toFixed(2); resetWorst(); scheduleVerdict(); });
   $('usehint').addEventListener('click', () => { if (hintValue === null) return; $('bob').value = hintValue.toFixed(2); $('bob').dispatchEvent(new Event('input')); });
-  // Actions > Turn the avatar: listed with 'remove'; saved with the clip
-  function renderSpins() {
-    const el = $('spin-list'); el.innerHTML = '';
-    V.P.spins.forEach((sp, i) => {
-      const row = document.createElement('div'); row.className = 'hint';
-      row.append(`Turns ${sp.deg}° about ${sp.axis}, ${Math.round(sp.a * 1000)}–${Math.round(sp.b * 1000)} ms `);
-      const x = document.createElement('button'); x.className = 'linkbtn'; x.textContent = 'remove';
-      x.onclick = () => { V.P.spins.splice(i, 1); afterSpins(); $('fitwalk-note').textContent = `Last action: removed the turn of ${sp.deg}° about ${sp.axis} (${Math.round(sp.a * 1000)}–${Math.round(sp.b * 1000)} ms).`; }; row.append(x); el.append(row);
-    });
+  // ---- Motion: add a rotation or offset to a joint, as a formula over a stretch of time ----
+  // the shape choices write the formula; typing in the formula makes it 'custom'
+  const SHAPES = { steady: (A) => `${A}*u`, wave: (A, N) => `${A}*sin(2*pi*${N}*u)`, bob: (A, N) => `${A}*(1-cos(2*pi*${N}*u))/2`, ease: (A) => `${A}*(1-cos(pi*u))/2` };
+  const KIND_WORD = { rot: 'rotation', pos: 'offset' };
+  let motionEdit = null, motionSeq = 0;
+  function motionJoints() {
+    const sel = $('m-joint'), keep = sel.value; sel.innerHTML = '';
+    const opt = (v, txt) => { const o = document.createElement('option'); o.value = v; o.textContent = txt; sel.append(o); };
+    if (V.limbs.includes('pelvis')) opt('pelvis', 'the whole avatar (pelvis)');
+    for (const c of V.limbs) if (c !== 'pelvis' && V.moves(c)) opt(c, c);
+    if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
   }
-  function afterSpins() { $('t-act').classList.toggle('changing', V.P.spins.length > 0); $('t-act').textContent = V.P.spins.length ? 'Actions (turn)' : 'Actions'; renderSpins(); resetWorst(); if (plantOn()) computePlant(); scheduleVerdict(); scheduleLevel(); }
+  function syncMotionForm(fromShape = true) {
+    const kind = $('m-kind').value, shape = $('m-shape').value, unit = kind === 'rot' ? '°' : 'cm';
+    $('m-axword').textContent = kind === 'rot' ? 'about' : 'along'; $('m-unit').textContent = unit; $('m-unit2').textContent = unit;
+    $('m-amtw').hidden = shape === 'custom'; $('m-repw').hidden = !(shape === 'wave' || shape === 'bob');
+    if (fromShape && SHAPES[shape]) $('m-expr').value = SHAPES[shape](num('m-amt', 10), num('m-reps', 1));
+    checkMotionExpr();
+  }
+  function checkMotionExpr() {
+    try { V.compileExpr($('m-expr').value); $('m-err').textContent = ''; $('m-add').disabled = false; return true; }
+    catch (e) { $('m-err').textContent = 'The formula: ' + e.message + '.'; $('m-add').disabled = true; return false; }
+  }
+  for (const id of ['m-kind', 'm-shape']) $(id).addEventListener('change', () => syncMotionForm(true));
+  for (const id of ['m-amt', 'm-reps']) $(id).addEventListener('input', () => syncMotionForm(true));
+  $('m-expr').addEventListener('input', () => { $('m-shape').value = 'custom'; syncMotionForm(false); });
+  const motionText = (m) => `${m.joint === 'pelvis' ? 'whole avatar' : m.joint} · ${KIND_WORD[m.kind]} ${m.kind === 'rot' ? 'about' : 'along'} ${m.axis} · ${m.expr} ${m.kind === 'rot' ? '°' : 'cm'} · ${Math.round(m.a * 1000)}–${Math.round(m.b * 1000)} ms`;
+  function renderMotions() {
+    const el = $('m-list'); el.innerHTML = '';
+    for (const m of V.P.motions) {
+      const row = document.createElement('div'); row.className = 'm-row' + (motionEdit === m.id ? ' on' : '');
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = m.on; cb.title = 'on or off (kept in the list)';
+      cb.onchange = () => { m.on = cb.checked; afterMotions(); };
+      const txt = document.createElement('span'); txt.textContent = motionText(m);
+      const ed = document.createElement('button'); ed.className = 'linkbtn'; ed.textContent = 'edit'; ed.onclick = () => editMotion(m);
+      const x = document.createElement('button'); x.className = 'linkbtn'; x.textContent = 'remove';
+      x.onclick = () => { V.P.motions = V.P.motions.filter(y => y !== m); if (motionEdit === m.id) cancelEdit(); afterMotions(); $('m-note').textContent = 'Last action: removed ' + motionText(m) + '.'; };
+      row.append(cb, ' ', txt, ' ', ed, ' ', x); el.append(row);
+    }
+    const n = V.P.motions.filter(m => m.on).length;
+    $('t-mot').classList.toggle('changing', n > 0); $('g-mot').classList.toggle('changing', n > 0); $('t-mot').textContent = n ? `Motion (${n})` : 'Motion';
+  }
+  function afterMotions() { $('mo-undo').hidden = true; renderMotions(); resetWorst(); if (plantOn()) computePlant(); scheduleVerdict(); scheduleLevel(); }
+  function addMotion(m) { m.id = ++motionSeq; V.P.motions.push(m); afterMotions(); }
+  function editMotion(m) {
+    motionEdit = m.id; motionJoints(); $('m-joint').value = m.joint; $('m-kind').value = m.kind; $('m-axis').value = m.axis;
+    $('m-shape').value = m.shape || 'custom'; if (m.amount != null) $('m-amt').value = m.amount; if (m.reps != null) $('m-reps').value = m.reps; $('m-expr').value = m.expr;
+    let keep = $('m-span').querySelector('option[value=keep]'); if (!keep) { keep = document.createElement('option'); keep.value = 'keep'; $('m-span').prepend(keep); }
+    keep.textContent = `its own time (${Math.round(m.a * 1000)}–${Math.round(m.b * 1000)} ms)`; $('m-span').value = 'keep';
+    $('m-add').textContent = 'Update'; $('m-cancel').hidden = false; syncMotionForm(false); renderMotions();
+  }
+  function cancelEdit() { motionEdit = null; $('m-add').textContent = 'Add'; $('m-cancel').hidden = true; const k = $('m-span').querySelector('option[value=keep]'); if (k) k.remove(); renderMotions(); }
+  $('m-cancel').addEventListener('click', cancelEdit);
+  $('m-add').addEventListener('click', () => {
+    if (!checkMotionExpr() || !V.D) return;
+    const span = $('m-span').value, old = V.P.motions.find(m => m.id === motionEdit);
+    const [a, b] = span === 'keep' && old ? [old.a, old.b] : (span === 'all' ? [0, V.duration] : [R.a, rangeEnd()]);
+    const m = { on: true, joint: $('m-joint').value, kind: $('m-kind').value, axis: $('m-axis').value, expr: $('m-expr').value.trim(), shape: $('m-shape').value, amount: num('m-amt', 10), reps: num('m-reps', 1), a, b };
+    if (old) { Object.assign(old, m); cancelEdit(); afterMotions(); $('m-note').textContent = 'Last action: changed to ' + motionText(old) + '.'; }
+    else { addMotion(m); $('m-note').textContent = 'Last action: added ' + motionText(m) + '.'; }
+  });
+  $('mo-reset').addEventListener('click', () => { if (!V.P.motions.length) return; S.motUndo = V.P.motions; V.P.motions = []; cancelEdit(); afterMotions(); $('mo-undo').hidden = false; $('m-note').textContent = 'Last action: removed every added motion.'; });
+  $('mo-undo').addEventListener('click', () => { if (S.motUndo) V.P.motions = S.motUndo; S.motUndo = null; afterMotions(); $('m-note').textContent = 'Last action: brought the motions back.'; });
+  $('t-mot').addEventListener('click', () => { motionJoints(); syncMotionForm(true); });
+  // Actions > Turn the avatar: adds a steady rotation of the whole avatar to Motion
   $('spin-add').addEventListener('click', () => {
-    const deg = num('spin-deg', 360); if (!deg) return;
-    const whole = $('spin-span').value === 'all', a = whole ? 0 : R.a, b = whole ? V.duration : rangeEnd();
-    V.P.spins.push({ deg, axis: $('spin-axis').value, a, b }); afterSpins();
-    $('fitwalk-note').textContent = `Last action: added a turn of ${deg}° about ${$('spin-axis').value}, ${Math.round(a * 1000)}–${Math.round(b * 1000)} ms.` + (Math.abs(deg % 360) > 1e-6 ? ' Not a whole turn: the loop will jump back where it restarts.' : '');
+    const deg = num('spin-deg', 360); if (!deg || !V.D) return;
+    const whole = $('spin-span').value === 'all', a = whole ? 0 : R.a, b = whole ? V.duration : rangeEnd(), axis = $('spin-axis').value;
+    const m = { on: true, joint: 'pelvis', kind: 'rot', axis, expr: `${deg}*u`, shape: 'steady', amount: deg, reps: 1, a, b }; addMotion(m);
+    $('fitwalk-note').textContent = `Last action: added a turn of ${deg}° about ${axis}, ${Math.round(a * 1000)}–${Math.round(b * 1000)} ms (listed in Motion).` + (Math.abs(deg % 360) > 1e-6 ? ' Not a whole turn: the loop will jump back where it restarts.' : '');
   });
   // Fit as a walk: the usual steps in one go, each left as an ordinary setting to adjust afterwards
   $('fitwalk').addEventListener('click', () => {
@@ -2033,11 +2135,11 @@
     S.shownSource = S.source ? S.source.id : null;
     if (!sameClip) {
       setTimeout(() => V.setView('reset'), 0);
-      V.P.limbAdj = {}; V.P.spins = []; renderSpins(); $('t-act').classList.remove('changing'); $('t-act').textContent = 'Actions'; $('fitwalk-note').textContent = ''; V.P.bridge = null; stopSeamModes(); selectLimb(null); setOriginal(null);
+      V.P.limbAdj = {}; V.P.motions = []; motionEdit = null; renderMotions(); $('m-note').textContent = ''; $('fitwalk-note').textContent = ''; V.P.bridge = null; stopSeamModes(); selectLimb(null); setOriginal(null);
       t = 0; resetRange();
     } else if (fromBake) {
       const sel = V.P.selected; V.P.bridge = null; t = 0; resetRange(); selectLimb(sel && V.limbs.includes(sel) ? sel : null);
-      renderSpins(); $('t-act').classList.toggle('changing', V.P.spins.length > 0); $('t-act').textContent = V.P.spins.length ? 'Actions (turn)' : 'Actions';
+      renderMotions(); motionJoints();
     } else {
       const keepA = R.a, keepB = R.b, sel = V.P.selected; resetRange();
       R.a = Math.min(keepA, V.duration); R.b = keepB == null ? null : Math.min(keepB, V.duration); updateRange(false);
@@ -2182,7 +2284,7 @@
   $('save').addEventListener('click', async () => {
     if (!V.D) return;
     const fmt = $('fmt').value, stem = (V.D.title || 'animation').replace(/[^A-Za-z0-9_.-]+/g, '_');
-    const comment = 'limbo: height ' + parseFloat(heightEl.value).toFixed(2) + ' m, bounce x' + V.P.bob.toFixed(2) + ', lift ' + V.P.lift.toFixed(3) + ' m' + (isAuto() ? ', feet kept on the floor' : (V.P.floorOff ? ', floor offset ' + V.P.floorOff.toFixed(3) + ' m' : '')) + (V.P.lock ? ', locked in place' : '') + (V.P.spins.length ? ', turns: ' + V.P.spins.map(sp => sp.deg + ' deg about ' + sp.axis + ' ' + Math.round(sp.a * 1000) + '-' + Math.round(sp.b * 1000) + ' ms').join('; ') : '') + (Object.keys(V.P.limbAdj).length ? ', limbs: ' + Object.entries(V.P.limbAdj).map(([c, a]) => c + ' (' + describe({ ...a, _c: c }).replace(/°/g, ' deg') + ')').join('; ') : '');
+    const comment = 'limbo: height ' + parseFloat(heightEl.value).toFixed(2) + ' m, bounce x' + V.P.bob.toFixed(2) + ', lift ' + V.P.lift.toFixed(3) + ' m' + (isAuto() ? ', feet kept on the floor' : (V.P.floorOff ? ', floor offset ' + V.P.floorOff.toFixed(3) + ' m' : '')) + (V.P.lock ? ', locked in place' : '') + (V.P.motions.some(m => m.on) ? ', motions: ' + V.P.motions.filter(m => m.on).map(m => motionText(m).replace(/°/g, ' deg').replace(/ · /g, ', ')).join('; ') : '') + (Object.keys(V.P.limbAdj).length ? ', limbs: ' + Object.entries(V.P.limbAdj).map(([c, a]) => c + ' (' + describe({ ...a, _c: c }).replace(/°/g, ' deg') + ')').join('; ') : '');
     try {
       const w = await python(); status('Writing…');
       const cut = cropLimbs(V.adjustedLimbs(), R.a, rangeEnd());

@@ -57,10 +57,15 @@ has there. The bridge is first a preview ("remove", "apply"); applying makes it 
 the clip: the clip is cut to the brackets, the bridge is added and the timeline grows;
 "undo bridge" restores the clip from before. Its "show original" plays the loop without
 the bridge. Adjust a limb, Set floor and Loop seam each have a "show original"; the
-banner at the top says what is hidden, and O flips the one in the window used last. Actions (a tool, next to Loop seam) are one-click changes: "Fit as a walk" (bounce from its
-guess, snapping footfalls, toes kept out of the floor) and "Turn the avatar N degrees
-about up / left / fwd" over the selected part or the whole clip (a steady turn of the
-whole avatar, listed with "remove" and saved with the clip; whole turns loop cleanly). A click on the view starts and stops playback; a drag turns the camera.
+banner at the top says what is hidden, and O flips the one in the window used last. Motion (a tool) adds rotations or offsets to a joint (or the whole avatar) over the
+selected part or the whole clip, each defined by a formula in u (0 to 1 across the part)
+and t (seconds): pick a shape (a steady change, a wave, a bob, an ease in and out) with an
+amount and repeats and it writes the formula, or type your own (+ - * / ^, brackets, pi,
+sin, cos, abs, min, max, sqrt, ...). Each is listed with an on/off box, edit and remove;
+the window has reset with undo and its own "show original"; saving bakes them in with a
+key every 1/30 s. Actions (a tool) are one-click changes: "Fit as a walk" (bounce from
+its guess, snapping footfalls, toes kept out of the floor) and "Turn the avatar N degrees
+about up / left / fwd", which adds a steady turn of the whole avatar to Motion. A click on the view starts and stops playback; a drag turns the camera.
 
 The avatar's skeleton is drawn on it (a dot per joint with small red, green and blue
 axis arrows; "on the avatar" puts it on the avatar instead; "joints only" hides the

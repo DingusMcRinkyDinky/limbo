@@ -344,3 +344,12 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 #g-act .act-list { margin: 0 10px 0 19px; font-size: 12px; }   /* lined up with the sentences' text */
 #g-act .act-list:not(:empty) { margin-bottom: 6px; }
 #g-act #spin-deg { width: 4.5em; }
+/* the Motion window */
+#g-mot { width: min(620px, calc(100% - 28px)); }
+#g-mot.changing { box-shadow: 0 6px 24px rgba(0,0,0,.35), inset 3px 0 0 var(--aw); border-color: rgba(242,177,52,.5); }
+#g-mot .m-expr { width: 22em; font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 2px 8px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); color: var(--fg); }
+#g-mot #m-amt, #g-mot #m-reps { width: 4.2em; }
+#g-mot #m-err { color: #ffb0b0; }
+#g-mot .act-list { margin: 0 10px 0 19px; font-size: 12px; }
+#g-mot .m-row { display: flex; align-items: center; gap: 4px; padding: 2px 0; color: var(--muted); }
+#g-mot .m-row.on span { color: var(--aw); }

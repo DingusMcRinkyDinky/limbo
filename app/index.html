@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="b9e98eaa24">
+<meta name="limbo-build" content="dbc64d8d32">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=b9e98eaa24">
+<link rel="stylesheet" href="style.css?v=dbc64d8d32">
 </head>
 <body>
 <div id="app">
@@ -74,7 +74,7 @@
     <div id="empty"><div><b>Nothing loaded yet.</b><br>Add an animation on the left. The viewer shows the Second Life figure in teal and the Active Worlds result in amber.</div></div>
     <div id="verdict"></div>
     <div id="tools" hidden>
-      <button id="t-skip" aria-pressed="false" title="skip to a foot's lowest or highest point, and see how high it is">Skip to</button><button id="t-floor" aria-pressed="false" title="set where the floor is: at a moment, or by snapping footfalls">Set floor</button><button id="t-seam" aria-pressed="false" title="where the clip loops: does the end meet the start; inspect it, bridge a missing step">Loop seam</button><button id="t-act" aria-pressed="false" title="one-click changes: fit as a walk, turn the avatar over the clip or the selected part">Actions</button>
+      <button id="t-skip" aria-pressed="false" title="skip to a foot's lowest or highest point, and see how high it is">Skip to</button><button id="t-floor" aria-pressed="false" title="set where the floor is: at a moment, or by snapping footfalls">Set floor</button><button id="t-seam" aria-pressed="false" title="where the clip loops: does the end meet the start; inspect it, bridge a missing step">Loop seam</button><button id="t-mot" aria-pressed="false" title="add motions to a joint: a turn, a wave, a bob... as a formula over the clip or the selected part">Motion</button><button id="t-act" aria-pressed="false" title="one-click changes: fit as a walk, turn the avatar over the clip or the selected part">Actions</button>
       <span id="viewopts"><label id="overlay-label" title="draw the Second Life source on top of the avatar"><input id="overlay" type="checkbox"> overlay</label>
         <label title="the avatar's skeleton: a dot per joint with its axes; click one to adjust that limb"><input id="bones" type="checkbox" checked> skeleton</label>
         <label title="where the skeleton stands; auto: behind wide T-pose avatars, beside the others"><select id="skelplace"><option value="on" selected>on the avatar</option><option value="auto">beside or behind (auto)</option><option value="beside">beside</option><option value="behind">behind</option><option value="only" title="hide the avatar's surface and show only its skeleton">only</option></select></label>
@@ -175,12 +175,24 @@
           <button id="setfloor" class="primary">here</button>
           <span class="hint" id="here-hint"></span><span id="floor-off" class="hint" hidden>Floor moved <b id="floor-off-v"></b></span></p>
       </div>
+      <div class="floatpanel toolwin" id="g-mot" hidden>
+        <div class="fp-head" data-drag="g-mot" title="drag to move"><span>Motion</span><span><button id="mo-reset" class="linkbtn" title="remove every added motion">reset</button><button id="mo-undo" class="linkbtn" hidden title="bring back what reset removed">undo</button><button id="mo-orig" class="linkbtn" aria-pressed="false" title="show the clip without the added motions (O)">show original</button><button class="linkbtn" data-close="t-mot">close</button></span></div>
+        <p class="sentence">To <select id="m-joint" class="word"></select> add <select id="m-kind" class="word"><option value="rot">a rotation</option><option value="pos">an offset</option></select>
+          <span id="m-axword">about</span> <select id="m-axis" class="word" title="the joint's own axes: up, left, fwd (for the whole avatar: its up, its left, its forward)"><option value="up">up</option><option value="left">left</option><option value="fwd">fwd</option></select>,
+          shaped as <select id="m-shape" class="word"><option value="steady">a steady change</option><option value="wave">a wave</option><option value="bob">a bob</option><option value="ease">an ease in and out</option><option value="custom">custom</option></select>
+          <span id="m-amtw"><span class="scrub" data-scrub="m-amt" data-step="0.5" data-default="10">of</span> <input id="m-amt" class="word num" type="number" step="1" value="10"> <span id="m-unit">°</span></span><span id="m-repw">,
+          <span class="scrub" data-scrub="m-reps" data-step="0.05" data-default="1">repeated</span> <input id="m-reps" class="word num" type="number" min="0" step="0.5" value="1"> times</span>
+          over <select id="m-span" class="word"><option value="sel">the selected part</option><option value="all">the whole clip</option></select>.</p>
+        <p class="sentence">Formula <input id="m-expr" class="m-expr" type="text" spellcheck="false" value="10*u" title="u runs 0 to 1 across the part, t is the time in seconds; + - * / ^, brackets, pi, sin, cos, abs, min, max, sqrt, ..."> <span id="m-unit2" class="hint">°</span>
+          <button id="m-add" class="small">Add</button><button id="m-cancel" class="linkbtn" hidden>cancel</button><br><span id="m-err" class="hint"></span></p>
+        <div id="m-list" class="act-list"></div>
+        <p class="sentence"><span class="hint" id="m-note"></span></p>
+      </div>
       <div class="floatpanel toolwin" id="g-act" hidden>
         <div class="fp-head" data-drag="g-act" title="drag to move"><span>Actions</span><span><button class="linkbtn" data-close="t-act">close</button></span></div>
         <p class="sentence act"><button id="fitwalk" class="small" title="the usual steps for a walk in one go; everything stays adjustable afterwards">Fit as a walk</button> <span class="hint">bounce from its guess, snapping footfalls, toes kept out of the floor</span></p>
         <p class="sentence act"><span class="scrub" data-scrub="spin-deg" data-step="1" data-default="360">Turn the avatar</span> <input id="spin-deg" class="word num" type="number" step="15" value="360">° about <select id="spin-axis" class="word" title="up: spins like a top (+ toward its left); left: tips over forward or back; fwd: rolls sideways"><option value="up">up</option><option value="left">left</option><option value="fwd">fwd</option></select>
           over <select id="spin-span" class="word"><option value="sel">the selected part</option><option value="all">the whole clip</option></select> <button id="spin-add" class="small">Apply</button></p>
-        <div id="spin-list" class="act-list"></div>
         <p class="sentence"><span class="hint" id="fitwalk-note"></span></p>
       </div>
       <div class="floatpanel toolwin" id="g-skip" hidden>
@@ -217,6 +229,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=b9e98eaa24"></script>
+<script src="app.js?v=dbc64d8d32"></script>
 </body>
 </html>
