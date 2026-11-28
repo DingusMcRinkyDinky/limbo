@@ -1197,6 +1197,66 @@
     $('lp-levelnote').textContent = before < 0.05 ? 'already level' : `was ${before.toFixed(1)}° off, now ${V.levelError(c, ts).toFixed(1)}°`;
     V.update(t);
   }
+  // level one key of a foot: the tilt and roll of its key correction that put the sole level (yaw and offset kept)
+  function levelKey(c, k) {
+    const a = V.P.limbAdj[c] = V.P.limbAdj[c] || { ...structuredClone(NEUTRAL) };
+    a.nudges = a.nudges || [];
+    let i = a.nudges.findIndex(n => n.mode === 'key' && Math.abs(n.t - k.t) <= NUDGE_SNAP / 2 + 0.5);
+    if (i < 0) { a.nudges.push({ t: k.t, lo: k.lo, hi: k.hi, rot: [0, 0, 0], pos: [0, 0, 0], mode: 'key' }); a.nudges.sort((x, y) => x.t - y.t); i = a.nudges.findIndex(n => n.t === k.t && n.mode === 'key'); }
+    const n = a.nudges[i], ts = k.at / 1000;
+    const tryv = (v) => { n.rot[0] = v[0]; n.rot[1] = v[1]; return V.levelError(c, ts); };
+    let best = [n.rot[0], n.rot[1]], e = tryv(best); const before = e;
+    for (const step of [16, 8, 4, 2, 1, 0.5, 0.25, 0.1, 0.05]) {
+      for (let improved = true, m = 0; improved && m < 40; m++) {
+        improved = false;
+        for (const d of [[step, 0], [-step, 0], [0, step], [0, -step]]) { const v = [best[0] + d[0], best[1] + d[1]], ev = tryv(v); if (ev < e - 1e-6) { e = ev; best = v; improved = true; } }
+      }
+    }
+    tryv(best.map(x => Math.round(x * 10) / 10));
+    if (!n.rot.some(v => v) && !(n.pos && n.pos.some(v => v))) a.nudges.splice(i, 1);
+    return before;
+  }
+  // level the feet at every footfall: each foot's keys while its joint is within the snapping distance of its lowest
+  function levelAllFeet() {
+    if (!V.D) return;
+    const feet = [['L', 'lfankle'], ['R', 'rtankle']].filter(([side, c]) => V.limbs.includes(c) && (V.P.plantPart === 'either' || V.P.plantPart === (side === 'L' ? 'left' : 'right')));
+    if (!feet.length) { $('level-note').textContent = 'no ankles to level'; return; }
+    const before = {}; for (const [, c] of feet) before[c] = V.P.limbAdj[c] ? structuredClone(V.P.limbAdj[c]) : null;
+    const savedCurve = V.P.plantCurve, savedPart = V.P.part, savedMeasure = V.P.measure;
+    V.P.plantCurve = null; V.P.part = 'left'; V.P.measure = 'joint';
+    const sole = (ts) => { V.update(ts); V.clearance(); return { L: V.last.soleL, R: V.last.soleR }; };
+    const thr = isFinite(V.P.plantThreshold) ? V.P.plantThreshold : 0.03, dur = V.duration, N = 120;
+    const low = { L: Infinity, R: Infinity };
+    for (let i = 0; i <= N; i++) { const h = sole(dur * i / N); low.L = Math.min(low.L, h.L); low.R = Math.min(low.R, h.R); }
+    const done = []; let worst = 0;
+    for (const [side, c] of feet) {
+      let count = 0;
+      for (const ms of limbKeysMs(c)) {
+        if (ms / 1000 < R.a - 1e-6 || ms / 1000 > rangeEnd() + 1e-6) continue;   // only inside the brackets
+        if (sole(ms / 1000)[side] - low[side] > thr) continue;                      // this foot is up at this key
+        const k = nearestKey(c, ms); if (!k) continue;
+        worst = Math.max(worst, levelKey(c, k) || 0); count++;
+      }
+      done.push(count + ' key' + (count === 1 ? '' : 's') + ' on the ' + (side === 'L' ? 'left' : 'right') + ' foot');
+      if (V.P.limbAdj[c] && isNeutral(V.P.limbAdj[c])) delete V.P.limbAdj[c];
+    }
+    V.P.plantCurve = savedCurve; V.P.part = savedPart; V.P.measure = savedMeasure;
+    S.levelUndo = before; $('level-undo').hidden = false;
+    $('level-note').textContent = 'levelled ' + done.join(' and ') + (worst > 0.05 ? ' (the most was ' + worst.toFixed(1) + '° off)' : '');
+    afterFeetChanged();
+  }
+  function afterFeetChanged() {
+    renderLimbList(); V.drawJoints(); drawTicks(); resetWorst(); renderSeam();
+    if (plantOn()) computePlant(); scheduleVerdict(); scheduleHint();
+    if (V.P.selected) { selectLimb(V.P.selected); if (panelTab === 'key') showMoment(); }
+    V.update(t);
+  }
+  $('level-all').addEventListener('click', () => { if (playing) $('play').click(); status('Levelling the feet…'); setTimeout(() => { levelAllFeet(); status(''); }, 20); });
+  $('level-undo').addEventListener('click', () => {
+    const u = S.levelUndo; if (!u) return; S.levelUndo = null;
+    for (const [c, a] of Object.entries(u)) { if (a) V.P.limbAdj[c] = a; else delete V.P.limbAdj[c]; }
+    $('level-undo').hidden = true; $('level-note').textContent = ''; afterFeetChanged();
+  });
   function renderNudges() {
     const el = $('lp-nudges'), a = V.P.limbAdj[V.P.selected]; el.innerHTML = '';
     if (!a || !a.nudges || !a.nudges.length) return;
@@ -1547,7 +1607,7 @@
   function isAuto() { return $('mode').value === 'snap'; }
   function applyAuto() {
     const auto = isAuto();
-    $('auto-sentence').hidden = !auto; $('setfloor').disabled = auto;
+    $('auto-sentence').hidden = !auto; $('level-line').hidden = !auto; $('setfloor').disabled = auto;
     V.P.liftActive = !auto;
     $('lift').disabled = auto; if (auto) $('lift').value = '0';
     $('liftv').textContent = auto ? 'set automatically' : sg(V.P.lift) + ' m';
@@ -1622,7 +1682,7 @@
     heightEl.min = (Math.floor(bh * 0.5 / step) * step).toFixed(2); heightEl.max = (Math.ceil(bh * 1.5 / step) * step).toFixed(2); heightEl.step = String(step);
     heightEl.value = bh.toFixed(2); heightEl.dispatchEvent(new Event('input'));
     $('bob').value = '1'; $('bobv').textContent = 'x1.00'; $('lift').value = '0'; $('liftv').textContent = '+0.000 m';
-    $('mode').value = 'joint'; wasAuto = false; $('auto-sentence').hidden = true; $('setfloor').disabled = false; $('lift').disabled = false; handLift = 0;
+    $('mode').value = 'joint'; wasAuto = false; $('auto-sentence').hidden = true; $('level-line').hidden = true; $('level-undo').hidden = true; $('level-note').textContent = ''; $('setfloor').disabled = false; $('lift').disabled = false; handLift = 0;
     $('notes').textContent = (D.notes || []).join('\n');
     $('cap-sl').textContent = V.hasSource ? 'Second Life source' : '';
     $('overlay-label').hidden = !V.hasSource;   // only meaningful with a Second Life figure to overlay

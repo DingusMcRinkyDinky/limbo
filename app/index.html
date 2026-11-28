@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="098fc60a3a">
+<meta name="limbo-build" content="49db94184c">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=098fc60a3a">
+<link rel="stylesheet" href="style.css?v=49db94184c">
 </head>
 <body>
 <div id="app">
@@ -153,6 +153,8 @@
           is snapped onto the floor by its
           <select id="a-measure" class="word"><option value="joint">joint</option><option value="geometry">geometry</option></select>;
           between footfalls the snap fades from one to the next. The lift does not apply.</p>
+        <p class="sentence" id="level-line" hidden><button id="level-all" class="linkbtn" title="for each foot, at each of its keys while it is down (its joint within the distance above of its lowest), turn the foot so the sole is level; the corrections show in the key lane and can be changed or removed one by one">level the feet at every footfall</button>
+          <button id="level-undo" class="linkbtn" hidden title="bring back the feet as they were before levelling">undo</button> <span class="hint" id="level-note"></span></p>
       </div>
       <div class="floatpanel toolwin" id="g-skip" hidden>
         <div class="fp-head" data-drag="g-skip" title="drag to move"><span>Skip to</span><button class="linkbtn" data-close="t-skip">close</button></div>
@@ -193,6 +195,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=098fc60a3a"></script>
+<script src="app.js?v=49db94184c"></script>
 </body>
 </html>
