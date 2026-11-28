@@ -1,0 +1,200 @@
+"""The browser app, end to end: each test loads the page fresh (Tourist Male walking)."""
+import os
+import zipfile
+
+import pytest
+
+
+# ---------------------------------------------------------------- start-up and avatars
+
+def test_starts_with_tourist_male_walking(app):
+    p = app.page
+    steps = app.js("[...document.querySelectorAll('#splash-steps li')].map(l => l.className)")
+    assert steps and all(s == "done" for s in steps)
+    assert p.inner_text("#avatar-pick") == "Tourist Male"
+    assert "walk" in p.inner_text("#seq-pick")
+    assert p.input_value("#texture") == "image"
+
+
+def test_skinned_avatar_on_a_turned_node_is_upright(app):
+    app.pick("avatar", "Official", "tourist female")
+    assert "1.79 m tall" in app.page.inner_text("#avatar-meta")
+
+
+def test_bundled_ocm_avatar_uses_its_own_images(app):
+    got = []
+    app.page.on("response", lambda r: got.append(r.url) if "avatars/textures/" in r.url and r.status == 200 else None)
+    app.pick("avatar", "OCM", "horse")
+    assert app.page.input_value("#texture") == "image"
+    assert {u.rsplit("/", 1)[-1] for u in got} >= {"sile_horse.jpg", "sile_horseeye.jpg", "sile_horsetail.png"}
+
+
+# ---------------------------------------------------------------- This key: the joint's actual pose
+
+def _key_setup(app, limb="lfankle", ts=0.4):
+    app.pause(); app.js(f"limboDebug.seek({ts})"); app.js(f"limboDebug.selectLimb('{limb}')")
+    app.page.click("#lp-tab-key"); app.page.wait_for_timeout(200)
+    return app.js("parseFloat(document.getElementById('lp-keyat').textContent.match(/\\d+/)[0]) / 1000")
+
+
+def _set(app, field, value):
+    p = app.page
+    p.fill("#" + field, str(value)); p.dispatch_event("#" + field, "input"); p.dispatch_event("#" + field, "change"); p.locator("#" + field).blur(); p.wait_for_timeout(200)
+
+
+def test_typed_value_becomes_the_actual_value(app):
+    kt = _key_setup(app); app.page.uncheck("#lp-both")
+    pose = lambda: app.js(f"limboDebug.V.jointPose('lfankle', {kt}, 'ground')")
+    p0 = pose()
+    _set(app, "lp-nf", 0)
+    p1 = pose()
+    assert abs(p1["rot"][0]) < 0.05
+    assert abs(p1["rot"][1] - p0["rot"][1]) < 0.05 and abs(p1["rot"][2] - p0["rot"][2]) < 0.05
+    for w in ("lp-nf",):
+        app.page.dblclick(f'.scrub[data-scrub="{w}"]'); app.page.wait_for_timeout(200)
+    assert not (app.js("limboDebug.V.P.limbAdj['lfankle']") or {}).get("nudges")
+
+
+def test_mirror_gets_the_mirrored_value(app):
+    kt = _key_setup(app); app.page.check("#lp-both")
+    _set(app, "lp-nf", 0); _set(app, "lp-ns", 2)
+    r = app.js(f"limboDebug.V.jointPose('rtankle', {kt}, 'ground').rot")
+    assert abs(r[0]) < 0.05 and abs(r[1] + 2) < 0.05
+
+
+def test_level_the_foot(app):
+    kt = _key_setup(app, ts=1.0)
+    app.page.click("#lp-level"); app.page.wait_for_timeout(300)
+    assert app.js(f"limboDebug.V.levelError('lfankle', {kt})") < 0.06
+
+
+# ---------------------------------------------------------------- Set floor, Lift and the foot fixes
+
+def test_here_sets_the_floor_offset_not_the_lift(app):
+    app.tool("floor"); app.pause(); app.js("limboDebug.seek(0.5)")
+    app.page.click("#setfloor"); app.page.wait_for_timeout(300)
+    assert abs(app.foot()) < 0.1
+    assert app.js("limboDebug.V.P.lift") == 0
+    assert "Floor moved" in app.page.inner_text("#floor-off")
+    app.js("(() => { const e = document.getElementById('lift'); e.value = '0.05'; e.dispatchEvent(new Event('input')); })()")
+    assert abs(app.foot() - 5) < 0.1
+
+
+def test_snapping_tick_box_and_reset_with_undo(app):
+    app.tool("floor"); app.page.check("#snap-on"); app.page.wait_for_timeout(800)
+    assert app.page.inner_text("#t-floor") == "Set floor (snapping)"
+    assert app.page.is_disabled("#setfloor")
+    app.page.click("#g-reset"); app.page.wait_for_timeout(500)
+    assert not app.page.is_checked("#snap-on") and app.page.is_visible("#g-undo")
+    app.page.click("#g-undo"); app.page.wait_for_timeout(500)
+    assert app.page.is_checked("#snap-on")
+
+
+def test_toes_rest_on_the_floor_behind(app):
+    app.tool("floor"); app.pause(); app.page.check("#snap-on"); app.page.wait_for_timeout(600)
+    before = app.foot(measure="geometry", ts=0.9)
+    app.page.check("#level-toes"); app.page.wait_for_timeout(3000)
+    assert before < -3 and abs(app.foot(measure="geometry", ts=0.9)) < 0.3
+
+
+def test_bounce_and_heel_bend_the_leg_not_the_shin(app):
+    app.tool("floor"); app.pause(); app.page.check("#snap-on"); app.page.wait_for_timeout(600)
+    app.page.check("#bounce-on"); app.page.check("#level-heels"); app.page.wait_for_timeout(4500)
+    assert app.foot(measure="geometry", ts=0.0) > -0.3          # the heel no longer in the floor at the landing
+    moved = app.js("Math.max(0, ...['lfankle','rtankle'].flatMap(c => (limboDebug.V.P.limbAdj[c] || {nudges: []}).nudges.filter(n => n.auto).map(n => Math.max(...n.pos.map(Math.abs)))))")
+    assert moved == 0                                               # no ankle moved: the shin keeps its length
+    assert app.js("(limboDebug.V.P.limbAdj['lfknee'] || {nudges: []}).nudges.filter(n => n.auto).length") > 0
+
+
+def test_show_original_in_set_floor_hides_only_its_own_changes(app):
+    app.tool("floor"); app.pause(); app.page.check("#snap-on"); app.page.check("#level-toes"); app.page.wait_for_timeout(3000)
+    fixed = app.foot(measure="geometry", ts=0.9)
+    app.page.click("#g-orig"); app.page.wait_for_timeout(300)
+    assert abs(app.foot(measure="geometry", ts=0.9) - fixed) > 1      # the toe fix and the snapping are both hidden
+    assert "Set floor" in app.page.inner_text("#orig-text")
+
+
+# ---------------------------------------------------------------- Motion
+
+def _add_motion(app, joint, kind, axis, expr):
+    p = app.page
+    p.select_option("#m-joint", joint); p.select_option("#m-kind", kind); p.select_option("#m-axis", axis)
+    p.fill("#m-expr", expr); p.dispatch_event("#m-expr", "input"); p.select_option("#m-span", "all"); p.click("#m-add"); p.wait_for_timeout(300)
+
+
+def test_motion_wave_bob_values_and_errors(app):
+    app.pause(); app.tool("mot")
+    pose = lambda c, ts: app.js(f"limboDebug.V.jointPose('{c}', {ts}, 'parent')")
+    y0 = pose("head", 0.2625)["rot"][2]
+    _add_motion(app, "head", "rot", "up", "15*sin(2*pi*2*u)")
+    assert abs(pose("head", 0.2625)["rot"][2] - y0 - 15) < 0.6
+    t0 = pose("lfknee", 0.9)["rot"][0]
+    _add_motion(app, "lfknee", "rot", "left", "0.5*tilt")
+    assert abs(pose("lfknee", 0.9)["rot"][0] - 1.5 * t0) < 0.6
+    app.page.fill("#m-expr", "3*sine(u)"); app.page.dispatch_event("#m-expr", "input")
+    assert "unknown word" in app.page.inner_text("#m-err") and app.page.is_disabled("#m-add")
+    app.page.click("#mo-orig"); app.page.wait_for_timeout(200)
+    assert abs(pose("head", 0.2625)["rot"][2] - y0) < 0.3
+    assert "added motions" in app.page.inner_text("#orig-text")
+
+
+def test_motion_is_saved_in_the_file(app, tmp_path):
+    app.pause(); app.tool("mot")
+    _add_motion(app, "head", "rot", "up", "30*sin(2*pi*2*u)")
+    with app.page.expect_download() as dl:
+        app.page.click("#save")
+    f = tmp_path / "out.seq"; dl.value.save_as(f)
+    from limbo import seq_text
+    seq = seq_text.parse_text_seq(f.read_text(encoding="latin-1"))
+    head = [l for l in seq.limbs if l.name.lower() == "head"][0]
+    k = min(head.keys, key=lambda k: abs(k.t_ms - 267))
+    assert abs(k.angle_deg - 30) < 1.0
+
+
+# ---------------------------------------------------------------- Loop seam, bridges
+
+def test_bridge_keeps_the_fit_and_floor(app):
+    app.tool("floor"); app.page.check("#snap-on"); app.page.check("#level-toes"); app.page.wait_for_timeout(2500)
+    app.tool("seam")
+    app.page.locator("#sp-fix button", has_text="preview").first.click(); app.page.wait_for_timeout(300)
+    app.page.locator("#sp-fix button", has_text="apply").first.click(); app.page.wait_for_timeout(3500)
+    assert app.page.is_checked("#snap-on") and app.page.is_checked("#level-toes")
+    assert app.js("Math.round(limboDebug.V.duration * 1000)") > 2100
+    app.page.locator("#seam button", has_text="undo bridge").click(); app.page.wait_for_timeout(3500)
+    assert app.js("Math.round(limboDebug.V.duration * 1000)") == 2100 and app.page.is_checked("#snap-on")
+
+
+# ---------------------------------------------------------------- windows, settings, timeline
+
+def test_window_opened_last_is_in_front(app):
+    app.tool("seam"); app.tool("skip")
+    z = lambda i: int(app.js(f"getComputedStyle(document.getElementById('{i}')).zIndex") or 0)
+    assert z("g-skip") > z("seam-panel")
+
+
+def test_settings_are_remembered(app, server):
+    app.tool("set"); app.page.select_option("#lock-mode", "off"); app.page.uncheck("#show-axes"); app.page.wait_for_timeout(200)
+    app.page.reload(); app.wait_ready()
+    assert app.page.input_value("#lock-mode") == "off" and not app.page.is_checked("#show-axes")
+    app.page.select_option("#lock-mode", "auto"); app.page.check("#show-axes")
+
+
+def test_limb_panel_stays_on_screen(app):
+    app.tool("floor"); app.page.check("#snap-on"); app.page.wait_for_timeout(500)
+    app.js("limboDebug.selectLimb('lfankle')"); app.page.wait_for_timeout(400)
+    lp = app.page.locator("#limb-panel").bounding_box(); tr = app.page.locator("#transport").bounding_box()
+    assert lp["y"] + lp["height"] <= tr["y"] + 1
+
+
+def test_shift_drag_selects_and_shift_click_plays_all(app):
+    p = app.page; tr = p.locator("#track").bounding_box(); y = tr["y"] + tr["height"] / 2
+    p.keyboard.down("Shift"); p.mouse.move(tr["x"] + tr["width"] * 0.2, y); p.mouse.down(); p.mouse.move(tr["x"] + tr["width"] * 0.7, y, steps=6); p.mouse.up(); p.keyboard.up("Shift")
+    a, b = int(p.input_value("#r-in")), int(p.input_value("#r-out"))
+    assert 300 < a < 600 and 1300 < b < 1600
+    p.keyboard.down("Shift"); p.mouse.click(tr["x"] + tr["width"] * 0.9, y); p.keyboard.up("Shift"); p.wait_for_timeout(200)
+    assert (int(p.input_value("#r-in")), int(p.input_value("#r-out"))) == (0, 2100)
+
+
+def test_turn_180_turns_the_view_and_the_gizmo(app):
+    app.page.click("#turn-btn"); app.page.wait_for_timeout(200)
+    assert app.js("limboDebug.V.P.turn") is True

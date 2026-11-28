@@ -1,0 +1,127 @@
+"""Browser tests for the app: a real page in headless Chromium (Playwright).
+
+Run with `pytest tests/browser` (they are skipped when Playwright or its browser is not
+installed). The object library is served from a local copy (~/src/limbo-objects, or the
+folder in LIMBO_OBJECTS) when there is one, so the tests do not depend on the internet.
+"""
+from __future__ import annotations
+
+import glob
+import os
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+LIB_URL = "https://dingusmcrinkydinky.github.io/limbo-objects/"
+LIB_DIR = Path(os.environ.get("LIMBO_OBJECTS", Path.home() / "src" / "limbo-objects"))
+
+try:
+    from playwright.sync_api import sync_playwright
+except ImportError:   # pragma: no cover
+    sync_playwright = None
+
+
+def _chromium() -> str | None:
+    found = sorted(glob.glob(os.path.expanduser("~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell")))
+    return found[-1] if found else None
+
+
+@pytest.fixture(scope="session")
+def server():
+    if sync_playwright is None or _chromium() is None:
+        pytest.skip("Playwright or its Chromium is not installed")
+    subprocess.run([sys.executable, str(ROOT / "tools" / "build_app.py")], check=True, capture_output=True)
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
+    limbo = str(Path(sys.executable).with_name("limbo"))
+    proc = subprocess.Popen([limbo, "serve", "--no-browser", "--port", str(port)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(50):
+        try:
+            socket.create_connection(("127.0.0.1", port), timeout=0.2).close(); break
+        except OSError:
+            time.sleep(0.1)
+    yield f"http://127.0.0.1:{port}/"
+    proc.terminate()
+
+
+@pytest.fixture(scope="session")
+def browser():
+    if sync_playwright is None or _chromium() is None:
+        pytest.skip("Playwright or its Chromium is not installed")
+    with sync_playwright() as p:
+        b = p.chromium.launch(executable_path=_chromium(), args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
+        yield b
+        b.close()
+
+
+def _serve_library(route):
+    rel = route.request.url[len(LIB_URL):].split("?")[0]
+    from urllib.parse import unquote
+    f = LIB_DIR / unquote(rel)
+    if f.is_file():
+        route.fulfill(path=str(f), headers={"access-control-allow-origin": "*"})
+    else:
+        route.continue_()
+
+
+class App:
+    """A loaded page with helpers for the things the tests do over and over."""
+
+    def __init__(self, page):
+        self.page = page
+        self.errors: list[str] = []
+        page.on("pageerror", lambda e: self.errors.append(str(e)))
+
+    def js(self, expr):
+        return self.page.evaluate(expr)
+
+    def wait_ready(self, timeout_s=60):
+        for _ in range(timeout_s * 4):
+            self.page.wait_for_timeout(250)
+            if self.js("document.getElementById('splash').hidden && !!(window.limboDebug && limboDebug.V.D)"):
+                return
+        raise AssertionError("the app did not finish starting")
+
+    def pause(self):
+        if self.page.inner_text("#play").strip() == "Pause":
+            self.page.click("#play")
+
+    def pick(self, kind, tab, query):
+        p = self.page
+        p.click("#avatar-pick" if kind == "avatar" else "#seq-pick"); p.wait_for_timeout(300)
+        p.click(f"#pk-sources button:has-text('{tab}')"); p.wait_for_timeout(500)
+        p.fill("#pk-search", query); p.wait_for_timeout(300)
+        p.locator("#pk-list button.item").first.click()
+        for _ in range(80):
+            p.wait_for_timeout(250)
+            if not self.js("document.getElementById('status').textContent").startswith("Loading"):
+                break
+        p.wait_for_timeout(1200)
+
+    def tool(self, name):   # open a tool window by its button id ('floor', 'skip', 'seam', 'mot', 'act', 'set')
+        if self.page.get_attribute(f"#t-{name}", "aria-pressed") != "true":
+            self.page.click(f"#t-{name}")
+        self.page.wait_for_timeout(250)
+
+    def foot(self, side="left", measure="joint", ts=0.5):
+        return self.js(f"""(() => {{ const V = limboDebug.V, P = V.P, sv = [P.part, P.measure]; P.part = '{side}'; P.measure = '{measure}';
+            V.update({ts}); const c = V.clearance(); P.part = sv[0]; P.measure = sv[1]; return c * 100; }})()""")
+
+
+@pytest.fixture
+def app(browser, server):
+    ctx = browser.new_context(viewport={"width": 1400, "height": 860}, accept_downloads=True)
+    if LIB_DIR.is_dir():
+        ctx.route(LIB_URL + "**", _serve_library)
+    page = ctx.new_page()
+    a = App(page)
+    page.goto(server)
+    a.wait_ready()
+    yield a
+    assert not a.errors, a.errors
+    ctx.close()
