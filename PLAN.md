@@ -298,6 +298,8 @@ Later ideas (2026-11-28, from the user):
 - Animate joints a sequence leaves alone (e.g. spine0 on Tourist Male's walk): an
   "add a key here" that gives the joint a track (this key plus standing keys at the
   start and end), after which it is edited and saved like any other joint.
+- Shortcuts like "Fit as a walk" (one button that applies the usual settings): if more are
+  added (idle, dance, ...), put them all behind one "Quick fits" button that opens a list.
 - Add extra keys to joints that already move (a key between two existing ones), for
   finer corrections than the sequence's own key spacing allows.
 
