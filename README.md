@@ -156,13 +156,21 @@ feet steadiest ("Use guess" applies it). The floor is set in the viewport by two
 | by snapping footfalls] here": by joint puts a foot's ankle at the height it has
 above the floor when the avatar stands at rest (the foot as if flat, so a pitched toe
 may still dip and the result line says so); by geometry puts the lowest vertex on the
-floor (a pitched toe counts); "here" does it at the current moment and a note beside
-it says what the lift will become. By snapping footfalls: "Each footfall of [either foot | the left foot | the right
+floor (a pitched toe counts); "here" does it at the current moment by setting Set
+floor's own floor offset (shown in the window, with a reset), separate from the Lift
+slider. By snapping footfalls: "Each footfall of [either foot | the left foot | the right
 foot], found where its joint comes within [3] cm of its lowest point in the clip, is
 snapped onto the floor by its [joint | geometry]; between footfalls the snap fades
 from one to the next"; footfalls are always found by the joint (the lowest moments
-of a pitched toe are mid-swing, not footfalls); the lift does not apply and "here" is
-grayed.
+of a pitched toe are mid-swing, not footfalls); "here" is grayed. Below that, three
+foot fixes, each a tick box that stays live while the numbers change: keep the toes
+out of the floor as the foot rolls off behind (letting them sink up to N cm), filter
+out bounces (a foot that touches down, lifts a little and touches down again stays
+down, or stays up), and level each foot while it is down and nearly flat. The Lift
+slider is the user's own extra on top of whatever Set floor does, in every mode. Set
+floor's "show original" hides everything it does (the offset or the snapping, and the
+foot fixes); the Lift and hand-made corrections stay. The window and its button get
+an orange edge while Set floor is changing the clip.
 "Skip to [either foot | the left foot | the right foot | the whole avatar] at its
 [lowest | highest] point, measured by [joint | geometry], now" scrubs there and
 pauses, always, whatever the floor mode; a result line says what you are looking at,
