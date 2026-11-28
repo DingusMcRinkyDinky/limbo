@@ -8,7 +8,7 @@ from limbo.seq_text import SeqFormatError, format_text_seq, parse_text_seq, vali
 from limbo.sl_anim import read_anim, write_anim
 from limbo.sl_bvh import bvh_to_clip, read_bvh
 from limbo.sl_skeleton import default_skeleton
-from conftest import sample
+from sampleutil import sample
 
 import pytest
 

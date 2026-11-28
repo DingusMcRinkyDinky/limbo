@@ -3,7 +3,7 @@ import re
 from limbo.retarget import RetargetOptions, retarget
 from limbo.seq_dx import format_dx_seq, looks_like_dx_seq
 from limbo.sl_anim import read_anim
-from conftest import sample
+from sampleutil import sample
 
 
 def test_dx_seq_structure():

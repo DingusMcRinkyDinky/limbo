@@ -10,7 +10,7 @@ from limbo.retarget import (RetargetOptions, aw_to_sl_quat, height_series, resol
 from limbo.rwx import read_rwx
 from limbo.seq_text import validate
 from limbo.sl_anim import read_anim
-from conftest import sample
+from sampleutil import sample
 
 
 def _clip_with(joint_rots, duration=1.0, pelvis_pos=None):

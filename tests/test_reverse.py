@@ -5,7 +5,7 @@ from limbo.retarget import RetargetOptions, rest_pose_from_avatar, retarget, ret
 from limbo.rwx import read_rwx
 from limbo.sl_anim import read_anim, write_anim
 from limbo.sl_bvh import bvh_to_clip, parse_bvh, write_bvh
-from conftest import sample
+from sampleutil import sample
 
 HELMUT_LIMBS = ["pelvis", "back", "neck", "head", "lfshoulder", "lfelbow", "lfwrist", "rtshoulder", "rtelbow", "rtwrist",
                 "lfhip", "lfknee", "lfankle", "rthip", "rtknee", "rtankle"]
