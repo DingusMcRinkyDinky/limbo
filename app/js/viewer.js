@@ -608,17 +608,24 @@
     let last = { L: Infinity, R: Infinity, body: Infinity, tiltL: Infinity, tiltR: Infinity, soleL: Infinity, soleR: Infinity };
     // metres above the floor of the selected part, measured the selected way (NaN-safe: Infinity when absent)
     let downFoot = 'L';
-    function clearance() {   // metres above the floor of the selected part, measured the selected way (Infinity when absent)
+    // metres above the floor of a part ('either' foot, 'left', 'right', 'all' = the whole avatar), measured by 'joint'
+    // (the sole as it would be with the foot flat) or 'geometry' (Infinity when absent)
+    function clearanceOf(part, measure, extreme = 'lowest') {
       const { low, ankle, tilt } = lowestGroups();
       last = { L: low.L, R: low.R, body: low.body, tiltL: tilt.L, tiltR: tilt.R, soleL: ankle.L - soleOffset.L, soleR: ankle.R - soleOffset.R };
-      const footVal = (side) => P.measure === 'joint' ? last['sole' + side] : low[side];
-      if (P.part === 'left') return footVal('L');
-      if (P.part === 'right') return footVal('R');
-      if (P.part === 'all') return Math.min(low.body, low.L, low.R);
+      const footVal = (side) => measure === 'joint' ? last['sole' + side] : low[side];
+      if (part === 'left') return footVal('L');
+      if (part === 'right') return footVal('R');
+      if (part === 'all') return Math.min(low.body, low.L, low.R);
       // either foot: the one that is down, i.e. whose joint is lower (a swinging toe may dip below the planted sole);
       // for "highest" the one that is up
-      downFoot = (P.extreme === 'highest' ? last.soleL >= last.soleR : last.soleL <= last.soleR) ? 'L' : 'R';
+      downFoot = (extreme === 'highest' ? last.soleL >= last.soleR : last.soleL <= last.soleR) ? 'L' : 'R';
       return footVal(downFoot);
+    }
+    const clearance = () => clearanceOf(P.part, P.measure, P.extreme);   // the part set in P (the foot fixes set it for a while)
+    const _jh = new THREE.Vector3();
+    function jointHeight(c) {   // metres above the floor of a joint, at the current pose (NaN when the avatar has no such limb)
+      const n = awNodes[c]; if (!n) return NaN; awRoot.updateMatrixWorld(true); return _jh.setFromMatrixPosition(n.matrixWorld).y;
     }
     const srcLowest = () => lowestOf(srcRoot);
     // the direction gizmo in the top-right corner, as in CAD programs: red left (+x), green up (+y), blue forward (+z)
@@ -847,7 +854,7 @@
       const up = new THREE.Vector3(0, 1, 0).applyQuaternion(now.multiply(rest.invert()));
       return Math.acos(Math.min(1, Math.max(-1, up.y))) * 180 / Math.PI;
     }
-    return { clearTextures: () => { texObjs = {}; }, compileExpr, moves, levelError, jointPose, solveCorrection, textureUrl: null, get hasImages() { return texMats.length > 0; }, get slNodes() { return slNodes; }, syncSkelDist, centerX, setView: (p) => setView(p), cropSource, warp, unwarp, keyTimesOrig, P, load, layout, update, render, clearance, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
+    return { clearTextures: () => { texObjs = {}; }, compileExpr, moves, levelError, jointPose, solveCorrection, textureUrl: null, get hasImages() { return texMats.length > 0; }, get slNodes() { return slNodes; }, syncSkelDist, centerX, setView: (p) => setView(p), cropSource, warp, unwarp, keyTimesOrig, P, load, layout, update, render, clearance, clearanceOf, jointHeight, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
              get hasSource() { return !!(D && D.source && D.source.duration > 0); }, get pelvisMoves() { const l = seqByClassic['pelvis']; return !!(l && l.keys.some(k => Math.abs(k[6] - pelvisMeanY) > 1e-4)); } };
   })();
 

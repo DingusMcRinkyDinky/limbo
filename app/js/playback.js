@@ -26,8 +26,6 @@
     V.layout(); V.update(t);
     if (V.P.selected && !$('limb-panel').hidden) { const key = (playing ? 'p' : 's') + Math.round(t * 1000); if (key !== lastMomentKey) { lastMomentKey = key; Limbs.showMoment(); if (Limbs.panelTab === 'key') Timeline.drawTicks(); } }
 
-    const c = V.clearance();
-    Floor.noteClearance(c);
     V.render();
     Floor.updateHereHint();   // after drawing: it measures at the same moment and leaves the pose as it was
   }

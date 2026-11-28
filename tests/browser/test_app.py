@@ -290,3 +290,23 @@ def test_tool_and_side_panel_are_remembered(app):
     assert not p.is_visible("#side")
     p.reload(); app.wait_ready()
     assert not p.is_visible("#side") and p.get_attribute("#t-seam", "aria-pressed") == "true" and p.is_visible("#ob-seam")
+
+
+def test_locate_frame_steps_through_every_time_and_finds_any_joint(app):
+    p = app.page; app.pause(); p.click("#t-skip"); p.wait_for_timeout(600)
+    p.click("#loc-go"); p.wait_for_timeout(600)
+    assert "the lowest of all" in p.inner_text("#loc-found")
+    p.click("#loc-next"); p.wait_for_timeout(400)
+    assert " of " in p.inner_text("#loc-found")
+    # any joint, from the search list
+    p.click("#loc-target"); p.fill("#loc-search", "lfwrist"); p.keyboard.press("Enter"); p.wait_for_timeout(1200)
+    assert p.inner_text("#loc-target").startswith("Left wrist")
+    lows = app.js("""(() => { const V = limboDebug.V, h = []; for (let i = 0; i <= 210; i++) { V.update(i / 100); h.push(V.jointHeight('lfwrist')); } return Math.min(...h); })()""")
+    t = float(p.inner_text("#time").split("/")[0]) / 1000
+    assert abs(app.js(f"(limboDebug.V.update({t}), limboDebug.V.jointHeight('lfwrist'))") - lows) < 0.003
+    # halfway: going up and going down
+    p.select_option("#loc-cond", "mid"); p.wait_for_timeout(1200)
+    words = set()
+    for _ in range(2):
+        p.click("#loc-next"); p.wait_for_timeout(300); words.add(p.inner_text("#loc-found").split(",")[1].split(" at")[0].strip())
+    assert words == {"going up", "going down"}

@@ -314,7 +314,14 @@ model, which makes it a good in-world calibration case for the floor reference
    empty clip with keys every N ms (then build motion with Motion); right-click menus on
    joints and on the timeline. Giving a joint the sequence leaves alone (spine0) a key
    gives it a track, which covers "animate unmoved joints".
-2b. A sleek interface (after 1, alongside 2): tools as small icons by default with an
+2b. A sleek interface (after 1, alongside 2). Done 2026-11-28, agreed from a clickable mockup:
+   the tool column (icons, » for names, tooltips with what a tool is doing, the side panel
+   hides), the options bar with each tool's everyday controls (mirrors of its window's
+   controls), Locate frame with search, favourites, every occurrence (◀ ▶), halfway, any
+   joint; Set floor no longer measures what Locate frame is set to. Open: pictures in the
+   tooltips; the Keys tool's actions in the bar, maybe tearable into a floating window
+   (user: the column may need less padding once there are many tools); a joint click in
+   Locate frame could pick what to find. The original wish: tools as small icons by default with an
    "expand" button that shows their names; tooltips that say what a tool does (maybe a small
    picture and a help link); related tools grouped (the key tools); the left sidebar
    (avatar, animation, fit, save) collapsible; Locate frame (was Skip to) able to find any joint by name

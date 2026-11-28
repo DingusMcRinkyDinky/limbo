@@ -46,7 +46,8 @@ function and puts what it offers on the shared `limbo` object.
 | limbs.js | Adjust a limb |
 | windows.js | tool windows: opening, stacking, placing; Show original |
 | feet.js | the automatic foot fixes |
-| floor.js | Set floor, Locate frame, the floor verdict |
+| floor.js | Set floor: the floor at a moment, snapping, the bounce guess |
+| locate.js | Locate frame: lowest, highest and halfway moments of a foot or any joint |
 | settings.js | the settings window |
 | fitting.js | the Fit section: height, bounce, lift |
 | motions.js | the Motion tool |

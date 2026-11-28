@@ -4,7 +4,7 @@
   const { $, num, r1, r2, onEdit, edited } = limbo.Core;
   const { S, R, rangeEnd } = limbo.State;
   const { V } = limbo.Viewer;
-  const { Playback, Timeline, Floor } = limbo;   // the other parts this one uses
+  const { Playback, Timeline } = limbo;   // the other parts this one uses
 
   const mirrorOf = (c) => c.startsWith('lf') ? 'rt' + c.slice(2) : (c.startsWith('rt') ? 'lf' + c.slice(2) : null);
   const NEUTRAL = { f: 1, fax: null, about: 'avg', wr: 0, rot: [0, 0, 0], tf: 1, tfax: null, tabout: 'avg', wp: 0, pos: [0, 0, 0], nudges: [], retimes: [] };
@@ -255,7 +255,7 @@
     const ks = R.keys.map(x => Math.round(x * 1000)).filter(x => x >= R.a * 1000 - 0.5 && x <= rangeEnd() * 1000 + 0.5); if (!ks.length) return;
     let tgt = dir > 0 ? ks.find(x => x > now + 0.5) : [...ks].reverse().find(x => x < now - 0.5);
     if (tgt == null) tgt = dir > 0 ? ks[0] : ks[ks.length - 1];
-    Timeline.seek(tgt / 1000); Floor.timeMovedByHand();
+    Timeline.seek(tgt / 1000);
   });
   // reset: only what the open tab shows (Whole clip: the clip-wide changes, the keys keep theirs; This key: this key's
   // correction and move); 'undo' brings back what was there

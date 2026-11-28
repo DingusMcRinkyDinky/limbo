@@ -10,7 +10,7 @@
   // the fit and Set floor). The history watches that state rather than the code that changes it: after each action
   // of yours it takes a snapshot, and a different snapshot becomes an undo step. Automatic foot corrections are left
   // out (they follow from their settings and are recomputed); display preferences are not part of it.
-  const HIST_CONTROLS = ['height', 'bob', 'lift', 'snap-on', 'mode', 'a-part', 'a-threshold', 'a-measure', 'level-toes', 'level-heels', 'toes-sink',
+  const HIST_CONTROLS = ['height', 'bob', 'lift', 'snap-on', 'here-part', 'mode', 'a-part', 'a-threshold', 'a-measure', 'level-toes', 'level-heels', 'toes-sink',
                          'bounce-on', 'bounce-cm', 'bounce-how', 'level-on', 'level-deg', 'level-ease', 'level-gap'];
   const hist = { undo: [], redo: [], last: null, timer: null, quietUntil: 0 };
   function snapshot() {

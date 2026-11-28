@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="7182876007">
+<meta name="limbo-build" content="0cf8965ae8">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=7182876007">
+<link rel="stylesheet" href="style.css?v=0cf8965ae8">
 </head>
 <body>
 <div id="app">
@@ -83,6 +83,7 @@
     <span class="grow"></span>
     <button id="r-expand" class="rail-btn" aria-label="Show names" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="i-shut" d="M6 7 L11 12 L6 17 M13 7 L18 12 L13 17"/><path class="i-open" d="M18 7 L13 12 L18 17 M11 7 L6 12 L11 17"/></svg><span class="rl">Show names</span></button>
   </nav>
+  <div id="loc-pop" role="dialog" aria-label="What to find" hidden><input id="loc-search" type="search" placeholder="Search joints and tags…" autocomplete="off" aria-label="Search joints and tags"><div id="loc-list"></div></div>
   <div id="tip" role="tooltip" hidden><b id="tip-title"></b><span id="tip-note"></span><span id="tip-text"></span><a id="tip-help" href="https://github.com/DingusMcRinkyDinky/limbo/blob/main/docs/GUIDE.md" target="_blank" rel="noopener">Read more in the guide</a></div>
   <div id="work">
   <header id="optbar">
@@ -97,9 +98,11 @@
       </span>
     </div>
     <div class="ob" id="ob-skip" data-tool="skip" hidden>
-      <span>Find</span> <select class="word" data-m="s-part" aria-label="what to look at"></select> <span>at its</span> <select class="word" data-m="s-extreme" aria-label="lowest or highest"></select> <span>point, by</span>
-      <select class="word" data-m="s-measure" data-m-hide="s-measure" aria-label="measured by"></select><b data-m="s-measure-fixed" data-m-hide="s-measure-fixed"></b>
-      <button class="primary small" data-m="skip">Go</button>
+      <span>Find</span> <button id="loc-target" class="word-btn" aria-haspopup="dialog" aria-expanded="false" title="what to look at: a foot, the whole avatar, or any joint (search, and star your favourites)"></button>
+      <span>at its</span> <select class="word" id="loc-cond" aria-label="which moments"><option value="lowest">lowest point</option><option value="highest">highest point</option><option value="mid">halfway height</option></select>
+      <span id="loc-by">by <select class="word" id="loc-measure" aria-label="measured by" title="a foot's joint (the sole as it would be with the foot flat) or its geometry (its lowest point)"><option value="joint">joint</option><option value="geometry">geometry</option></select></span>
+      <span class="loc-steps"><button id="loc-prev" class="small" aria-label="the time before" title="the time before (it steps through every time it happens)">◀</button><button id="loc-go" class="small" title="the lowest (or highest) of all; halfway: the first time">Go</button><button id="loc-next" class="small" aria-label="the next time" title="the next time">▶</button></span>
+      <span id="loc-found" class="hint"></span>
       <span class="sep"></span><button class="linkbtn" data-win="g-skip">details…</button>
     </div>
     <div class="ob" id="ob-floor" data-tool="floor" hidden>
@@ -107,7 +110,7 @@
       <label data-m-hide="toes-line"><input type="checkbox" data-m="level-toes"> Toes out of the floor</label>
       <label data-m-hide="level-line"><input type="checkbox" data-m="level-on"> Level feet</label>
       <span class="sep"></span>
-      <select class="word" data-m="mode" aria-label="measured by"></select> <button class="primary small" data-m="setfloor">Floor here</button> <span class="hint" data-m="here-hint"></span><span class="hint" data-m-hide="floor-off">Floor moved <b data-m="floor-off-v"></b></span>
+      <select class="word" data-m="here-part" aria-label="what touches the floor"></select> <select class="word" data-m="mode" aria-label="measured by"></select> <button class="primary small" data-m="setfloor">Floor here</button> <span class="hint" data-m="here-hint"></span><span class="hint" data-m-hide="floor-off">Floor moved <b data-m="floor-off-v"></b></span>
       <span class="sep"></span><button class="linkbtn" data-win="g-floor">More options…</button><button class="linkbtn" data-m="g-reset">reset</button><button class="linkbtn" data-m="g-undo" data-m-hide="g-undo">undo</button><button class="linkbtn" data-m="g-orig" data-m-text>show original</button>
     </div>
     <div class="ob" id="ob-seam" data-tool="seam" hidden>
@@ -216,7 +219,7 @@
           <span class="scrub" data-scrub="level-ease" data-step="0.08" data-int="1" data-default="1">easing out over</span> <input id="level-ease" class="word num" type="number" min="0" max="6" step="1" value="1" title="keys just outside a corrected stretch get part of its correction, so the foot does not snap back"> key,
           <span class="scrub" data-scrub="level-gap" data-step="0.08" data-int="1" data-default="1">filling gaps of up to</span> <input id="level-gap" class="word num" type="number" min="0" max="6" step="1" value="1" title="unlevelled keys between levelled ones, while the foot is still down, are levelled too"> key.</p>
         <p class="sentence"><span class="hint" id="level-note"></span></p>
-        <p class="sentence" id="here-line" title="set the floor once, from one moment: the measured point touches the floor there"><select id="mode" class="word"><option value="joint">by joint</option><option value="geometry">by geometry</option></select>
+        <p class="sentence" id="here-line" title="set the floor once, from one moment: the measured point touches the floor there"><select id="here-part" class="word" title="what touches the floor: the lower foot, or the lowest point of the whole avatar (by its geometry; for lying, sitting or crawling)"><option value="either">the lower foot</option><option value="all">the whole avatar</option></select> <select id="mode" class="word"><option value="joint">by joint</option><option value="geometry">by geometry</option></select>
           <button id="setfloor" class="primary">here</button>
           <span class="hint" id="here-hint"></span><span id="floor-off" class="hint" hidden>Floor moved <b id="floor-off-v"></b></span></p>
       </div>
@@ -243,10 +246,6 @@
       </div>
       <div class="floatpanel toolwin" id="g-skip" hidden>
         <div class="fp-head" data-drag="g-skip" title="drag to move"><span>Locate frame</span><button class="linkbtn" data-close-win="g-skip">close</button></div>
-        <p class="sentence"><select id="s-part" class="word"><option value="either">either foot</option><option value="left">the left foot</option><option value="right">the right foot</option><option value="all">the whole avatar</option></select>
-          at its <select id="s-extreme" class="word"><option value="lowest">lowest</option><option value="highest">highest</option></select> point,
-          measured by <select id="s-measure" class="word"><option value="joint">joint</option><option value="geometry">geometry</option></select><b id="s-measure-fixed" hidden>geometry</b>,
-          <button id="skip">now</button></p>
         <p id="result"></p>
       </div>
     </div>
@@ -286,28 +285,29 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="js/core.js?v=7182876007"></script>
-<script src="js/splash.js?v=7182876007"></script>
-<script src="js/py.js?v=7182876007"></script>
-<script src="js/state.js?v=7182876007"></script>
-<script src="js/viewer.js?v=7182876007"></script>
-<script src="js/playback.js?v=7182876007"></script>
-<script src="js/timeline.js?v=7182876007"></script>
-<script src="js/seam.js?v=7182876007"></script>
-<script src="js/limbs.js?v=7182876007"></script>
-<script src="js/windows.js?v=7182876007"></script>
-<script src="js/feet.js?v=7182876007"></script>
-<script src="js/floor.js?v=7182876007"></script>
-<script src="js/settings.js?v=7182876007"></script>
-<script src="js/fitting.js?v=7182876007"></script>
-<script src="js/motions.js?v=7182876007"></script>
-<script src="js/actions.js?v=7182876007"></script>
-<script src="js/clip.js?v=7182876007"></script>
-<script src="js/files.js?v=7182876007"></script>
-<script src="js/save.js?v=7182876007"></script>
-<script src="js/library.js?v=7182876007"></script>
-<script src="js/hist.js?v=7182876007"></script>
-<script src="js/tools.js?v=7182876007"></script>
-<script src="js/main.js?v=7182876007"></script>
+<script src="js/core.js?v=0cf8965ae8"></script>
+<script src="js/splash.js?v=0cf8965ae8"></script>
+<script src="js/py.js?v=0cf8965ae8"></script>
+<script src="js/state.js?v=0cf8965ae8"></script>
+<script src="js/viewer.js?v=0cf8965ae8"></script>
+<script src="js/playback.js?v=0cf8965ae8"></script>
+<script src="js/timeline.js?v=0cf8965ae8"></script>
+<script src="js/seam.js?v=0cf8965ae8"></script>
+<script src="js/limbs.js?v=0cf8965ae8"></script>
+<script src="js/windows.js?v=0cf8965ae8"></script>
+<script src="js/feet.js?v=0cf8965ae8"></script>
+<script src="js/floor.js?v=0cf8965ae8"></script>
+<script src="js/locate.js?v=0cf8965ae8"></script>
+<script src="js/settings.js?v=0cf8965ae8"></script>
+<script src="js/fitting.js?v=0cf8965ae8"></script>
+<script src="js/motions.js?v=0cf8965ae8"></script>
+<script src="js/actions.js?v=0cf8965ae8"></script>
+<script src="js/clip.js?v=0cf8965ae8"></script>
+<script src="js/files.js?v=0cf8965ae8"></script>
+<script src="js/save.js?v=0cf8965ae8"></script>
+<script src="js/library.js?v=0cf8965ae8"></script>
+<script src="js/hist.js?v=0cf8965ae8"></script>
+<script src="js/tools.js?v=0cf8965ae8"></script>
+<script src="js/main.js?v=0cf8965ae8"></script>
 </body>
 </html>

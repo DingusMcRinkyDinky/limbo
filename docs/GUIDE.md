@@ -119,6 +119,23 @@ Skinned avatars are drawn as a mesh that bends with the bones. They stand in a T
 the classic ones with arms down, so a sequence made for one kind holds the arms wrong
 on the other.
 
+## Locate frame
+
+Finds the moments something is at its lowest point, its highest point or halfway between
+the two, in the part that plays. "Find" opens a list to search: the feet and the whole
+avatar (measured as Set floor measures them, by the joint or by the geometry), the toes or
+the ankles of either foot (whichever is lower), and every joint of the avatar by name or
+tag. Star the ones you use most; the toes and the ankles start as favourites. ◀ and ▶ step
+through every time it happens (each footfall, say), Go jumps to the lowest or highest of
+all, and "details…" says how high it is at the playhead and over the clip, with every
+moment found as a link.
+
+## Set floor
+
+"Floor here" moves the floor so that the lower foot (by its joint or its geometry) or the
+lowest point of the whole avatar touches it at the moment shown. Snapping footfalls and
+the foot fixes are below.
+
 ## Settings
 
 The settings button (the sliders icon, right of undo and redo) opens the display settings: the skeleton (on or off, and

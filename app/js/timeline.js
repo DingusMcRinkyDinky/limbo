@@ -4,7 +4,7 @@
   const { $, num, onEdit, edited } = limbo.Core;
   const { R, rangeEnd, MIN_SPAN } = limbo.State;
   const { V } = limbo.Viewer;
-  const { Playback, Seam, Limbs, Floor } = limbo;   // the other parts this one uses
+  const { Playback, Seam, Limbs } = limbo;   // the other parts this one uses
 
   function resetRange() { R.a = 0; R.b = null; R.keys = V.D ? V.keyTimes() : []; drawTicks(); updateRange(false); }
   function drawTicks() {
@@ -155,8 +155,8 @@
   }
   dragWith($('h-in'), e => setEdge('in', snap(timeAt(e.clientX), e.altKey)), null, () => 'start ' + Math.round(R.a * 1000) + ' ms');
   dragWith($('h-out'), e => setEdge('out', snap(timeAt(e.clientX), e.altKey)), null, () => 'end ' + Math.round(rangeEnd() * 1000) + ' ms');
-  dragWith($('playhead'), e => seek(timeAt(e.clientX)), () => { Floor.timeMovedByHand(); }, timeTip);
-  dragWith($('track'), e => seek(timeAt(e.clientX)), () => { Floor.timeMovedByHand(); }, timeTip);
+  dragWith($('playhead'), e => seek(timeAt(e.clientX)), null, timeTip);
+  dragWith($('track'), e => seek(timeAt(e.clientX)), null, timeTip);
   function stepKey(ts, dir) {   // next keyframe after (dir 1) or before (dir -1) ts
     if (dir > 0) { for (const k of R.keys) if (k > ts + 1e-6) return k; return V.duration; }
     for (let i = R.keys.length - 1; i >= 0; i--) if (R.keys[i] < ts - 1e-6) return R.keys[i]; return 0;
@@ -168,7 +168,7 @@
   });
   $('playhead').addEventListener('keydown', e => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return; e.preventDefault();
-    seek(Playback.t + (e.key === 'ArrowRight' ? 1 : -1) / 30); Floor.timeMovedByHand();
+    seek(Playback.t + (e.key === 'ArrowRight' ? 1 : -1) / 30);
   });
   $('r-in').addEventListener('change', e => setEdge('in', (parseFloat(e.target.value) || 0) / 1000));
   $('r-out').addEventListener('change', e => setEdge('out', (parseFloat(e.target.value) || 0) / 1000));

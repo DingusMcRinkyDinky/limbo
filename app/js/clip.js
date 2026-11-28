@@ -4,7 +4,7 @@
   const { $ } = limbo.Core;
   const { S, R } = limbo.State;
   const { V } = limbo.Viewer;
-  const { Playback, Timeline, Seam, Limbs, Windows, Feet, Floor, Settings, Fitting, Motions, Library, Hist, Tools } = limbo;   // the other parts this one uses
+  const { Playback, Timeline, Seam, Limbs, Windows, Feet, Floor, Settings, Fitting, Motions, Library, Hist, Tools, Locate } = limbo;   // the other parts this one uses
 
   // the saved clip: only the part between the brackets, time starting at 0, exact keys at the cuts
   function cropLimbs(limbs, a, b) {
@@ -112,7 +112,7 @@
       R.a = Math.min(keepA, V.duration); R.b = keepB == null ? null : Math.min(keepB, V.duration); Timeline.updateRange(false);
       Limbs.selectLimb(sel && V.limbs.includes(sel) ? sel : null);
     }
-    Limbs.renderLimbList(); Floor.resetWorst(); Floor.applyAuto(); if (sameClip || fromBake) Feet.scheduleLevel(); setTimeout(() => { Floor.sequenceVerdict(); Floor.computeHint(); }, 60);
+    Limbs.renderLimbList(); Floor.applyAuto(); Locate.newClip(); if (sameClip || fromBake) Feet.scheduleLevel(); setTimeout(() => { Floor.computeHint(); }, 60);
   }
 
   Object.assign(limbo.Clip, { bakeOne, cropLimbs, show });
