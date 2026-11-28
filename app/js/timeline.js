@@ -43,8 +43,6 @@
   }
   new ResizeObserver(drawTicks).observe($('track'));
   new ResizeObserver(drawLane).observe($('keylane'));
-  // the transport area's height drives where the floor bar sits
-  new ResizeObserver(() => document.documentElement.style.setProperty('--transport-h', $('transport').offsetHeight + 'px')).observe($('transport'));
   // curves: the selected limb over the clip (tilt red, yaw green, roll blue; or position), keys as dots, the original faint
   function drawCurves() {
     const box = $('curves'), c = V.P.selected;

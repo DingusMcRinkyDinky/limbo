@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="db389433c2">
+<meta name="limbo-build" content="a2900afa0a">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=db389433c2">
+<link rel="stylesheet" href="style.css?v=a2900afa0a">
 </head>
 <body>
 <div id="app">
@@ -129,9 +129,7 @@
     <div id="view"></div>
     <div id="empty"><div><b>Nothing loaded yet.</b><br>Add an animation on the left. The viewer shows the Second Life figure in teal and the Active Worlds result in amber.</div></div>
     <div id="verdict"></div>
-    <div id="views">
-      <button data-view="front">front</button><button data-view="side">side</button><button data-view="top">top</button><button data-view="feet">feet</button><button data-view="reset">reset</button><button id="turn-btn" aria-pressed="false" title="turn the avatar half a turn, if a file follows the other convention">⟲ 180°</button><input id="turn" type="checkbox" hidden>
-    </div>
+    <input id="turn" type="checkbox" hidden>
     <div id="limb-panel" class="floatpanel limbpanel" hidden>
       <div class="fp-head" id="lp-drag" title="drag to move"><span>Adjust a limb</span><span><button id="lp-orig" class="linkbtn" aria-pressed="false" title="show the clip without the limb adjustments, your own and the automatic foot fixes (saving always includes them) (O)">show original</button><button id="lp-close" class="linkbtn" title="close (the adjustments stay)">close</button></span></div>
       <p class="lp-title"><b id="lp-name"></b><label class="lp-both" id="lp-both-label" title="apply the same changes to the other side, left and right reversed"><input type="checkbox" id="lp-both" checked> also <span id="lp-mirror"></span></label>
@@ -248,6 +246,18 @@
         <p id="result"></p>
       </div>
     </div>
+  </main>
+  <nav id="vrail" aria-label="View">
+    <button id="v-front" class="rail-btn" data-view="front" aria-label="Front"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 L20 7.5 V16.5 L12 21 L4 16.5 V7.5 Z"/><path d="M4 7.5 L12 12 L20 7.5 M12 12 V21"/><path d="M4 7.5 L12 12 V21 L4 16.5 Z" fill="currentColor" fill-opacity=".7" stroke="none"/></svg><span class="rl">Front</span></button>
+    <button id="v-side" class="rail-btn" data-view="side" aria-label="Side"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 L20 7.5 V16.5 L12 21 L4 16.5 V7.5 Z"/><path d="M4 7.5 L12 12 L20 7.5 M12 12 V21"/><path d="M12 12 L20 7.5 V16.5 L12 21 Z" fill="currentColor" fill-opacity=".7" stroke="none"/></svg><span class="rl">Side</span></button>
+    <button id="v-top" class="rail-btn" data-view="top" aria-label="Top"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 L20 7.5 V16.5 L12 21 L4 16.5 V7.5 Z"/><path d="M4 7.5 L12 12 L20 7.5 M12 12 V21"/><path d="M12 3 L20 7.5 L12 12 L4 7.5 Z" fill="currentColor" fill-opacity=".7" stroke="none"/></svg><span class="rl">Top</span></button>
+    <button id="v-feet" class="rail-btn" data-view="feet" aria-label="Feet"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="8" cy="11.5" rx="2.5" ry="3.9"/><ellipse cx="8" cy="18.6" rx="1.9" ry="1.8"/><ellipse cx="16" cy="6.5" rx="2.5" ry="3.9"/><ellipse cx="16" cy="13.6" rx="1.9" ry="1.8"/></svg><span class="rl">Feet</span></button>
+    <button id="v-reset" class="rail-btn" data-view="reset" aria-label="Reset view"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11 L12 4 L20 11"/><path d="M6.5 9 V20 H17.5 V9"/><path d="M10.2 20 V15 H13.8 V20"/></svg><span class="rl">Reset view</span></button>
+    <hr>
+    <button id="turn-btn" class="rail-btn" aria-pressed="false" aria-label="Turn 180°"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5 A7.5 7.5 0 0 1 19.5 12.5"/><path d="M17 10.4 L19.5 13 L22 10.4"/><circle cx="12" cy="14" r="1.6"/><line x1="12" y1="15.6" x2="12" y2="20.5"/></svg><span class="rl">Turn 180°</span></button>
+    <span class="grow"></span>
+    <button id="v-expand" class="rail-btn" aria-label="Show names" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="i-shut" d="M18 7 L13 12 L18 17 M11 7 L6 12 L11 17"/><path class="i-open" d="M6 7 L11 12 L6 17 M13 7 L18 12 L13 17"/></svg><span class="rl">Show names</span></button>
+  </nav>
     <div id="transport">
       <div id="status" role="status" title=""></div>
       <button id="play" class="primary">Pause</button>
@@ -268,7 +278,6 @@
       <div id="range-line" title="the part that plays and is saved; Shift + drag on the timeline to select it, Shift + click to play all again"><span class="scrub" data-scrub="r-in" data-step="1" data-default="0">Plays</span> <input id="r-in" class="ms" type="number" min="0" step="1"> <span class="scrub" data-scrub="r-out" data-step="1" data-default="">to</span> <input id="r-out" class="ms" type="number" min="0" step="1"> of <span id="r-dur"></span> ms<button id="r-reset" class="linkbtn" hidden>play all</button></div>
       <span id="time"></span>
     </div>
-  </main>
   </div>
 </div>
 <div id="splash" role="status" aria-live="polite">
@@ -284,30 +293,30 @@
 <div id="scrubtip" hidden></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="js/core.js?v=db389433c2"></script>
-<script src="js/splash.js?v=db389433c2"></script>
-<script src="js/py.js?v=db389433c2"></script>
-<script src="js/state.js?v=db389433c2"></script>
-<script src="js/viewer.js?v=db389433c2"></script>
-<script src="js/playback.js?v=db389433c2"></script>
-<script src="js/timeline.js?v=db389433c2"></script>
-<script src="js/seam.js?v=db389433c2"></script>
-<script src="js/limbs.js?v=db389433c2"></script>
-<script src="js/windows.js?v=db389433c2"></script>
-<script src="js/feet.js?v=db389433c2"></script>
-<script src="js/floor.js?v=db389433c2"></script>
-<script src="js/picker.js?v=db389433c2"></script>
-<script src="js/locate.js?v=db389433c2"></script>
-<script src="js/settings.js?v=db389433c2"></script>
-<script src="js/fitting.js?v=db389433c2"></script>
-<script src="js/motions.js?v=db389433c2"></script>
-<script src="js/actions.js?v=db389433c2"></script>
-<script src="js/clip.js?v=db389433c2"></script>
-<script src="js/files.js?v=db389433c2"></script>
-<script src="js/save.js?v=db389433c2"></script>
-<script src="js/library.js?v=db389433c2"></script>
-<script src="js/hist.js?v=db389433c2"></script>
-<script src="js/tools.js?v=db389433c2"></script>
-<script src="js/main.js?v=db389433c2"></script>
+<script src="js/core.js?v=a2900afa0a"></script>
+<script src="js/splash.js?v=a2900afa0a"></script>
+<script src="js/py.js?v=a2900afa0a"></script>
+<script src="js/state.js?v=a2900afa0a"></script>
+<script src="js/viewer.js?v=a2900afa0a"></script>
+<script src="js/playback.js?v=a2900afa0a"></script>
+<script src="js/timeline.js?v=a2900afa0a"></script>
+<script src="js/seam.js?v=a2900afa0a"></script>
+<script src="js/limbs.js?v=a2900afa0a"></script>
+<script src="js/windows.js?v=a2900afa0a"></script>
+<script src="js/feet.js?v=a2900afa0a"></script>
+<script src="js/floor.js?v=a2900afa0a"></script>
+<script src="js/picker.js?v=a2900afa0a"></script>
+<script src="js/locate.js?v=a2900afa0a"></script>
+<script src="js/settings.js?v=a2900afa0a"></script>
+<script src="js/fitting.js?v=a2900afa0a"></script>
+<script src="js/motions.js?v=a2900afa0a"></script>
+<script src="js/actions.js?v=a2900afa0a"></script>
+<script src="js/clip.js?v=a2900afa0a"></script>
+<script src="js/files.js?v=a2900afa0a"></script>
+<script src="js/save.js?v=a2900afa0a"></script>
+<script src="js/library.js?v=a2900afa0a"></script>
+<script src="js/hist.js?v=a2900afa0a"></script>
+<script src="js/tools.js?v=a2900afa0a"></script>
+<script src="js/main.js?v=a2900afa0a"></script>
 </body>
 </html>

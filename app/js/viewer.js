@@ -81,7 +81,7 @@
       else return;
       e.preventDefault();
     });
-    document.querySelectorAll('#views button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
+    document.querySelectorAll('#vrail [data-view]').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
     function resize() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
     new ResizeObserver(resize).observe(view); resize(); placeCamera();   // the window, or the side panel shown or hidden
 
@@ -649,10 +649,8 @@
     function render() {
       drawJoints(); if (P.showJoints || P.jointsOnly) { awRoot && awRoot.updateMatrixWorld(true); sizeJointDots(); }
       renderer.render(scene, camera);
-      const W = renderer.domElement.clientWidth, H = renderer.domElement.clientHeight, S = 300;   // top-right, centred over the "top" view button
-      const cr = renderer.domElement.getBoundingClientRect(), tb = document.querySelector('#views button[data-view=top]');
-      const cx = tb ? tb.getBoundingClientRect().left + tb.offsetWidth / 2 - cr.left : W - S / 2 - 14;
-      const x = Math.round(cx - S / 2), y = H - S - 34;   // right under the view buttons (the square may overhang the edge; the arrows stay inside)
+      const W = renderer.domElement.clientWidth, H = renderer.domElement.clientHeight, S = 300;   // in the top-right corner
+      const x = Math.round(W - S / 2 - 14 - S / 2), y = H - S;   // (the square may overhang the edge; the arrows stay inside)
       gizmo.rect = { x, top: H - y - S, S };
       gizmo.axes.rotation.y = P.turn ? Math.PI : 0;
       gizmo.cam.position.copy(camera.position).sub(orbit.target).normalize().multiplyScalar(4); gizmo.cam.up.copy(camera.up); gizmo.cam.lookAt(0, 0, 0);

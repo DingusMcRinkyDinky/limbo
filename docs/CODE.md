@@ -58,7 +58,7 @@ function and puts what it offers on the shared `limbo` object.
 | save.js | saving |
 | library.js | the object library and the picker |
 | hist.js | undo and redo |
-| tools.js | the tool column, the options bar and its mirrors, tooltips |
+| tools.js | the tool column, the options bar and its mirrors, the view toolbar's names, tooltips |
 | main.js | start-up |
 
 ## Tools for working on it

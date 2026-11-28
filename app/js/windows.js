@@ -40,7 +40,7 @@
     // the limb panel: beside the tool windows, else below them if it fits above the timeline, else at the right edge
     // (in front of the direction gizmo) - never running off the bottom of the view
     const st = $('stage').getBoundingClientRect(), y0 = Y0;
-    const floor = st.height - ($('transport').hidden ? 0 : $('transport').offsetHeight) - 8, w = lp.offsetWidth, h = lp.offsetHeight;
+    const floor = st.height - 8, w = lp.offsetWidth, h = lp.offsetHeight;
     let L, T;
     if (!right) { L = 14; T = y0; }
     else if (right + 8 + w <= st.width - 14) { L = right + 8; T = y0; }

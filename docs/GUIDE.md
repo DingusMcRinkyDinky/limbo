@@ -43,7 +43,9 @@ The tools sit in a column of icons left of the view: Adjust a limb, then Locate 
 Set floor, Loop seam and Motion. Hover one for what it does (and what it is doing to the
 clip: a dot on its icon means it changes the clip, an orange dot that the loop jumps);
 the » button at the bottom shows their names, and the top button hides the side panel to
-give the view more room. The bar above the view holds the selected tool's everyday
+give the view more room. A second column right of the view holds the views (front,
+side, top, feet, reset) and "Turn 180°"; its « button shows their names. The timeline runs
+under both columns. The bar above the view holds the selected tool's everyday
 controls; its "More options…" (or similar) link opens the tool's full window, where every
 setting is spelled out. Undo, redo and the settings are at the right end of that bar.
 Messages ("Saved…", "Bridge applied…", an error) show for a few seconds just above the
@@ -90,7 +92,7 @@ as dots and the original faint behind any adjustment. PageUp and PageDown step t
 previous or next key (the selected limb's, or any key), wrapping round; the scroll wheel
 zooms. While "show original" is on, a striped banner at the top says so. A small direction gizmo
 in the top-right corner turns with the camera (red left, green up, blue forward); clicking
-a label looks along that axis, and the view buttons sit under it.
+a label looks along that axis.
 "texture: checkered" draws a checker pattern stuck to the surface, so turning parts such
 as eyes show.
 Clicking a dot opens a small panel over the view: the limb (and, ticked by default, its
@@ -146,7 +148,7 @@ where it stands: on the avatar, beside, behind, or only the skeleton, with the d
 the joint axes (the small arrows on each joint), the overlay of the Second Life source,
 "Lock in place" (auto: locked when the clip travels steadily in one direction; on; off),
 and "remember window positions" with a button to forget them. They are kept in this
-browser for the next visit. "⟲ 180°", beside the view buttons, turns the avatar half a
+browser for the next visit. "Turn 180°", in the view toolbar, turns the avatar half a
 turn for files that follow the other convention.
 
 ## Foot fixes (Set floor, while snapping)

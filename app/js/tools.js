@@ -19,10 +19,17 @@
     't-seam': () => [NAMES.seam, 'See where the end of the clip meets its start, and bridge a jump between them.'],
     't-mot': () => [NAMES.mot, 'Add a turn, wave or bob to a joint over the clip, picked from a list or typed as a formula.'],
     'r-expand': () => [$('app').classList.contains('rail-wide') ? 'Hide the names' : 'Show the names', 'Show the tools with their names beside the icons.'],
+    'v-front': () => ['Front view', 'Look at the avatar from the front.'],
+    'v-side': () => ['Side view', 'Look at the avatar from its side.'],
+    'v-top': () => ['Top view', 'Look down on the avatar from above.'],
+    'v-feet': () => ['Feet', 'Look closely at the feet, down by the floor.'],
+    'v-reset': () => ['Reset the view', 'Back to the usual view of the whole avatar.'],
+    'turn-btn': () => [$('turn').checked ? 'Turn back' : 'Turn 180°', 'Turn the avatar half a turn, for a file that faces the other way.'],
+    'v-expand': () => [$('app').classList.contains('vrail-wide') ? 'Hide the names' : 'Show the names', 'Show the views with their names beside the icons.'],
   };
   let selected = 'adj';
-  const ui = Object.assign({ tool: 'adj', side: true, wide: false }, store.get(UI_KEY) || {});
-  const saveUi = () => store.set(UI_KEY, { tool: selected, side: !$('app').classList.contains('side-off'), wide: $('app').classList.contains('rail-wide') });
+  const ui = Object.assign({ tool: 'adj', side: true, wide: false, vwide: false }, store.get(UI_KEY) || {});
+  const saveUi = () => store.set(UI_KEY, { tool: selected, side: !$('app').classList.contains('side-off'), wide: $('app').classList.contains('rail-wide'), vwide: $('app').classList.contains('vrail-wide') });
 
   function select(tool) {
     if (!TOOLS.includes(tool)) tool = 'adj';
@@ -35,6 +42,9 @@
   $('r-side').addEventListener('click', () => { $('app').classList.toggle('side-off'); $('r-side').setAttribute('aria-pressed', String(!$('app').classList.contains('side-off'))); saveUi(); showTip(null); });
   function setWide(on) { $('app').classList.toggle('rail-wide', on); $('r-expand').querySelector('.rl').textContent = on ? 'Hide names' : 'Show names'; $('r-expand').setAttribute('aria-label', on ? 'Hide names' : 'Show names'); }
   $('r-expand').addEventListener('click', () => { setWide(!$('app').classList.contains('rail-wide')); saveUi(); showTip(null); });
+  function setVWide(on) { $('app').classList.toggle('vrail-wide', on); $('v-expand').querySelector('.rl').textContent = on ? 'Hide names' : 'Show names'; $('v-expand').setAttribute('aria-label', on ? 'Hide names' : 'Show names'); }
+  $('v-expand').addEventListener('click', () => { setVWide(!$('app').classList.contains('vrail-wide')); saveUi(); showTip(null); });
+  setVWide(!!ui.vwide);
   $('app').classList.toggle('side-off', !ui.side); $('r-side').setAttribute('aria-pressed', String(ui.side)); setWide(!!ui.wide);
 
   // what a tool is doing to the clip: a dot on its icon, and a note in its tooltip and bar
@@ -46,7 +56,7 @@
   }
   function setEnabled(on) { $('rail').classList.toggle('off', !on); $('optbar').classList.toggle('off', !on); }
 
-  // tooltips on the tool column
+  // tooltips on the tool column and the view toolbar
   let tipTimer = null;
   function showTip(btn) {
     clearTimeout(tipTimer); if (!btn) { $('tip').hidden = true; return; }
@@ -55,10 +65,11 @@
       $('tip-title').textContent = title; $('tip-text').textContent = text; $('tip-note').textContent = m && m.title ? m.title : '';
       $('tip-help').hidden = !btn.dataset.tool;
       const r = btn.getBoundingClientRect(); $('tip').hidden = false;
-      $('tip').style.left = (r.right + 8) + 'px'; $('tip').style.top = Math.min(r.top - 2, innerHeight - $('tip').offsetHeight - 8) + 'px';
+      $('tip').style.left = (btn.closest('#vrail') ? r.left - 8 - $('tip').offsetWidth : r.right + 8) + 'px';   // beside the button, towards the view
+      $('tip').style.top = Math.min(r.top - 2, innerHeight - $('tip').offsetHeight - 8) + 'px';
     }, 350);
   }
-  document.querySelectorAll('#rail .rail-btn').forEach(b => {
+  document.querySelectorAll('#rail .rail-btn, #vrail .rail-btn').forEach(b => {
     b.addEventListener('pointerenter', () => showTip(b)); b.addEventListener('pointerleave', () => showTip(null));
     b.addEventListener('focus', () => showTip(b)); b.addEventListener('blur', () => showTip(null)); b.addEventListener('click', () => showTip(null));
   });
