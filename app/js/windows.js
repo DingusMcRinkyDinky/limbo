@@ -1,7 +1,7 @@
 /* limbo: tool windows: buttons, stacking, placing, positions; Show original. */
 (function () {
   'use strict';
-  const { $, status, POS_KEY, store, edited } = limbo.Core;
+  const { $, status, KEY_PREFIX, POS_KEY, store, edited } = limbo.Core;
   const { V } = limbo.Viewer;
   const { Seam, Floor } = limbo;   // the other parts this one uses
 
@@ -48,7 +48,7 @@
       w.style.left = Math.min(Math.max(0, e.clientX - d.x), st.width - w.offsetWidth) + 'px'; w.style.top = Math.min(Math.max(0, e.clientY - d.y), st.height - 60) + 'px'; });
     h.addEventListener('pointerup', () => { d = null; });
   });
-  for (const [btn, key] of [['t-floor', 'limbo-tool-floor'], ['t-skip', 'limbo-tool-skip'], ['t-seam', 'limbo-tool-seam'], ['t-mot', 'limbo-tool-mot'], ['t-act', 'limbo-tool-act'], ['t-set', 'limbo-tool-set']]) {
+  for (const [btn, key] of [['t-floor', KEY_PREFIX + 'tool-floor'], ['t-skip', KEY_PREFIX + 'tool-skip'], ['t-seam', KEY_PREFIX + 'tool-seam'], ['t-mot', KEY_PREFIX + 'tool-mot'], ['t-act', KEY_PREFIX + 'tool-act'], ['t-set', KEY_PREFIX + 'tool-set']]) {
     try { if (localStorage.getItem(key) === '1') $(btn).setAttribute('aria-pressed', 'true'); } catch (e) { /* no storage: start closed */ }
     $(btn).addEventListener('click', () => {
       const on = $(btn).getAttribute('aria-pressed') !== 'true'; $(btn).setAttribute('aria-pressed', String(on));

@@ -12,7 +12,8 @@
   const num = (id, dflt = 0) => { const v = parseFloat($(id).value); return isFinite(v) ? v : dflt; };   // a number field's value, or a default
   const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
   // settings kept in this browser: skeleton and how it stands, joint axes, overlay, lock in place, window positions
-  const SETTINGS_KEY = 'limbo-settings', POS_KEY = 'limbo-window-positions';
+  const KEY_PREFIX = /\/alpha\//.test(location.pathname) ? 'limbo-alpha-' : 'limbo-';   // the alpha keeps its own, so it never changes the stable site's
+  const SETTINGS_KEY = KEY_PREFIX + 'settings', POS_KEY = KEY_PREFIX + 'window-positions';
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* not kept */ } }, del(k) { try { localStorage.removeItem(k); } catch (e) { /* nothing */ } } };
   // After an edit, the part that made it says what kind it was; each part that shows or derives something from it
   // refreshes itself. Kinds: 'adjust' (the user's limb changes and corrections), 'feet' (the automatic foot fixes),
@@ -24,5 +25,5 @@
   const edited = (kind) => { for (const fn of editListeners) fn(kind); };
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
-  Object.assign(limbo.Core, { onEdit, edited, $, el, status, num, sg, r1, r2, versioned, store, SETTINGS_KEY, POS_KEY, BUILD, PYODIDE_URL });
+  Object.assign(limbo.Core, { onEdit, edited, $, el, status, num, sg, r1, r2, versioned, store, KEY_PREFIX, SETTINGS_KEY, POS_KEY, BUILD, PYODIDE_URL });
 })();
