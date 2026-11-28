@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="c0d4cb820d">
+<meta name="limbo-build" content="9cc26a863a">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=c0d4cb820d">
+<link rel="stylesheet" href="style.css?v=9cc26a863a">
 </head>
 <body>
 <div id="app">
@@ -127,6 +127,7 @@
       <div id="sp-list"></div>
       <p class="sp-row" id="sp-fix"></p>
     </div>
+    <div id="orig-banner" hidden>Showing the original: your limb adjustments are hidden <button id="orig-back">show them again</button></div>
     <div id="captions"><span class="sl" id="cap-sl"></span><span class="aw" id="cap-aw"></span></div>
     <div id="floorbar" hidden>
       <div class="group">
@@ -136,7 +137,7 @@
           <span class="hint" id="here-hint"></span></p>
         <p class="sentence" id="auto-sentence" hidden>Each footfall of
           <select id="a-part" class="word"><option value="either">either foot</option><option value="left">the left foot</option><option value="right">the right foot</option></select>,
-          found where its joint comes within <input id="a-threshold" class="word num" type="number" min="0" max="30" step="0.5" value="3"> cm of its lowest point in the clip,
+          found where its joint <span class="scrub" data-scrub="a-threshold" data-step="0.1" data-default="3">comes within</span> <input id="a-threshold" class="word num" type="number" min="0" max="30" step="0.5" value="3"> cm of its lowest point in the clip,
           is snapped onto the floor by its
           <select id="a-measure" class="word"><option value="joint">joint</option><option value="geometry">geometry</option></select>;
           between footfalls the snap fades from one to the next. The lift does not apply.</p>
@@ -182,6 +183,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=c0d4cb820d"></script>
+<script src="app.js?v=9cc26a863a"></script>
 </body>
 </html>

@@ -99,7 +99,7 @@
       if (['INPUT', 'SELECT', 'BUTTON'].includes(e.target.tagName)) return;
       const step = 12;
       if (e.key === 'ArrowLeft') pan(step, 0); else if (e.key === 'ArrowRight') pan(-step, 0); else if (e.key === 'ArrowUp') pan(0, step); else if (e.key === 'ArrowDown') pan(0, -step);   // the view moves the way the arrow points
-      else if (e.key === 'PageUp') { orbit.r = Math.max(0.1, orbit.r * 0.9); placeCamera(); } else if (e.key === 'PageDown') { orbit.r = Math.min(30, orbit.r * 1.1); placeCamera(); }
+      else if (e.key === 'PageUp' || e.key === 'PageDown') window.dispatchEvent(new CustomEvent('limbo-stepkey', { detail: e.key === 'PageDown' ? 1 : -1 }));
       else if (e.key === ' ') $('play').click(); else return;
       e.preventDefault();
     });
@@ -141,7 +141,7 @@
     const rowMajorToMatrix4 = (m) => new THREE.Matrix4().set(m[0], m[4], m[8], m[12], m[1], m[5], m[9], m[13], m[2], m[6], m[10], m[14], m[3], m[7], m[11], m[15]);
 
     // figures
-    let D = null, srcRoot = null, awRoot = null, slNodes = {}, awNodes = {}, seqByClassic = {}, meanQ = {}, meanP = {}, axisR = {}, axisP = {}, jointMarks = [], boneLines = null, jointParent = {}, skelRoot = null, ringGroup = null, skelGap = 0.8, pelvisMeanY = 0, srcPelvisMeanZ = 0, hasAvatar = false, duration = 1;
+    let D = null, srcRoot = null, awRoot = null, slNodes = {}, awNodes = {}, seqByClassic = {}, meanQ = {}, meanP = {}, axisR = {}, axisP = {}, jointMarks = [], boneLines = null, jointParent = {}, skelRoot = null, ringGroup = null, mirrorRings = null, skelGap = 0.8, pelvisMeanY = 0, srcPelvisMeanZ = 0, hasAvatar = false, duration = 1;
     const jointGeom = new THREE.SphereGeometry(0.018, 10, 8);
     const jointDotGeom = new THREE.SphereGeometry(1, 12, 9);
     const jointMat = new THREE.MeshBasicMaterial({ color: 0xf2b134, depthTest: false, transparent: true, opacity: .95 });
@@ -347,6 +347,7 @@
         ring.rotation.set(...rot); ring.renderOrder = 11; ringGroup.add(ring);   // red: about x (tilt), green: about y (yaw), blue: about z (roll)
       }
       ringGroup.visible = false; skelRoot.add(ringGroup);
+      mirrorRings = ringGroup.clone(); mirrorRings.children.forEach(r => { r.material = r.material.clone(); r.material.opacity = 0.4; }); skelRoot.add(mirrorRings);
       boneLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xf2b134, depthTest: false, transparent: true, opacity: .9 }));
       boneLines.renderOrder = 9; boneLines.userData.noMeasure = true; boneLines.frustumCulled = false; scene.add(boneLines);
       seqMeans();
@@ -414,6 +415,9 @@
       for (const m of jointMarks) { const n = m.userData.node, jg = m.userData.group; n.getWorldPosition(wp); n.getWorldQuaternion(wq); jg.position.copy(wp).add(off); jg.quaternion.copy(wq); }
       const sel = jointMarks.find(m => m.userData.classic === P.selected);
       ringGroup.visible = !!sel; if (sel) { ringGroup.position.copy(sel.userData.group.position); ringGroup.quaternion.copy(sel.userData.group.quaternion); }
+      const mc = P.selected && P.mirrorShown ? (P.selected.startsWith('lf') ? 'rt' + P.selected.slice(2) : (P.selected.startsWith('rt') ? 'lf' + P.selected.slice(2) : null)) : null;
+      const ms = mc && jointMarks.find(m => m.userData.classic === mc);
+      mirrorRings.visible = !!ms; if (ms) { mirrorRings.position.copy(ms.userData.group.position); mirrorRings.quaternion.copy(ms.userData.group.quaternion); mirrorRings.scale.copy(ringGroup.scale); }
       const pts = [], a = new THREE.Vector3(), b = new THREE.Vector3();
       for (const [c, pc] of Object.entries(jointParent)) { if (!pc) continue; awNodes[c].getWorldPosition(a).add(off); awNodes[pc].getWorldPosition(b).add(off); pts.push(a.x, a.y, a.z, b.x, b.y, b.z); }
       boneLines.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
@@ -958,6 +962,7 @@
     const a = { ...NEUTRAL, ...(V.P.limbAdj[c] || {}) }, mir = mirrorOf(c), hasMir = mir && V.limbs.includes(mir);
     $('lp-name').textContent = c; $('lp-both-label').hidden = !hasMir; $('lp-mirror').textContent = mir || '';
     if (hasMir) $('lp-both').checked = !V.P.limbAdj[c] || !!V.P.limbAdj[mir] === !!V.P.limbAdj[c];
+    V.P.mirrorShown = hasMir && $('lp-both').checked;
     $('lp-f').value = Math.min(2, a.f); $('lp-fv').value = a.f.toFixed(2); $('lp-about').value = a.about;
     $('lp-rf').value = a.rot[0]; $('lp-rs').value = a.rot[1]; $('lp-rt').value = a.rot[2];
     $('lp-tf').value = a.tf.toFixed(2); $('lp-tabout').value = a.tabout;
@@ -1089,6 +1094,7 @@
   $('lp-f').addEventListener('input', e => { $('lp-fv').value = parseFloat(e.target.value).toFixed(2); applyPanel(); });
   $('lp-fv').addEventListener('change', e => { $('lp-f').value = Math.min(2, Math.max(0, num('lp-fv', 1))); applyPanel(); });
   for (const id of ['lp-about', 'lp-both', 'lp-tabout']) $(id).addEventListener('change', applyPanel);
+  $('lp-both').addEventListener('change', e => { V.P.mirrorShown = e.target.checked && !$('lp-both-label').hidden; });
   for (const id of ['lp-wr', 'lp-wp']) { $(id).addEventListener('input', applyPanel); $(id).addEventListener('dblclick', e => { e.target.value = 0; applyPanel(); }); }
   for (const id of ['lp-rf', 'lp-rs', 'lp-rt', 'lp-tf', 'lp-px', 'lp-py', 'lp-pz']) { $(id).addEventListener('input', applyPanel); $(id).addEventListener('change', applyPanel); }
   for (const id of ['lp-nf', 'lp-ns', 'lp-nt', 'lp-nx', 'lp-ny', 'lp-nz', 'lp-nw']) { $(id).addEventListener('input', () => setNudge()); $(id).addEventListener('change', () => setNudge()); }
@@ -1111,15 +1117,25 @@
     if (tgt == null) tgt = dir > 0 ? ks[0] : ks[ks.length - 1];   // past the last key: on round to the first, like the loop
     seek(tgt / 1000); showMoment();
   });
+  // PageUp / PageDown: previous / next key (the selected limb's, or any limb's), wrapping round inside the brackets
+  window.addEventListener('limbo-stepkey', e => {
+    if (!V.D) return; const dir = e.detail, c = V.P.selected, now = t * 1000;
+    if (c && !$('limb-panel').hidden) { $(dir > 0 ? 'lp-knext' : 'lp-kprev').click(); return; }
+    const ks = R.keys.map(x => Math.round(x * 1000)).filter(x => x >= R.a * 1000 - 0.5 && x <= rangeEnd() * 1000 + 0.5); if (!ks.length) return;
+    let tgt = dir > 0 ? ks.find(x => x > now + 0.5) : [...ks].reverse().find(x => x < now - 0.5);
+    if (tgt == null) tgt = dir > 0 ? ks[0] : ks[ks.length - 1];
+    seek(tgt / 1000); justSet = false; renderResult();
+  });
   $('lp-reset').addEventListener('click', () => {
     const c = V.P.selected; if (!c) return; delete V.P.limbAdj[c];
     const mir = mirrorOf(c); if (mir && $('lp-both').checked) delete V.P.limbAdj[mir];
     selectLimb(c); applyPanel();
   });
   $('lp-close').addEventListener('click', () => selectLimb(null));
+  $('orig-back').addEventListener('click', () => { if (V.P.showOriginal) $('lp-orig').click(); });
   $('lp-orig').addEventListener('click', e => {
     V.P.showOriginal = !V.P.showOriginal; e.target.setAttribute('aria-pressed', String(V.P.showOriginal));
-    e.target.textContent = V.P.showOriginal ? 'showing original' : 'show original'; drawTicks();
+    e.target.textContent = V.P.showOriginal ? 'showing original' : 'show original'; drawTicks(); $('orig-banner').hidden = !V.P.showOriginal;
     resetWorst(); if (plantOn()) computePlant(); scheduleVerdict();
   });
   (() => {   // drag the panel by its header
@@ -1448,7 +1464,7 @@
     S.shownSource = S.source ? S.source.id : null;
     if (!sameClip) {
       setTimeout(() => V.setView('reset'), 0);
-      V.P.limbAdj = {}; V.P.bridge = null; stopSeamModes(); $('seam-panel').hidden = true; selectLimb(null); V.P.showOriginal = false; $('lp-orig').setAttribute('aria-pressed', 'false'); $('lp-orig').textContent = 'show original';
+      V.P.limbAdj = {}; V.P.bridge = null; stopSeamModes(); $('seam-panel').hidden = true; selectLimb(null); V.P.showOriginal = false; $('lp-orig').setAttribute('aria-pressed', 'false'); $('lp-orig').textContent = 'show original'; $('orig-banner').hidden = true;
       t = 0; resetRange();
     } else if (fromBake) {
       const sel = V.P.selected; V.P.bridge = null; t = 0; resetRange(); selectLimb(sel && V.limbs.includes(sel) ? sel : null);
