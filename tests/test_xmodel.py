@@ -220,3 +220,16 @@ ModelEnd
     from limbo import aw_names
     hip_node = [n for n in gm.nodes if n.limb == aw_names.TAG_TO_CLASSIC[2]][0]
     assert abs(hip_node.rest_pos[1] - (-1.0)) < 1e-9     # metres: -1 file unit x scale .1 x 10
+
+
+def test_skinned_avatars_keep_texture_coordinates_and_image_names():
+    from limbo.avatar import load_avatar
+    av = load_avatar(BUNDLED / "sile_abby.zip")
+    m = av.model
+    assert ("sile_abby_body.jpg", "") in m.textures
+    assert all(len(mesh.uvs) == len(mesh.positions) for mesh in m.meshes)
+    xs = load_avatar(BUNDLED / "ocm_shadowgirl1.zip").model          # text .x: MeshTextureCoords, TextureFilename
+    assert xs.textures[0][0] == "logogirl_body2.jpg" and xs.meshes[0].uvs
+    from limbo.preview import avatar_json
+    skin = avatar_json(av)["skins"][0]
+    assert skin["texture"] and len(skin["uvs"]) * 3 == len(skin["positions"]) * 2

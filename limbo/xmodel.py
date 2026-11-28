@@ -90,6 +90,7 @@ class SkinMesh:
     bones: list = field(default_factory=list)
     material: int = 0
     name: str = ""
+    uvs: list = field(default_factory=list)   # [(u, v)] per vertex, DirectX convention (v down from the image top)
 
 
 @dataclass
@@ -97,6 +98,7 @@ class SkinnedModel:
     nodes: list
     meshes: list
     colors: list = field(default_factory=list)   # per material: (r, g, b)
+    textures: list = field(default_factory=list) # per material: (image file name or "", opacity image name or "")
     source: str = ""
 
     def node_index(self, name: str) -> int | None:
@@ -216,9 +218,10 @@ def read_assbin(data: bytes, name: str = "") -> SkinnedModel:
     nodes: list = []
     _read_node(r, nodes, None)
     meshes = [_read_mesh(r) for _ in range(n_meshes)]
-    colors = [_read_material(r) for _ in range(n_materials)]
-    # animations, textures, lights and cameras follow; avatars do not need them
-    return SkinnedModel(nodes=nodes, meshes=meshes, colors=colors, source=name or "assbin")
+    mats = [_read_material(r) for _ in range(n_materials)]
+    # animations, embedded textures, lights and cameras follow; avatars do not need them
+    return SkinnedModel(nodes=nodes, meshes=meshes, colors=[m[0] for m in mats], textures=[m[1] for m in mats],
+                        source=name or "assbin")
 
 
 def _read_node(r: _R, nodes: list, parent: int | None) -> int:
@@ -263,11 +266,16 @@ def _read_mesh(r: _R) -> SkinMesh:
         if not flags & (0x10000 << n):
             break
         r.p += 16 * n_verts                       # vertex colours
+    uvs = []
     for n in range(8):
         if not flags & (0x100 << n):
             break
         r.u32()                                   # number of UV components
-        r.p += 12 * n_verts                       # texture coordinates
+        if n == 0:                                # Assimp keeps v pointing up: back to DirectX's v down
+            vals = r.take(f"{3 * n_verts}f")
+            uvs = [(round(vals[i], 6), round(1.0 - vals[i + 1], 6)) for i in range(0, len(vals), 3)]
+        else:
+            r.p += 12 * n_verts                   # further texture coordinate sets
     small = n_verts < (1 << 16)
     faces = []
     for _ in range(n_faces):
@@ -282,22 +290,32 @@ def _read_mesh(r: _R) -> SkinMesh:
         w = r.take(f"{2 * n_w}I")
         weights = [(w[i], struct.unpack("<f", struct.pack("<I", w[i + 1]))[0]) for i in range(0, len(w), 2)]
         bones.append(SkinBone(node=bname, offset=off, weights=weights))
-    return SkinMesh(positions=positions, faces=faces, bones=bones, material=material)
+    return SkinMesh(positions=positions, faces=faces, bones=bones, material=material, uvs=uvs)
 
 
 def _read_material(r: _R) -> tuple:
+    """((r, g, b), (diffuse image, opacity image))"""
     r.chunk(CHUNK_MATERIAL)
     n_props = r.u32()
     color = (0.8, 0.8, 0.8)
+    tex = {1: "", 8: ""}                          # aiTextureType: 1 diffuse, 8 opacity
     for _ in range(n_props):
         r.chunk(CHUNK_MATPROP)
         key = r.string()
-        _sem, _idx, length, ptype = r.take("4I")
+        sem, idx, length, ptype = r.take("4I")
         raw = r.d[r.p:r.p + length]
         r.p += length
         if key == "$clr.diffuse" and ptype == 1 and length >= 12:
             color = struct.unpack_from("<3f", raw, 0)
-    return color
+        elif key == "$tex.file" and ptype == 3 and idx == 0 and sem in tex and length >= 4:
+            (n,) = struct.unpack_from("<I", raw, 0)
+            tex[sem] = image_name(raw[4:4 + n].decode("latin-1"))
+    return color, (tex[1], tex[8])
+
+
+def image_name(path: str) -> str:
+    """The file name of a texture reference, without folders."""
+    return path.replace("\\", "/").rsplit("/", 1)[-1].strip()
 
 
 # --- DirectX .x ---------------------------------------------------------------------------
@@ -419,7 +437,7 @@ class _XParser:
         self.i = 0
         self.frames = []        # [name, parent index or None, matrix (file layout), meshes]
         self.meshes = []        # [positions, faces, bones [(name, weights, matrix)], material indices, materials]
-        self.materials = {}     # name -> (r, g, b)
+        self.materials = {}     # name -> ((r, g, b), (image, ""))
         self.global_meshes = []
 
     def peek(self, k=0):
@@ -518,7 +536,7 @@ class _XParser:
         for _ in range(nf):
             k = int(self.num())
             faces.append([int(self.num()) for _ in range(k)])
-        bones, face_mats, mats = [], [], []
+        bones, face_mats, mats, uvs = [], [], [], []
         while True:
             k, v = self.peek()
             if k == "}":
@@ -550,7 +568,7 @@ class _XParser:
                         self.next()
                         ref = self.expect("name")
                         self.expect("}")
-                        mats.append(self.materials.get(ref, (0.8, 0.8, 0.8)))
+                        mats.append(self.materials.get(ref, ((0.8, 0.8, 0.8), ("", ""))))
                         continue
                     kind2, _ = self.object_header()
                     if kind2 == "Material":
@@ -558,15 +576,20 @@ class _XParser:
                     else:
                         self.skip_block()
                 del nmat
+            elif kind == "MeshTextureCoords":
+                nuv = int(self.num())
+                uvs = [(self.num(), self.num()) for _ in range(nuv)]
+                self.expect("}")
             else:
                 self.skip_block()
-        return [positions, faces, bones, face_mats, mats]
+        return [positions, faces, bones, face_mats, mats, uvs]
 
     def material(self):
         rgba = [self.num() for _ in range(4)]
         _power = self.num()
         _spec = [self.num() for _ in range(3)]
         _emis = [self.num() for _ in range(3)]
+        image = ""
         while True:
             k, _ = self.peek()
             if k == "}":
@@ -576,9 +599,13 @@ class _XParser:
                 self.next()
                 self.skip_block()
                 continue
-            self.object_header()
-            self.skip_block()
-        return (rgba[0], rgba[1], rgba[2])
+            kind, _ = self.object_header()
+            if kind == "TextureFilename" and not image:
+                image = image_name(self.expect("str"))
+                self.expect("}")
+            else:
+                self.skip_block()
+        return (rgba[0], rgba[1], rgba[2]), (image, "")
 
 
 def read_x(data: bytes, name: str = "") -> SkinnedModel:
@@ -617,11 +644,14 @@ def _x_to_model(px: _XParser, name: str) -> SkinnedModel:
             nodes[n.parent].children.append(i)
     meshes: list = []
     colors: list = []
+    textures: list = []
 
     def add_meshes(raw_list, node_idx):
-        for positions, faces, bones, face_mats, mats in raw_list:
+        for positions, faces, bones, face_mats, mats, uvs in raw_list:
             base = len(colors)
-            colors.extend(mats or [(0.8, 0.8, 0.8)])
+            mats = mats or [((0.8, 0.8, 0.8), ("", ""))]
+            colors.extend(m[0] for m in mats)
+            textures.extend(m[1] for m in mats)
             # one mesh per material, like Assimp, keeping the original vertex indices
             groups: dict = {}
             for fi, f in enumerate(faces):
@@ -630,7 +660,7 @@ def _x_to_model(px: _XParser, name: str) -> SkinnedModel:
             for mat, fl in sorted(groups.items()):
                 sm = SkinMesh(positions=[(x, y, -z) for x, y, z in positions], faces=fl,
                               bones=[SkinBone(node=b, offset=mirror_z(transpose(m)), weights=w) for b, w, m in bones],
-                              material=base + (mat if mat < len(mats) else 0))
+                              material=base + (mat if mat < len(mats) else 0), uvs=list(uvs) if len(uvs) == len(positions) else [])
                 nodes[node_idx].meshes.append(len(meshes))
                 meshes.append(sm)
 
@@ -638,7 +668,7 @@ def _x_to_model(px: _XParser, name: str) -> SkinnedModel:
         add_meshes(fmeshes, i + root_offset)
     if px.global_meshes:
         add_meshes(px.global_meshes, 0)
-    model = SkinnedModel(nodes=nodes, meshes=meshes, colors=colors, source=name or "x")
+    model = SkinnedModel(nodes=nodes, meshes=meshes, colors=colors, textures=textures, source=name or "x")
     if _faces_backwards(model):
         # Not every .x is stored like the official ones: DeltaWorldsTools / Blender / Ultimate
         # Unwrap3D exports (the OCM avatars) already face +Z with the left side at +X, and the

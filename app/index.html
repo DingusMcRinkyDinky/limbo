@@ -3,16 +3,28 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="844da2245f">
+<meta name="limbo-build" content="3f73270cd1">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=844da2245f">
+<link rel="stylesheet" href="style.css?v=3f73270cd1">
 </head>
 <body>
 <div id="app">
   <aside id="side">
     <h1>limbo</h1>
     <p class="tagline">Second Life and Active Worlds animations, fitted to the avatar that plays them.</p>
+
+    <section class="step" id="step-avatar">
+      <h2>Avatar</h2>
+      <div class="inline">
+        <button id="avatar-pick" class="picker" title="pick an avatar from the Active Worlds object paths">Stick figure</button>
+        <select id="avatar-select" hidden><option value="">Stick figure (no avatar)</option></select>
+        <label class="drop" id="drop-avatar" title="or drop a file on this button">Add .rwx or .x<input type="file" id="file-avatar" accept=".rwx,.x,.assbin,.zip"></label>
+      </div>
+      <div class="meta" id="avatar-meta"></div>
+      <p class="sentence small" id="texture-line" hidden>Texture
+        <select id="texture" class="word" title="how the avatar's surface is drawn; checkered: a pattern stuck to the surface, so turning parts (eyes, wrists) show"><option value="image" selected>its own images</option><option value="checker">checkered</option><option value="none">none</option></select></p>
+    </section>
 
     <section class="step" id="step-source">
       <h2>Animation</h2>
@@ -27,16 +39,6 @@
       <p class="sentence small" id="madefor-line" hidden>Made for
         <select id="made-for" class="word"><option value="down">arms-down avatars</option><option value="tpose">T-pose avatars</option><option value="asis">any shape: play as stored</option></select></p>
       <p class="sentence small madefor-note" id="madefor-note" hidden></p>
-    </section>
-
-    <section class="step" id="step-avatar">
-      <h2>Avatar</h2>
-      <div class="inline">
-        <button id="avatar-pick" class="picker" title="pick an avatar from the Active Worlds object paths">Stick figure</button>
-        <select id="avatar-select" hidden><option value="">Stick figure (no avatar)</option></select>
-        <label class="drop" id="drop-avatar" title="or drop a file on this button">Add .rwx or .x<input type="file" id="file-avatar" accept=".rwx,.x,.assbin,.zip"></label>
-      </div>
-      <div class="meta" id="avatar-meta"></div>
     </section>
 
     <section class="step" id="step-fit">
@@ -179,7 +181,6 @@
       <label title="the avatar's skeleton: a dot per joint with its axes; click one to adjust that limb"><input id="bones" type="checkbox" checked> skeleton</label>
       <label title="where the skeleton stands; auto: behind wide T-pose avatars, beside the others"><select id="skelplace"><option value="on" selected>on the avatar</option><option value="auto">beside or behind (auto)</option><option value="beside">beside</option><option value="behind">behind</option><option value="only" title="hide the avatar's surface and show only its skeleton">only</option></select></label>
       <label id="skeldist-label" title="distance between the avatar and its skeleton; double-click for the automatic distance">distance <input id="skeldist" type="range" min="0.2" max="4" step="0.05" value="1" style="width:80px"><span id="skeldistv"></span></label>
-      <label title="how the avatar's surface is drawn; checkered: a pattern stuck to the surface, so turning parts (eyes, wrists) show">texture <select id="texture"><option value="none">none</option><option value="checker">checkered</option></select></label>
       <label title="turn the avatar half a turn, if a file follows the other convention"><input id="turn" type="checkbox"> turn 180°</label>
       <label id="lock-label" title="drop the sideways and forward pelvis travel so the avatar stays on the spot"><input id="lock" type="checkbox"> lock in place</label>
     </div>
@@ -188,6 +189,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=844da2245f"></script>
+<script src="app.js?v=3f73270cd1"></script>
 </body>
 </html>

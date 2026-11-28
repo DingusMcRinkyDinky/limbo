@@ -144,6 +144,9 @@ def _skinned_json(model, max_measure_points: int = 4000) -> dict:
         col = model.colors[mesh.material] if mesh.material < len(model.colors) else (0.8, 0.8, 0.8)
         skins.append({"positions": pos, "indices": tri, "color": [round(c, 3) for c in col],
                       "bones": bone_nodes, "skinIndex": idx, "skinWeight": wts, "rigid": not mesh.bones})
+        tex = model.textures[mesh.material] if mesh.material < len(model.textures) else ("", "")
+        if mesh.uvs and tex[0]:   # an image on this part: its texture coordinates (DirectX: v down from the top)
+            skins[-1].update(texture=tex[0], opacity=tex[1], uvs=[round(c, 5) for uv in mesh.uvs for c in uv])
         if not mesh.bones:   # an unskinned mesh rides on the node that holds it
             skins[-1]["holder"] = holders.get(mi, 0)
     total = sum(len(v) for v in measure.values())

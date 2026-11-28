@@ -143,7 +143,28 @@
     const rowMajorToMatrix4 = (m) => new THREE.Matrix4().set(m[0], m[4], m[8], m[12], m[1], m[5], m[9], m[13], m[2], m[6], m[10], m[14], m[3], m[7], m[11], m[15]);
 
     // figures
-    let D = null, srcRoot = null, awRoot = null, slNodes = {}, awNodes = {}, seqByClassic = {}, meanQ = {}, meanP = {}, axisR = {}, axisP = {}, jointMarks = [], boneLines = null, jointParent = {}, skelRoot = null, ringGroup = null, mirrorRings = null, skelGap = 0.8, pelvisMeanY = 0, srcPelvisMeanZ = 0, hasAvatar = false, duration = 1;
+    let D = null, srcRoot = null, awRoot = null, slNodes = {}, awNodes = {}, seqByClassic = {}, meanQ = {}, meanP = {}, axisR = {}, axisP = {}, jointMarks = [], boneLines = null, jointParent = {}, skelRoot = null, ringGroup = null, mirrorRings = null, skelGap = 0.8, pelvisMeanY = 0, srcPelvisMeanZ = 0, hasAvatar = false, duration = 1, texMats = [];
+    // the avatar's own images: fetched by name through textureUrl (set by the page), loaded once per name
+    const texObjs = {};
+    function loadTex(name) {
+      if (!(name in texObjs)) texObjs[name] = (async () => {
+        const url = V.textureUrl ? await V.textureUrl(name) : null; if (!url) return null;
+        return await new Promise(res => new THREE.TextureLoader().load(url, tx => { tx.flipY = false; tx.wrapS = tx.wrapT = THREE.RepeatWrapping; tx.needsUpdate = true; res(tx); }, undefined, () => res(null)));
+      })();
+      return texObjs[name];
+    }
+    function applyTextures() {
+      const want = $('texture').value === 'image';
+      for (const t of texMats) {
+        if (!want) { if (t.mat.map) { t.mat.map = null; t.mat.transparent = false; t.mat.alphaTest = 0; t.mat.needsUpdate = true; } continue; }
+        if (t.mat.map) continue;
+        loadTex(t.name).then(tx => {
+          if (!tx || $('texture').value !== 'image' || !texMats.includes(t)) return;
+          t.mat.map = tx; if (/\.png$/i.test(t.name)) { t.mat.transparent = true; t.mat.alphaTest = 0.02; }   // PNG images may cut out (hair, lashes)
+          t.mat.needsUpdate = true;
+        });
+      }
+    }
     const jointGeom = new THREE.SphereGeometry(0.018, 10, 8);
     const jointDotGeom = new THREE.SphereGeometry(1, 12, 9);
     const jointMat = new THREE.MeshBasicMaterial({ color: 0xf2b134, depthTest: false, transparent: true, opacity: .95 });
@@ -256,6 +277,7 @@
     function dispose(root) { if (!root) return; root.traverse(o => { if (o.geometry && o.geometry !== jointGeom) o.geometry.dispose(); }); scene.remove(root); }
 
     function load(data) {
+      texMats = [];
       D = data; dispose(srcRoot); dispose(awRoot); slNodes = {}; awNodes = {}; P.plantCurve = null;
       if (boneLines) { scene.remove(boneLines); boneLines.geometry.dispose(); boneLines = null; }
       if (skelRoot) { scene.remove(skelRoot); skelRoot = null; }
@@ -298,6 +320,7 @@
         for (const sk of (D.avatar.skins || [])) {   // skinned avatars: the mesh bends with the bones the sequence drives
           const geom = new THREE.BufferGeometry(); geom.setAttribute('position', new THREE.Float32BufferAttribute(sk.positions, 3)); geom.setIndex(sk.indices);
           const mat = withChecker(new THREE.MeshStandardMaterial({ color: new THREE.Color(sk.color[0], sk.color[1], sk.color[2]), side: THREE.DoubleSide, flatShading: false }));
+          if (sk.texture && sk.uvs) { geom.setAttribute('uv', new THREE.Float32BufferAttribute(sk.uvs, 2)); texMats.push({ mat, name: sk.texture }); }
           let mesh;
           if (sk.rigid) {
             const holder = byId[sk.holder] || sg, inv = new THREE.Matrix4().copy(holder.matrixWorld).invert().multiply(sg.matrixWorld);
@@ -369,7 +392,7 @@
       const ax = false, bn = $('bones').checked;   // the big axis arrows are gone: the corner gizmo shows the directions
       srcRoot.traverse(o => { if (o.userData.isAxes) o.visible = ax; });
       awRoot.traverse(o => { if (o.userData.isAxes) o.visible = o.userData.pivot ? false : ax; });
-      P.showJoints = bn; P.jointsOnly = bn && $('skelplace').value === 'only'; P.skelPlace = $('skelplace').value === 'only' ? 'on' : $('skelplace').value; syncSkelDist(); checkerU.uChecker.value = $('texture').value === 'checker' ? 1 : 0;
+      P.showJoints = bn; P.jointsOnly = bn && $('skelplace').value === 'only'; P.skelPlace = $('skelplace').value === 'only' ? 'on' : $('skelplace').value; syncSkelDist(); checkerU.uChecker.value = $('texture').value === 'checker' ? 1 : 0; applyTextures();
       awRoot.traverse(o => { if ((o.isMesh || o.isSkinnedMesh) && !o.userData.isJoint && o.geometry !== jointGeom) o.visible = !P.jointsOnly; });
       drawJoints();
     }
@@ -550,7 +573,7 @@
       const W = renderer.domElement.clientWidth, H = renderer.domElement.clientHeight, S = 300;   // top-right, centred over the "top" view button
       const cr = renderer.domElement.getBoundingClientRect(), tb = document.querySelector('#views button[data-view=top]');
       const cx = tb ? tb.getBoundingClientRect().left + tb.offsetWidth / 2 - cr.left : W - S / 2 - 14;
-      const x = Math.round(cx - S / 2), y = H - S;   // the square may overhang the edge; the arrows stay inside
+      const x = Math.round(cx - S / 2), y = H - S - 34;   // right under the view buttons (the square may overhang the edge; the arrows stay inside)
       gizmo.rect = { x, top: H - y - S, S };
       gizmo.cam.position.copy(camera.position).sub(orbit.target).normalize().multiplyScalar(4); gizmo.cam.up.copy(camera.up); gizmo.cam.lookAt(0, 0, 0);
       renderer.autoClear = false; renderer.setScissorTest(true); renderer.setScissor(x, y, S, S); renderer.setViewport(x, y, S, S);
@@ -678,7 +701,7 @@
     }
     const endName = (classic, kind, sign) => endNames(classic, kind)[sign > 0 ? 1 : 0];
     function limbKeyTimes(classic) { return keyTimesOrig(classic).map(x => unwarp(classic, x) / 1000); }   // as played (moved keys at their new times)
-    return { get slNodes() { return slNodes; }, syncSkelDist, centerX, setView: (p) => setView(p), cropSource, warp, unwarp, keyTimesOrig, P, load, layout, update, render, clearance, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
+    return { textureUrl: null, get hasImages() { return texMats.length > 0; }, get slNodes() { return slNodes; }, syncSkelDist, centerX, setView: (p) => setView(p), cropSource, warp, unwarp, keyTimesOrig, P, load, layout, update, render, clearance, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
              get hasSource() { return !!(D && D.source && D.source.duration > 0); }, get pelvisMoves() { const l = seqByClassic['pelvis']; return !!(l && l.keys.some(k => Math.abs(k[6] - pelvisMeanY) > 1e-4)); } };
   })();
 
@@ -1476,7 +1499,7 @@
       S.baseD = structuredClone(D);
       if (S.ops && S.ops.length) { V.load(D); for (const op of S.ops) { D = bakeOne(D, op); V.load(D); } }
     }
-    V.load(D); V.restSoleOffsets();
+    V.load(D); V.restSoleOffsets(); syncTextureLine();
     const hasLimbs = D.seq && D.seq.limbs.length > 0;
     $('transport').hidden = !hasLimbs; $('captions').hidden = !hasLimbs; $('floorbar').hidden = !hasLimbs; lastShownMs = -1;
     const sameClip = S.shownSource && S.source && S.shownSource === S.source.id;   // only the avatar changed
@@ -1724,6 +1747,29 @@
     } catch (e) { /* offline: keep the bundled list */ }
     return null;
   }
+  // the avatar's images: from its own object path, then the official one, then the megapath; kept in the cache like the models
+  const texUrls = {};
+  V.textureUrl = (name) => {
+    if (!(name in texUrls)) texUrls[name] = (async () => {
+      const own = LIB_SOURCES.find(x => x.dir && S.avatarEntry && x.id === S.avatarEntry.src);
+      const order = [own, ...LIB_SOURCES.filter(x => x.dir)].filter((x, i, a) => x && a.indexOf(x) === i);
+      for (const src of order) for (const n of [...new Set([name, name.toLowerCase()])]) {
+        try { const r = await libFetch(LIB_BASE + src.dir + 'textures/' + encodeURIComponent(n)); if (r.ok) return URL.createObjectURL(await r.blob()); } catch (e) { /* try the next place */ }
+      }
+      return null;
+    })();
+    return texUrls[name];
+  };
+  function syncTextureLine() {
+    const D = V.D, hasAv = !!(D && D.avatar);
+    $('texture-line').hidden = !hasAv;
+    const img = $('texture').querySelector('option[value=image]');
+    img.disabled = !V.hasImages; img.title = V.hasImages ? '' : 'this avatar has no images (or they are not read yet: .rwx textures come later)';
+    if (!V.hasImages && $('texture').value === 'image') $('texture').value = 'none';
+    else if (V.hasImages && $('texture').value === 'none' && !S.textureChosen) $('texture').value = 'image';
+    V.layout();
+  }
+  $('texture').addEventListener('change', () => { S.textureChosen = true; });
   async function chooseAvatar(src, a) {
     S.avatarEntry = { src: src.id, ...a };
     if (src.id === 'bundled') { const off = await officialEntryFor(a); if (off) S.avatarEntry = off; }
@@ -1798,12 +1844,13 @@
     $('avatar-meta').textContent = $('avatar-select').value ? 'Loads with the first animation.' : 'A stick figure of the Second Life skeleton stands in for the avatar.';
     if (embedded) { S.direction = 'embedded'; show(embedded); $('cap-aw').textContent = embedded.avatar ? 'Active Worlds result on the avatar' : 'Active Worlds result on a stick figure'; return; }
     try {
-      const reg = await loadRegistry(LIB_SOURCES[0]); let helmut = null;
-      for (const sec of reg.sections) for (const a of sec.avatars) if (a.geometry.toLowerCase() === 'helmut.rwx') helmut = a;
-      if (helmut) {
-        await chooseAvatar(LIB_SOURCES[0], { ...helmut, name: 'Helmut' });
-        const walk = (helmut.imp.find(([k]) => k.toLowerCase() === 'walk') || [])[1];
-        if (walk) await chooseSeq(LIB_SOURCES[0], walk, 'Helmut: walk');
+      const reg = await loadRegistry(LIB_SOURCES[0]), found = {};   // Tourist Male walking (Helmut if he is missing)
+      for (const sec of reg.sections) for (const a of sec.avatars) found[a.geometry.toLowerCase()] = a;
+      const first = found['sile_maletourist.x'] || found['helmut.rwx'];
+      if (first) {
+        await chooseAvatar(LIB_SOURCES[0], first);
+        const walk = (first.imp.find(([k]) => k.toLowerCase() === 'walk') || [])[1];
+        if (walk) await chooseSeq(LIB_SOURCES[0], walk, first.name + ': walk');
       }
     } catch (e) { status('The object library could not be reached; the stick figure stands in. ' + (e.message || e), true); }
     if (!S.source) await showIdle();
