@@ -790,12 +790,26 @@
   function shownBridge() { return V.P.hideBridge ? null : V.P.bridge; }
   function appliedTail() { return V.P.hideBridge && S.ops && S.ops.length && R.b == null ? S.ops[S.ops.length - 1].ms / 1000 : 0; }
   function playEnd() { const br = shownBridge(); return br ? rangeEnd() + br.ms / 1000 : Math.max(R.a + 0.01, rangeEnd() - appliedTail()); }
+  // 'here' works on the moment shown: while the clip plays it is greyed and the hint says to pause (or use Skip to)
+  let hereMoving = false;
+  function syncHere() {
+    const auto = isAuto(), moving = !!(playing || seamPlay), hint = $('here-hint');
+    $('setfloor').disabled = auto || moving;
+    if (auto) { hint.textContent = ''; return; }
+    if (moving) {
+      hint.innerHTML = ''; const a = document.createElement('button'); a.className = 'linkbtn'; a.textContent = 'Skip to';
+      a.title = 'open Skip to: jump to a foot\'s lowest point'; a.onclick = () => { if ($('t-skip').getAttribute('aria-pressed') !== 'true') $('t-skip').click(); };
+      hint.append('Pause where the foot is down, or use ', a); return;
+    }
+    renderResult();
+  }
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = (now - last) / 1000; last = now;
     if (!V.D) return;
     const dur = V.duration;
     const a = R.a, b = playEnd();   // a previewed bridge plays after the end bracket
+    const moving = !!(playing || seamPlay); if (moving !== hereMoving) { hereMoving = moving; syncHere(); }
     if (seamPlay) t = seamPlayTime(dt);
     else if (playing) { t += dt * speed; if (t > b) t = a + ((t - b) % Math.max(1e-6, b - a)); }
     if (t < a) t = a; if (t > b) t = b;
@@ -1734,8 +1748,10 @@
     const clip = ' Over the clip: lowest ' + rel(low) + ' at ' + ms(lowT) + tie('lowTies') + ', highest ' + rel(high) + ' at ' + ms(highT) + tie('highTies') + '.';
     const auto = isAuto();
     el.innerHTML = here + geo + clip + (auto ? ' Footfalls are being snapped onto the floor.' : '');
-    const ch = auto ? 0 : floorGap();
-    $('here-hint').textContent = auto ? '' : (justSet ? 'on the floor here' : (Math.abs(ch) < 0.0005 ? 'already on the floor here' : 'moves the floor ' + Math.abs(ch * 100).toFixed(1) + ' cm ' + (ch > 0 ? 'up' : 'down')));
+    if (!auto && !(playing || seamPlay)) {   // the preview for the moment shown (while playing, syncHere says to pause)
+      const ch = floorGap();
+      $('here-hint').textContent = justSet || Math.abs(ch) < 0.0005 ? '' : 'moves the floor ' + Math.abs(ch * 100).toFixed(1) + ' cm ' + (ch > 0 ? 'up' : 'down');
+    }
     el.className = low < -0.005 ? 'bad' : (low > 0.02 ? 'hover' : 'ok');
     el.querySelectorAll('a.jump').forEach(a => a.addEventListener('click', () => jumpTo(parseFloat(a.dataset.t))));
     $('setfloor').title = 'put ' + subj.replace(/<\/?b>/g, '') + ' on ' + refName() + ' at ' + Math.round(t * 1000) + ' ms';
@@ -1818,7 +1834,7 @@
   function isAuto() { return $('mode').value === 'snap'; }
   function applyAuto() {
     const auto = isAuto();
-    $('auto-sentence').hidden = !auto; $('level-line').hidden = !auto; $('bounce-line').hidden = !auto; $('toes-line').hidden = !auto; $('g-floor').classList.toggle('wide', auto); $('snap-rec').hidden = !auto; $('setfloor').disabled = auto;
+    $('auto-sentence').hidden = !auto; $('level-line').hidden = !auto; $('bounce-line').hidden = !auto; $('toes-line').hidden = !auto; $('g-floor').classList.toggle('wide', auto); $('snap-rec').hidden = !auto; syncHere();
     syncFloor(); computePlant(); resetWorst(); scheduleVerdict();
   }
   function applyPart() { readWords(); scheduleVerdict(); }
@@ -1843,7 +1859,7 @@
   function syncFloor() {
     const auto = isAuto(), off = V.P.floorOff;
     $('floor-off').hidden = auto || Math.abs(off) < 1e-6;
-    $('floor-off-v').textContent = (off >= 0 ? '+' : '−') + Math.abs(off * 100).toFixed(1) + ' cm';
+    $('floor-off-v').textContent = (off <= 0 ? 'up ' : 'down ') + Math.abs(off * 100).toFixed(1) + ' cm';   // lowering the avatar = raising its floor
     const changing = auto || Math.abs(off) >= 1e-6;
     $('g-floor').classList.toggle('changing', changing); $('t-floor').classList.toggle('changing', changing);
     $('t-floor').textContent = auto ? 'Set floor (snapping)' : (changing ? 'Set floor (offset)' : 'Set floor');
@@ -1903,7 +1919,7 @@
     heightEl.min = (Math.floor(bh * 0.5 / step) * step).toFixed(2); heightEl.max = (Math.ceil(bh * 1.5 / step) * step).toFixed(2); heightEl.step = String(step);
     heightEl.value = bh.toFixed(2); heightEl.dispatchEvent(new Event('input'));
     $('bob').value = '1'; $('bobv').textContent = 'x1.00'; $('lift').value = '0'; $('liftv').textContent = '+0.000 m';
-    $('mode').value = 'joint'; wasAuto = false; $('auto-sentence').hidden = true; $('level-line').hidden = true; $('bounce-line').hidden = true; $('toes-line').hidden = true; $('g-floor').classList.remove('wide'); $('snap-rec').hidden = true; $('level-note').textContent = ''; $('setfloor').disabled = false; syncFloor();
+    $('mode').value = 'joint'; wasAuto = false; $('auto-sentence').hidden = true; $('level-line').hidden = true; $('bounce-line').hidden = true; $('toes-line').hidden = true; $('g-floor').classList.remove('wide'); $('snap-rec').hidden = true; $('level-note').textContent = ''; syncFloor(); syncHere();
     $('notes').textContent = (D.notes || []).join('\n');
     $('cap-sl').textContent = V.hasSource ? 'Second Life source' : '';
     $('overlay-label').hidden = !V.hasSource;   // only meaningful with a Second Life figure to overlay

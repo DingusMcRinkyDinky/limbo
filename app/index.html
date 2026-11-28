@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="1459cd209a">
+<meta name="limbo-build" content="784a1c58e3">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=1459cd209a">
+<link rel="stylesheet" href="style.css?v=784a1c58e3">
 </head>
 <body>
 <div id="app">
@@ -155,7 +155,7 @@
         <div class="fp-head" data-drag="g-floor" title="drag to move"><span>Set floor</span><span><button id="g-orig" class="linkbtn" aria-pressed="false" title="show the clip without what Set floor does: its floor offset or snapping, and the foot fixes; your Lift and your own corrections stay (O)">show original</button><button class="linkbtn" data-close="t-floor">close</button></span></div>
         <p class="sentence"><select id="mode" class="word"><option value="joint">by joint</option><option value="geometry">by geometry</option><option value="snap">by snapping footfalls</option></select>
           <button id="setfloor" class="primary" title="set the lift so the measured point touches at the current moment">here</button>
-          <span class="hint" id="here-hint"></span><span id="floor-off" class="hint" hidden>floor offset <b id="floor-off-v"></b> <button id="floor-reset" class="linkbtn" title="back to the file's own floor">reset</button></span><span class="hint" id="snap-rec" hidden>(recommended for walks)</span></p>
+          <span class="hint" id="here-hint"></span><span id="floor-off" class="hint" hidden>Floor moved <b id="floor-off-v"></b> <button id="floor-reset" class="linkbtn" title="back to the file's own floor">reset</button></span><span class="hint" id="snap-rec" hidden>(recommended for walks)</span></p>
         <p class="sentence" id="auto-sentence" hidden>Each footfall of
           <select id="a-part" class="word"><option value="either">either foot</option><option value="left">the left foot</option><option value="right">the right foot</option></select>,
           found where its joint <span class="scrub" data-scrub="a-threshold" data-step="0.1" data-default="3">comes within</span> <input id="a-threshold" class="word num" type="number" min="0" max="30" step="0.5" value="3"> cm of its lowest point in the clip,
@@ -208,6 +208,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=1459cd209a"></script>
+<script src="app.js?v=784a1c58e3"></script>
 </body>
 </html>
