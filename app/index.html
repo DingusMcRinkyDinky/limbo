@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="c48cc75e66">
+<meta name="limbo-build" content="81cf81a522">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=c48cc75e66">
+<link rel="stylesheet" href="style.css?v=81cf81a522">
 </head>
 <body>
 <div id="app">
@@ -82,7 +82,7 @@
     <div id="limb-panel" class="floatpanel limbpanel" hidden>
       <div class="fp-head" id="lp-drag" title="drag to move"><span>Adjust a limb</span><span><button id="lp-orig" class="linkbtn" aria-pressed="false" title="show the clip without the limb adjustments (saving always includes them)">show original</button><button id="lp-close" class="linkbtn" title="close (the adjustments stay)">close</button></span></div>
       <p class="lp-title"><b id="lp-name"></b><label class="lp-both" id="lp-both-label" title="apply the same changes to the other side, left and right reversed"><input type="checkbox" id="lp-both" checked> also <span id="lp-mirror"></span></label>
-        <button id="lp-reset" class="linkbtn" title="undo every adjustment of this limb">reset</button>
+        <button id="lp-reset" class="linkbtn" title="undo this limb's whole-clip changes (the keys keep their corrections)">reset</button><button id="lp-undo" class="linkbtn" hidden title="bring back what reset removed">undo</button>
         <span class="lp-tabs" role="tablist"><button id="lp-tab-global" role="tab" aria-selected="true" title="changes that apply to the whole clip">Whole clip</button><button id="lp-tab-key" role="tab" aria-selected="false" title="changes at one key (or one moment)">This key</button></span></p>
       <div class="lp-group lp-global"><h4>Rotation <span>· the whole clip</span></h4>
         <p><span class="scrub" data-scrub="lp-fv" data-step="0.005" data-default="1">Scale</span> <input id="lp-f" type="range" min="0" max="2" step="0.01" value="1"> <input id="lp-fv" class="num" type="number" min="0" max="5" step="0.05" value="1"> around its
@@ -193,6 +193,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=c48cc75e66"></script>
+<script src="app.js?v=81cf81a522"></script>
 </body>
 </html>

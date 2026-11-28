@@ -1049,6 +1049,7 @@
     retimes: ((V.P.limbAdj[mir] || {}).retimes || []) });   // left-right reversed; moved keys stay the mirror's own
   const num = (id, dflt = 0) => { const v = parseFloat($(id).value); return isFinite(v) ? v : dflt; };
   function selectLimb(c) {
+    $('lp-undo').hidden = true;
     V.P.selected = c; const lp = $('limb-panel'); lp.hidden = !c; if (!c) { V.drawJoints(); drawTicks(); return; }
     const a = { ...NEUTRAL, ...(V.P.limbAdj[c] || {}) }, mir = mirrorOf(c), hasMir = mir && V.limbs.includes(mir);
     $('lp-name').textContent = c; $('lp-both-label').hidden = !hasMir; $('lp-mirror').textContent = mir || '';
@@ -1148,6 +1149,7 @@
     if (isNeutral(a)) delete V.P.limbAdj[c]; else V.P.limbAdj[c] = a;
     if (both) { if (isNeutral(a)) delete V.P.limbAdj[mir]; else V.P.limbAdj[mir] = mirrored(a, c, mir); }
     if (light) return;
+    $('lp-undo').hidden = true;
     renderLimbList(); V.drawJoints(); drawTicks(); resetWorst(); justSet = false;
     if (plantOn()) computePlant(); scheduleVerdict(); scheduleHint(); $('lp-ndel').hidden = !nudgeHere(V.P.limbAdj[c]); renderNudges();
   }
@@ -1186,7 +1188,7 @@
     if (isNeutral(a)) delete V.P.limbAdj[c]; else V.P.limbAdj[c] = a;
     if (both) { if (isNeutral(a)) delete V.P.limbAdj[mir]; else V.P.limbAdj[mir] = mirrored(a, c, mir); }
     renderLimbList(); V.drawJoints(); drawTicks(); resetWorst(); justSet = false; renderSeam();
-    if (plantOn()) computePlant(); scheduleVerdict(); scheduleHint();
+    if (plantOn()) computePlant(); scheduleVerdict(); scheduleHint(); $('lp-undo').hidden = true;
   }
   const describe = (a) => {
     const bits = [];
@@ -1215,6 +1217,7 @@
     lp.querySelectorAll('.lp-global').forEach(g => { g.hidden = tab !== 'global'; }); $('lp-moment').hidden = tab !== 'key';
     lp.classList.toggle('tab-global', tab === 'global'); lp.classList.toggle('tab-key', tab === 'key');
     drawTicks(); if (tab === 'key') showMoment();
+    $('lp-reset').title = tab === 'global' ? "undo this limb's whole-clip changes (the keys keep their corrections)" : "remove this key's correction and put the key back at its own time";
   }
   $('lp-tab-global').addEventListener('click', () => setTab('global'));
   $('lp-level').addEventListener('click', () => { if (playing) $('play').click(); levelFoot(); });
@@ -1254,10 +1257,29 @@
     if (tgt == null) tgt = dir > 0 ? ks[0] : ks[ks.length - 1];
     seek(tgt / 1000); justSet = false; renderResult();
   });
+  // reset: only what the open tab shows (Whole clip: the clip-wide changes, the keys keep theirs; This key: this key's
+  // correction and move); 'undo' brings back what was there
   $('lp-reset').addEventListener('click', () => {
-    const c = V.P.selected; if (!c) return; delete V.P.limbAdj[c];
-    const mir = mirrorOf(c); if (mir && $('lp-both').checked) delete V.P.limbAdj[mir];
-    selectLimb(c); applyPanel();
+    const c = V.P.selected; if (!c) return;
+    const mir = mirrorOf(c), both = mir && V.limbs.includes(mir) && $('lp-both').checked;
+    const before = {}; for (const x of both ? [c, mir] : [c]) before[x] = V.P.limbAdj[x] ? structuredClone(V.P.limbAdj[x]) : null;
+    if (panelTab === 'global') {
+      for (const x of Object.keys(before)) { const a = V.P.limbAdj[x]; if (!a) continue;
+        const keep = { ...NEUTRAL, nudges: a.nudges || [], retimes: a.retimes || [] };
+        if (isNeutral(keep)) delete V.P.limbAdj[x]; else V.P.limbAdj[x] = keep; }
+      selectLimb(c); applyPanel();
+    } else {
+      const k = keyMode() ? nearestKey(c, t * 1000) : null, a = V.P.limbAdj[c];
+      if (k && a && a.retimes) a.retimes = a.retimes.filter(r => r.orig !== k.t);   // the key goes back to its own time
+      setNudge(true); showMoment();
+    }
+    S.undoReset = { c, before }; $('lp-undo').hidden = false;
+  });
+  $('lp-undo').addEventListener('click', () => {
+    const u = S.undoReset; if (!u) return; S.undoReset = null;
+    for (const [x, a] of Object.entries(u.before)) { if (a) V.P.limbAdj[x] = a; else delete V.P.limbAdj[x]; }
+    selectLimb(u.c);
+    renderLimbList(); V.drawJoints(); drawTicks(); resetWorst(); renderSeam(); if (plantOn()) computePlant(); scheduleVerdict(); scheduleHint(); showMoment();
   });
   $('lp-close').addEventListener('click', () => selectLimb(null));
   $('orig-back').addEventListener('click', () => { if (V.P.showOriginal) $('lp-orig').click(); });
