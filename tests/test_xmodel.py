@@ -233,3 +233,22 @@ def test_skinned_avatars_keep_texture_coordinates_and_image_names():
     from limbo.preview import avatar_json
     skin = avatar_json(av)["skins"][0]
     assert skin["texture"] and len(skin["uvs"]) * 3 == len(skin["positions"]) * 2
+
+
+def test_skinned_mesh_hung_on_a_turned_node():
+    """sile_femaletourist hangs its meshes on the pelvis node, turned -90 degrees about x,
+    while the vertices are already in model space: the bones' bind matrices say so. The
+    rest pose must come out upright and the skin must agree with the skeleton."""
+    from limbo.avatar import load_avatar
+    from limbo.xmodel import mat_point
+    av = load_avatar(BUNDLED / "sile_femaletourist.zip")
+    m = av.model
+    assert abs(av.height_m() - 1.79) < 0.03
+    holders = m.mesh_nodes()
+    for mi, mesh in enumerate(m.meshes):
+        wm = m.mesh_matrix(mi, holders)
+        for b in mesh.bones[:5]:
+            bw = m.world_matrix(m.node_index(b.node))
+            for v, _w in b.weights[:10]:
+                a = mat_point(wm, mesh.positions[v]); c = mat_point(mat_mul(bw, b.offset), mesh.positions[v])
+                assert max(abs(a[i] - c[i]) for i in range(3)) < 1e-6

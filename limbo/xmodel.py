@@ -123,11 +123,24 @@ class SkinnedModel:
                 out.setdefault(m, i)
         return out
 
+    def mesh_matrix(self, mi: int, holders: dict | None = None) -> Mat:
+        """Mesh space -> model space at rest. A skinned mesh's space is the one its bones bind
+        it in (a bone's rest world matrix times its offset): some exports hang the mesh on a
+        node that is turned (sile_femaletourist: the pelvis, -90 degrees about x) while the
+        vertices are already in model space. An unskinned mesh rides on its node."""
+        mesh = self.meshes[mi]
+        for b in mesh.bones:
+            bi = self.node_index(b.node)
+            if bi is not None:
+                return mat_mul(self.world_matrix(bi), b.offset)
+        holders = holders if holders is not None else self.mesh_nodes()
+        return self.world_matrix(holders.get(mi, 0))
+
     def rest_vertices(self):
         """All vertices in model space at rest (bind pose), with their mesh index."""
         holders = self.mesh_nodes()
         for mi, mesh in enumerate(self.meshes):
-            wm = self.world_matrix(holders.get(mi, 0))
+            wm = self.mesh_matrix(mi, holders)
             for p in mesh.positions:
                 yield mi, mat_point(wm, p)
 

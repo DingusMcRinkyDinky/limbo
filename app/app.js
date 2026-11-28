@@ -393,6 +393,12 @@
           g.userData.rest = rest; g.matrix.copy(rest); g.userData.restPos = new THREE.Vector3().setFromMatrixPosition(rest); byId[c.id] = g;
           { const pq = new THREE.Vector3(), rq = new THREE.Quaternion(), rs = new THREE.Vector3(); rest.decompose(pq, rq, rs); g.userData.restQ = rq; g.userData.restS = rs; }   // a part may carry a scale (COBDump3: "Scale .1")
           (c.parent == null ? sg : byId[c.parent]).add(g);
+          // sequence rotations are deltas in the avatar's object space: re-expressed in the parent's standing frame
+          // (identity for most avatars; some exports hang the skeleton under a turned node, e.g. sile_femaletourist)
+          const par = c.parent == null ? null : byId[c.parent];
+          g.userData.frameQ = par ? par.userData.worldRestQ.clone() : new THREE.Quaternion();
+          g.userData.worldRestQ = g.userData.frameQ.clone().multiply(g.userData.restQ);
+          g.userData.hasFrame = Math.abs(g.userData.frameQ.w) < 1 - 1e-9;
           if (c.indices.length) {
             const geom = new THREE.BufferGeometry(); geom.setAttribute('position', new THREE.Float32BufferAttribute(c.positions, 3)); geom.setIndex(c.indices); geom.computeVertexNormals();
             const col = c.colors.length ? new THREE.Color(c.colors[0], c.colors[1], c.colors[2]) : new THREE.Color(0.8, 0.8, 0.8);
@@ -509,7 +515,11 @@
         if (classic === 'pelvis') { s.p.y = pelvisMeanY + (s.p.y - pelvisMeanY) * P.bob; if (P.lock) { s.p.x = 0; s.p.z = 0; } }
         s.p.multiplyScalar(unit * P.heightScale);
         if (classic === 'pelvis') s.p.y += (P.lift + floorPart(ts)) * unit;   // the floor from Set floor, plus the user's own lift
-        if (hasAvatar) { g.matrix.compose(g.userData.restPos.clone().add(s.p), s.q.clone().multiply(g.userData.restQ), g.userData.restS); }
+        if (hasAvatar) {
+          let q = s.q, pp = s.p;
+          if (g.userData.hasFrame) { const F = g.userData.frameQ, Fi = F.clone().invert(); q = Fi.clone().multiply(s.q).multiply(F); pp = s.p.clone().applyQuaternion(Fi); }
+          g.matrix.compose(g.userData.restPos.clone().add(pp), q.clone().multiply(g.userData.restQ), g.userData.restS);
+        }
         else { g.quaternion.copy(s.q); g.position.copy(g.userData.restPos).add(s.p); }
       }
     }
@@ -825,7 +835,9 @@
       const Ai = awRoot.getWorldQuaternion(new THREE.Quaternion()).invert();
       const dq = Ai.clone().multiply(node.getWorldQuaternion(new THREE.Quaternion())).multiply(rest.q.clone().invert());
       const p = awRoot.worldToLocal(node.getWorldPosition(new THREE.Vector3())).sub(rest.p);
-      return { dq, rot: poseEuler(dq), pos: [p.x * 100, p.y * 100, p.z * 100], M: Ai.clone().multiply(node.parent.getWorldQuaternion(new THREE.Quaternion())) };
+      const M = Ai.clone().multiply(node.parent.getWorldQuaternion(new THREE.Quaternion()));
+      if (node.userData.hasFrame) M.multiply(node.userData.frameQ.clone().invert());   // corrections act in the object frame
+      return { dq, rot: poseEuler(dq), pos: [p.x * 100, p.y * 100, p.z * 100], M };
     }
     // change correction n (one of limb c's, full strength at ts) so the joint's actual pose there becomes target
     // ({ rot: [tilt, roll, yaw] degrees, pos: [left, up, forward] cm }; a missing part is left as it is)

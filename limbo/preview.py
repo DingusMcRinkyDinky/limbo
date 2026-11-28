@@ -105,7 +105,7 @@ def _skinned_json(model, max_measure_points: int = 4000) -> dict:
     skins = []
     measure: dict = {i: [] for i in range(len(model.nodes))}
     for mi, mesh in enumerate(model.meshes):
-        wm = model.world_matrix(holders.get(mi, 0))
+        wm = model.mesh_matrix(mi, holders)   # the space the bones bind the mesh in (not always its node's)
         pos = []
         for p in mesh.positions:
             q = mat_point(wm, p)
