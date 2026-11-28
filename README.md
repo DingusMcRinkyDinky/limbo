@@ -46,7 +46,7 @@ panel: jump to the end or start pose, let it alternate between them, or play the
 slowly (how far each side and how slowly can be set); it lists every jumping limb with its own estimate of the missing time, and the
 bridge length can be set by hand, starting from the suggestion. A click on the view starts and stops playback; a drag turns the camera.
 
-The avatar's skeleton stands beside it (a dot per joint with small red, green and blue
+The avatar's skeleton is drawn on it (a dot per joint with small red, green and blue
 axis arrows; "on the avatar" puts it on the avatar instead; "joints only" hides the
 surface); with a Second Life file the three stand in a row: source, avatar, skeleton.
 Clicking a dot opens the limb panel, and the selected joint gets three rings in the axis

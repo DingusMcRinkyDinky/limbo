@@ -401,7 +401,7 @@
     }
     // the skeleton: beside the avatar by default (or on it), each joint a dot with small axis arrows, the selected one with rings
     function skelPlacement() {   // [where, distance] from the choice, the automatic guess and the slider
-      const choice = P.skelPlace || 'auto', auto = P.skelAuto || { place: 'beside', beside: 0.8, behind: 0.8 };
+      const choice = P.skelPlace || 'on', auto = P.skelAuto || { place: 'beside', beside: 0.8, behind: 0.8 };
       const place = P.jointsOnly ? 'on' : (choice === 'auto' ? auto.place : choice);
       return [place, P.skelDistManual != null ? P.skelDistManual : (place === 'on' ? 0 : auto[place])];
     }
