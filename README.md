@@ -8,6 +8,8 @@
 
 Nothing to install. Your files stay on your computer.
 
+Work in progress, with the newest changes: [the alpha](https://dingusmcrinkydinky.github.io/limbo/alpha/).
+
 <img src="docs/limbo.png" alt="limbo: Tourist Male walking, with his skeleton, the tools and the timeline" width="860">
 
 </div>

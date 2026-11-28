@@ -1,8 +1,12 @@
 name: Publish the browser app to GitHub Pages
 
+# Two versions side by side: the stable branch at the site's root (what people use), and
+# main under /alpha/ (work in progress). To release the alpha: move stable to main
+# (git push origin main:stable), which publishes both again.
+
 on:
   push:
-    branches: [main]
+    branches: [main, stable]
   workflow_dispatch:
 
 permissions:
@@ -19,10 +23,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: alpha-src
+      - uses: actions/checkout@v4
+        with:
+          ref: stable
+          path: stable-src
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run the tests
+      - name: Run the tests (the alpha)
+        working-directory: alpha-src
         run: |
           python -m pip install -q -e . pytest
           python -m pytest -q
@@ -30,17 +42,28 @@ jobs:
         id: vendor-cache
         uses: actions/cache@v4
         with:
-          path: app/vendor
-          key: vendor-${{ hashFiles('tools/fetch_vendor.py') }}
+          path: vendor-cache
+          key: vendor2-${{ hashFiles('alpha-src/tools/fetch_vendor.py') }}
       - name: Vendor the offline runtime (Pyodide, three.js, font)
         if: steps.vendor-cache.outputs.cache-hit != 'true'
-        run: python tools/fetch_vendor.py
-      - name: Pack the Python package for the browser
-        run: python tools/build_app.py
+        run: |
+          cd alpha-src && python tools/fetch_vendor.py && cd ..
+          mkdir -p vendor-cache && cp -r alpha-src/app/vendor/. vendor-cache/
+      - name: Pack both versions
+        run: |
+          for v in alpha-src stable-src; do
+            mkdir -p $v/app/vendor && cp -r vendor-cache/. $v/app/vendor/
+            (cd $v && python tools/build_app.py)
+          done
+          mkdir -p site && cp -r stable-src/app/. site/
+          mkdir -p site/alpha && cp -r alpha-src/app/. site/alpha/
+          # the alpha says what it is: in the tab title and in a small corner label
+          sed -i 's#<title>\(.*\)</title>#<title>\1 (alpha)</title>#' site/alpha/index.html
+          sed -i 's#<body\([^>]*\)>#<body\1><div style="position:fixed;right:10px;bottom:6px;z-index:200;font:600 11px system-ui,sans-serif;color:\#1b1407;background:\#f2b134;border-radius:999px;padding:2px 9px;pointer-events:none">alpha</div>#' site/alpha/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: app
+          path: site
 
   deploy:
     needs: build

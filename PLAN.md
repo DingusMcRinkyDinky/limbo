@@ -322,6 +322,10 @@ model, which makes it a good in-world calibration case for the floor reference
    dialog, directly or from a link in the bar. Step 1's module split is shaped for this:
    each tool is one module that gives its icon, name, options bar and dialogs, and talks to
    the rest only through the shared state, the history and the viewer.
+   Icons: Locate frame could be a square frame with a magnifier inside; icons may need to be
+   a little bigger than usual to carry that much detail.
+   While this is under way the public site stays as it was: the stable branch is served at
+   the root, main (the work) under /alpha/.
 3. Motion: turn the walking path too (walk in a circle); a live preview of the formula
    while typing (sampled at a fixed number of points, so long clips stay quick).
 4. Second Life .anim: once the four test uploads (~/Hämtningar/limbo-anim-tests) show the
