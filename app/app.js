@@ -324,7 +324,7 @@
       for (const [classic, g] of Object.entries(awNodes)) {
         const ws = new THREE.Vector3(); g.getWorldScale(ws);
         const m = new THREE.Mesh(jointDotGeom, jointMat.clone()); m.scale.setScalar(rWorld / (ws.x || 1)); m.renderOrder = 10;
-        m.userData = { isJoint: true, classic, noMeasure: true }; g.add(m); jointMarks.push(m);
+        m.userData = { isJoint: true, classic, noMeasure: true, rMax: rWorld, parentScale: ws.x || 1 }; g.add(m); jointMarks.push(m);
         let p = g.parent; while (p && p !== awRoot && !Object.values(awNodes).includes(p)) p = p.parent;
         jointParent[classic] = (p && p !== awRoot) ? Object.keys(awNodes).find(k => awNodes[k] === p) : null;
       }
@@ -386,13 +386,20 @@
       for (const [c, pc] of Object.entries(jointParent)) { if (!pc) continue; awNodes[c].getWorldPosition(a); awNodes[pc].getWorldPosition(b); pts.push(a.x, a.y, a.z, b.x, b.y, b.z); }
       boneLines.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
     }
-    function pickJoint(clientX, clientY, maxPx = 12) {   // nearest joint dot on screen
+    // world size of one screen pixel at a point (perspective camera)
+    const pxWorld = (p) => 2 * camera.position.distanceTo(p) * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, renderer.domElement.clientHeight);
+    const DOT_PX = 3.5;   // dots are about 7 px across on screen, never bigger than their size at rest
+    function sizeJointDots() {
+      const v = new THREE.Vector3();
+      for (const m of jointMarks) { m.getWorldPosition(v); const r = Math.min(m.userData.rMax, DOT_PX * pxWorld(v)); m.userData.r = r; m.scale.setScalar(r / m.userData.parentScale); }
+    }
+    function pickJoint(clientX, clientY) {   // the joint dot under the pointer: anywhere on the dot plus a small margin; nearest centre wins
       if (!(P.showJoints || P.jointsOnly) || !jointMarks.length) return null;
-      const rect = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let best = null, bd = maxPx;
+      const rect = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let best = null, bd = Infinity;
       for (const m of jointMarks) {
-        m.getWorldPosition(v); v.project(camera); if (v.z > 1) continue;
+        m.getWorldPosition(v); const rpx = (m.userData.r || m.userData.rMax) / pxWorld(v); v.project(camera); if (v.z > 1) continue;
         const x = rect.left + (v.x + 1) / 2 * rect.width, y = rect.top + (1 - v.y) / 2 * rect.height, d = Math.hypot(x - clientX, y - clientY);
-        if (d < bd) { bd = d; best = m.userData.classic; }
+        if (d <= Math.max(rpx + 4, 8) && d < bd) { bd = d; best = m.userData.classic; }
       }
       return best;
     }
@@ -461,7 +468,7 @@
       return footVal(downFoot);
     }
     const srcLowest = () => lowestOf(srcRoot);
-    function render() { drawJoints(); renderer.render(scene, camera); }
+    function render() { drawJoints(); if (P.showJoints || P.jointsOnly) { awRoot && awRoot.updateMatrixWorld(true); sizeJointDots(); } renderer.render(scene, camera); }
     function adjustedLimbs() {
       const hs = P.heightScale;
       const withNudgeKeys = (l) => {   // a correction's fade needs keys inside its window, every 1/30 s
