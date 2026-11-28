@@ -336,3 +336,9 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 #scrubtip { position: fixed; z-index: 20; pointer-events: none; text-align: center; font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
   padding: 4px 0; border-radius: 6px; background: rgba(12,15,22,.92); color: var(--fg); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.35); white-space: nowrap; }
 #scrubtip[hidden] { display: none; }
+/* Actions in the sidebar */
+#actions summary { cursor: pointer; font-weight: 600; font-size: 13px; }
+#actions .act { font-size: 12px; color: var(--muted); margin: 8px 0; line-height: 2; }
+#actions .act input.num { width: 5em; padding: 1px 5px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); color: var(--fg); text-align: right; }
+#actions .act select { padding: 1px 4px; font-size: 12px; }
+#spin-list .hint { font-size: 12px; }

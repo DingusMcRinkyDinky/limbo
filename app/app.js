@@ -236,7 +236,23 @@
     // per-limb adjustments: rotation scaled around a reference pose, then a fixed tilt; position likewise
     const offsetQ = (r) => new THREE.Quaternion().setFromEuler(new THREE.Euler(-r[0] * Math.PI / 180, r[2] * Math.PI / 180, r[1] * Math.PI / 180, 'ZXY'));
     const fade = (d, w) => (d >= w ? 0 : 0.5 * (1 + Math.cos(Math.PI * d / w)));   // 1 at the moment, 0 at ±w
+    // Actions > Turn the avatar: a steady turn about the avatar's up / left / fwd axis from a to b (seconds), held after b
+    const SPIN_AXIS = { up: [0, 1, 0], left: [1, 0, 0], fwd: [0, 0, 1] };
+    function spinAt(ts) {
+      let q = null;
+      for (const sp of P.spins) {
+        const u = Math.min(1, Math.max(0, (ts - sp.a) / Math.max(1e-6, sp.b - sp.a))); if (u <= 0) continue;
+        const r = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...SPIN_AXIS[sp.axis]), sp.deg * u * Math.PI / 180);
+        q = q ? r.multiply(q) : r;
+      }
+      return q;
+    }
     function scaleRot(classic, q, forSave = false, tms = null) {
+      const sp = classic === 'pelvis' && P.spins.length && tms != null ? spinAt(tms / 1000) : null;   // the turn acts on the whole avatar
+      const out0 = scaleRotLimb(classic, q, forSave, tms);
+      return sp ? sp.multiply(out0) : out0;
+    }
+    function scaleRotLimb(classic, q, forSave, tms) {
       const a = P.limbAdj[classic]; if (!a || (P.showOriginal && !forSave)) return q;
       let out = q;
       if (Math.abs(a.f - 1) > 1e-6 || (a.fax && a.fax.some(v => Math.abs(v - 1) > 1e-6))) {
@@ -281,7 +297,7 @@
     }
     const slMat = new THREE.MeshStandardMaterial({ color: 0x3fb8af, emissive: 0x0f3b38 }), slLine = new THREE.LineBasicMaterial({ color: 0x3fb8af });
     const awMat = new THREE.MeshStandardMaterial({ color: 0xf2b134, emissive: 0x4a3410 }), awLine = new THREE.LineBasicMaterial({ color: 0xf2b134 });
-    const P = { bob: 1, lift: 0, floorOff: 0, hideFloor: false, hideBridge: false, srcBob: 1, heightScale: 1, plantCurve: null, PLANT_N: 70, turn: false, lock: false, limbAdj: {}, selected: null, jointsOnly: false, bridge: null };
+    const P = { spins: [], bob: 1, lift: 0, floorOff: 0, hideFloor: false, hideBridge: false, srcBob: 1, heightScale: 1, plantCurve: null, PLANT_N: 70, turn: false, lock: false, limbAdj: {}, selected: null, jointsOnly: false, bridge: null };
     function dispose(root) { if (!root) return; root.traverse(o => { if (o.geometry && o.geometry !== jointGeom) o.geometry.dispose(); }); scene.remove(root); }
 
     function load(data) {
@@ -595,16 +611,18 @@
     function adjustedLimbs() {
       const hs = P.heightScale;
       const withNudgeKeys = (l) => {   // a correction's fade needs keys inside its window, every 1/30 s
-        const a = P.limbAdj[l.classic]; if (!a || !a.nudges || !a.nudges.length || !l.keys.length) return l.keys;
+        const a = P.limbAdj[l.classic], spins = l.classic === 'pelvis' ? P.spins : [];
+        if (((!a || !a.nudges || !a.nudges.length) && !spins.length) || !l.keys.length) return l.keys;
         const ts = new Set(l.keys.map(k => k[0]));
-        for (const n of a.nudges.filter(n => n.mode !== 'key')) for (let x = Math.max(0, n.t - n.w); x <= Math.min(duration * 1000, n.t + n.w); x += 1000 / 30) ts.add(Math.round(x));
+        if (a && a.nudges) for (const n of a.nudges.filter(n => n.mode !== 'key')) for (let x = Math.max(0, n.t - n.w); x <= Math.min(duration * 1000, n.t + n.w); x += 1000 / 30) ts.add(Math.round(x));
+        for (const sp of spins) { for (let x = sp.a * 1000; x <= sp.b * 1000; x += 1000 / 30) ts.add(Math.round(x)); ts.add(Math.round(sp.b * 1000)); }
         return [...ts].sort((x, y) => x - y).map(tm => { const k0 = l.keys.find(k => k[0] === tm); if (k0) return k0;
           const s = sampleSeq(l.keys, tm), q = s.q.clone().normalize(), sn = Math.sqrt(Math.max(0, 1 - q.w * q.w)), sg = q.w < 0 ? -1 : 1;
           return sn < 1e-9 ? [tm, 0, 1, 0, 0, s.p.x, s.p.y, s.p.z] : [tm, sg * q.x / sn, sg * q.y / sn, sg * q.z / sn, 2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI, s.p.x, s.p.y, s.p.z]; });
       };
       const moved = (l, keys) => (warpPairs(l.classic) ? keys.map(k => [Math.round(unwarp(l.classic, k[0])), ...k.slice(1)]) : keys);
       return D.seq.limbs.map(l => ({ name: l.name, classic: l.classic, keys: moved(l, withNudgeKeys(l).map(k => {
-        if (P.limbAdj[l.classic]) {   // bake the limb's adjustments into the key
+        if (P.limbAdj[l.classic] || (l.classic === 'pelvis' && P.spins.length)) {   // bake the limb's adjustments (and the turns) into the key
           const q = scaleRot(l.classic, qOfKey(k), true, k[0]).normalize(), sn = Math.sqrt(Math.max(0, 1 - q.w * q.w)), sg = q.w < 0 ? -1 : 1;
           const ang = 2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI;
           const pp = adjPos(l.classic, new THREE.Vector3(k[5], k[6], k[7]), true, k[0]);
@@ -1849,6 +1867,23 @@
   heightEl.addEventListener('input', () => { V.P.heightScale = Math.abs(parseFloat(heightEl.value) - baseHeight()) <= parseFloat(heightEl.step || "0.05") / 2 + 1e-9 ? 1 : parseFloat(heightEl.value) / baseHeight(); $('heightv').textContent = parseFloat(heightEl.value).toFixed(2) + ' m, translation x' + ((V.D ? V.D.scale : 1) * V.P.heightScale).toFixed(2); resetWorst(); scheduleVerdict(); scheduleHint(); });
   $('bob').addEventListener('input', e => { V.P.bob = parseFloat(e.target.value); $('bobv').textContent = 'x' + V.P.bob.toFixed(2); resetWorst(); scheduleVerdict(); });
   $('usehint').addEventListener('click', () => { if (hintValue === null) return; $('bob').value = hintValue.toFixed(2); $('bob').dispatchEvent(new Event('input')); });
+  // Actions > Turn the avatar: listed with 'remove'; saved with the clip
+  function renderSpins() {
+    const el = $('spin-list'); el.innerHTML = '';
+    V.P.spins.forEach((sp, i) => {
+      const row = document.createElement('div'); row.className = 'hint';
+      row.append(`Turns ${sp.deg}° about ${sp.axis}, ${Math.round(sp.a * 1000)}–${Math.round(sp.b * 1000)} ms `);
+      const x = document.createElement('button'); x.className = 'linkbtn'; x.textContent = 'remove';
+      x.onclick = () => { V.P.spins.splice(i, 1); afterSpins(); }; row.append(x); el.append(row);
+    });
+  }
+  function afterSpins() { renderSpins(); resetWorst(); if (plantOn()) computePlant(); scheduleVerdict(); scheduleLevel(); }
+  $('spin-add').addEventListener('click', () => {
+    const deg = num('spin-deg', 360); if (!deg) return;
+    const whole = $('spin-span').value === 'all', a = whole ? 0 : R.a, b = whole ? V.duration : rangeEnd();
+    V.P.spins.push({ deg, axis: $('spin-axis').value, a, b }); afterSpins();
+    $('fitwalk-note').textContent = `Added: the avatar turns ${deg}° about ${$('spin-axis').value} from ${Math.round(a * 1000)} to ${Math.round(b * 1000)} ms.` + (Math.abs(deg % 360) > 1e-6 ? ' (Not a whole turn: the loop will jump back where it restarts.)' : '');
+  });
   // Fit as a walk: the usual steps in one go, each left as an ordinary setting to adjust afterwards
   $('fitwalk').addEventListener('click', () => {
     const done = [];
@@ -1965,7 +2000,7 @@
     S.shownSource = S.source ? S.source.id : null;
     if (!sameClip) {
       setTimeout(() => V.setView('reset'), 0);
-      V.P.limbAdj = {}; V.P.bridge = null; stopSeamModes(); selectLimb(null); setOriginal(null);
+      V.P.limbAdj = {}; V.P.spins = []; renderSpins(); $('fitwalk-note').textContent = ''; V.P.bridge = null; stopSeamModes(); selectLimb(null); setOriginal(null);
       t = 0; resetRange();
     } else if (fromBake) {
       const sel = V.P.selected; V.P.bridge = null; t = 0; resetRange(); selectLimb(sel && V.limbs.includes(sel) ? sel : null);
@@ -2113,7 +2148,7 @@
   $('save').addEventListener('click', async () => {
     if (!V.D) return;
     const fmt = $('fmt').value, stem = (V.D.title || 'animation').replace(/[^A-Za-z0-9_.-]+/g, '_');
-    const comment = 'limbo: height ' + parseFloat(heightEl.value).toFixed(2) + ' m, bounce x' + V.P.bob.toFixed(2) + ', lift ' + V.P.lift.toFixed(3) + ' m' + (isAuto() ? ', feet kept on the floor' : (V.P.floorOff ? ', floor offset ' + V.P.floorOff.toFixed(3) + ' m' : '')) + (V.P.lock ? ', locked in place' : '') + (Object.keys(V.P.limbAdj).length ? ', limbs: ' + Object.entries(V.P.limbAdj).map(([c, a]) => c + ' (' + describe({ ...a, _c: c }).replace(/°/g, ' deg') + ')').join('; ') : '');
+    const comment = 'limbo: height ' + parseFloat(heightEl.value).toFixed(2) + ' m, bounce x' + V.P.bob.toFixed(2) + ', lift ' + V.P.lift.toFixed(3) + ' m' + (isAuto() ? ', feet kept on the floor' : (V.P.floorOff ? ', floor offset ' + V.P.floorOff.toFixed(3) + ' m' : '')) + (V.P.lock ? ', locked in place' : '') + (V.P.spins.length ? ', turns: ' + V.P.spins.map(sp => sp.deg + ' deg about ' + sp.axis + ' ' + Math.round(sp.a * 1000) + '-' + Math.round(sp.b * 1000) + ' ms').join('; ') : '') + (Object.keys(V.P.limbAdj).length ? ', limbs: ' + Object.entries(V.P.limbAdj).map(([c, a]) => c + ' (' + describe({ ...a, _c: c }).replace(/°/g, ' deg') + ')').join('; ') : '');
     try {
       const w = await python(); status('Writing…');
       const cut = cropLimbs(V.adjustedLimbs(), R.a, rangeEnd());
