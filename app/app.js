@@ -281,7 +281,7 @@
     }
     const slMat = new THREE.MeshStandardMaterial({ color: 0x3fb8af, emissive: 0x0f3b38 }), slLine = new THREE.LineBasicMaterial({ color: 0x3fb8af });
     const awMat = new THREE.MeshStandardMaterial({ color: 0xf2b134, emissive: 0x4a3410 }), awLine = new THREE.LineBasicMaterial({ color: 0xf2b134 });
-    const P = { bob: 1, lift: 0, liftActive: true, srcBob: 1, heightScale: 1, plantCurve: null, PLANT_N: 70, turn: false, lock: false, limbAdj: {}, selected: null, jointsOnly: false, bridge: null };
+    const P = { bob: 1, lift: 0, floorOff: 0, hideFloor: false, srcBob: 1, heightScale: 1, plantCurve: null, PLANT_N: 70, turn: false, lock: false, limbAdj: {}, selected: null, jointsOnly: false, bridge: null };
     function dispose(root) { if (!root) return; root.traverse(o => { if (o.geometry && o.geometry !== jointGeom) o.geometry.dispose(); }); scene.remove(root); }
 
     function load(data) {
@@ -389,7 +389,7 @@
       for (const [limb, side] of [['lfankle', 'L'], ['rtankle', 'R']]) { const g = awNodes[limb]; if (g) g.traverse(o => { o.userData.foot = side; }); }
       seqByClassic = {}; for (const l of D.seq.limbs) seqByClassic[l.classic] = l;
       const pl = seqByClassic['pelvis']; pelvisMeanY = (pl && pl.keys.length) ? pl.keys.reduce((a, k) => a + k[6], 0) / pl.keys.length : 0;
-      P.bob = 1; P.lift = 0; P.srcBob = 1; P.heightScale = 1;
+      P.bob = 1; P.lift = 0; P.floorOff = 0; P.srcBob = 1; P.heightScale = 1;
       layout();
     }
     function layout() {
@@ -409,6 +409,8 @@
       const n = P.PLANT_N, x = (ts / duration) * n, i = Math.floor(x), u = x - i;
       const a = P.plantCurve[Math.min(i, n)], b = P.plantCurve[Math.min(i + 1, n)]; return a + (b - a) * u;
     }
+    // where Set floor puts the floor: its snapping curve, or its offset ('here'); hidden by its 'show original' (never when saving)
+    function floorPart(ts, forSave = false) { if (P.hideFloor && !forSave) return 0; return P.plantCurve ? plantLift(ts) : P.floorOff; }
     function update(ts) {
       if (!D) return;
       for (const b of D.skeleton) {
@@ -426,7 +428,7 @@
         const s = poseAt(l, tms);
         if (classic === 'pelvis') { s.p.y = pelvisMeanY + (s.p.y - pelvisMeanY) * P.bob; if (P.lock) { s.p.x = 0; s.p.z = 0; } }
         s.p.multiplyScalar(unit * P.heightScale);
-        if (classic === 'pelvis') s.p.y += ((P.liftActive ? P.lift : 0) + plantLift(ts)) * unit;   // under snapping the lift does not apply
+        if (classic === 'pelvis') s.p.y += (P.lift + floorPart(ts)) * unit;   // the floor from Set floor, plus the user's own lift
         if (hasAvatar) { g.matrix.compose(g.userData.restPos.clone().add(s.p), s.q.clone().multiply(g.userData.restQ), g.userData.restS); }
         else { g.quaternion.copy(s.q); g.position.copy(g.userData.restPos).add(s.p); }
       }
@@ -534,13 +536,13 @@
     P.part = 'either'; P.measure = 'joint'; P.extreme = 'lowest'; P.plantPart = 'either'; P.plantMeasure = 'joint'; P.plantThreshold = 0.03;
     let soleOffset = { L: 0, R: 0 };   // ankle height above the foot's lowest vertex at rest
     function restSoleOffsets() {
-      const saved = { bob: P.bob, lift: P.lift, plant: P.plantCurve, lock: P.lock };
-      P.bob = 0; P.lift = 0; P.plantCurve = null;
+      const saved = { bob: P.bob, lift: P.lift, plant: P.plantCurve, lock: P.lock, off: P.floorOff };
+      P.bob = 0; P.lift = 0; P.plantCurve = null; P.floorOff = 0;
       // rest pose: identity rotations -> update with no limbs applied is not available; measure at t=0 of a cleared pose
       for (const g of Object.values(awNodes)) { if (hasAvatar) g.matrix.copy(g.userData.rest); else { g.quaternion.identity(); g.position.copy(g.userData.restPos); } }
       const { low, ankle } = lowestGroups();
       soleOffset = { L: isFinite(ankle.L) && isFinite(low.L) ? ankle.L - low.L : 0, R: isFinite(ankle.R) && isFinite(low.R) ? ankle.R - low.R : 0 };
-      P.bob = saved.bob; P.lift = saved.lift; P.plantCurve = saved.plant;
+      P.bob = saved.bob; P.lift = saved.lift; P.plantCurve = saved.plant; P.floorOff = saved.off;
     }
     let last = { L: Infinity, R: Infinity, body: Infinity, tiltL: Infinity, tiltR: Infinity, soleL: Infinity, soleR: Infinity };
     // metres above the floor of the selected part, measured the selected way (NaN-safe: Infinity when absent)
@@ -608,7 +610,7 @@
           k = sn < 1e-9 ? [k[0], 0, 1, 0, 0, pp.x, pp.y, pp.z] : [k[0], sg * q.x / sn, sg * q.y / sn, sg * q.z / sn, ang, pp.x, pp.y, pp.z];
         }
         let tx = k[5] * hs, ty = k[6] * hs, tz = k[7] * hs;
-        if (l.classic === 'pelvis') { ty = (pelvisMeanY + (k[6] - pelvisMeanY) * P.bob) * hs + (P.liftActive ? P.lift : 0) + plantLift(k[0] / 1000); if (P.lock) { tx = 0; tz = 0; } }
+        if (l.classic === 'pelvis') { ty = (pelvisMeanY + (k[6] - pelvisMeanY) * P.bob) * hs + P.lift + floorPart(k[0] / 1000, true); if (P.lock) { tx = 0; tz = 0; } }
         return [k[0], k[1], k[2], k[3], k[4], tx, ty, tz];
       })) }));
     }
@@ -1173,7 +1175,7 @@
   // tools: the floor and skip bars open from buttons in the top-left corner (remembered in this browser)
   function syncTools() {
     for (const [btn, grp] of [['t-floor', 'g-floor'], ['t-skip', 'g-skip']]) $(grp).hidden = $(btn).getAttribute('aria-pressed') !== 'true';
-    $('t-floor').textContent = $('mode').value === 'snap' ? 'Set floor (snapping)' : 'Set floor';
+    syncFloor();
     placeWindows();
   }
   // the floor and skip windows stack under their buttons; the limb panel opens beside them (or below, if there is no room);
@@ -1352,8 +1354,8 @@
   }
   function autoLevel() {
     if (!V.D) return;
-    const shown = [V.P.showOriginal, V.P.hideAuto]; V.P.showOriginal = false; V.P.hideAuto = false;
-    try { autoLevelNow(); } finally { V.P.showOriginal = shown[0]; V.P.hideAuto = shown[1]; V.update(t); }
+    const shown = [V.P.showOriginal, V.P.hideAuto, V.P.hideFloor, V.P.lift]; V.P.showOriginal = false; V.P.hideAuto = false; V.P.hideFloor = false; V.P.lift = 0;
+    try { autoLevelNow(); } finally { V.P.showOriginal = shown[0]; V.P.hideAuto = shown[1]; V.P.hideFloor = shown[2]; V.P.lift = shown[3]; V.update(t); }
   }
   function autoLevelNow() {
     const L = levelSettings(), hadAuto = ['lfankle', 'rtankle'].some(c => V.P.limbAdj[c] && (V.P.limbAdj[c].nudges || []).some(n => n.auto));
@@ -1558,14 +1560,14 @@
     const limbs = V.P.showOriginal, auto = V.P.hideAuto;
     for (const [id, on] of [['lp-orig', limbs], ['g-orig', auto]]) { $(id).setAttribute('aria-pressed', String(on)); $(id).textContent = on ? 'showing original' : 'show original'; }
     $('orig-banner').hidden = !(limbs || auto);
-    $('orig-text').textContent = limbs && auto ? 'Original: limb adjustments and foot fixes hidden' : (limbs ? 'Original: limb adjustments hidden' : 'Original: automatic foot fixes hidden');
-    $('orig-banner').title = limbs ? 'all limb adjustments are hidden: yours and the automatic foot fixes' + (auto ? ' (Set floor\'s switch is on too)' : '') : 'the automatic foot fixes are hidden; your own corrections and the snapping stay';
+    $('orig-text').textContent = limbs && auto ? 'Original: limb adjustments and Set floor hidden' : (limbs ? 'Original: limb adjustments hidden' : 'Original: Set floor hidden');
+    $('orig-banner').title = (limbs ? 'all limb adjustments are hidden (yours and the automatic foot fixes)' : '') + (limbs && auto ? '; ' : '') + (auto ? 'what Set floor does is hidden: its floor offset or snapping, and the foot fixes; your Lift and your own corrections stay' : '');
     drawTicks(); resetWorst(); if (plantOn()) computePlant(); scheduleVerdict(); if (V.P.selected && panelTab === 'key') showMoment();
   }
-  function setOriginal(which) { V.P.showOriginal = which === 'limbs' || which === 'both'; V.P.hideAuto = which === 'auto' || which === 'both'; syncOriginal(); }
+  function setOriginal(which) { V.P.showOriginal = which === 'limbs' || which === 'both'; V.P.hideAuto = V.P.hideFloor = which === 'auto' || which === 'both'; syncOriginal(); }
   $('orig-back').addEventListener('click', () => setOriginal(null));
   $('lp-orig').addEventListener('click', () => { V.P.showOriginal = !V.P.showOriginal; syncOriginal(); });
-  $('g-orig').addEventListener('click', () => { V.P.hideAuto = !V.P.hideAuto; syncOriginal(); });
+  $('g-orig').addEventListener('click', () => { V.P.hideAuto = V.P.hideFloor = !V.P.hideAuto; syncOriginal(); });
   let lastWin = 'limb';
   $('limb-panel').addEventListener('pointerdown', () => { lastWin = 'limb'; }, true);
   $('g-floor').addEventListener('pointerdown', () => { lastWin = 'floor'; }, true);
@@ -1722,19 +1724,14 @@
     const clip = ' Over the clip: lowest ' + rel(low) + ' at ' + ms(lowT) + tie('lowTies') + ', highest ' + rel(high) + ' at ' + ms(highT) + tie('highTies') + '.';
     const auto = isAuto();
     el.innerHTML = here + geo + clip + (auto ? ' Footfalls are being snapped onto the floor.' : '');
-    let ch = c;
-    if (!auto && V.P.part !== 'all') { const saved = V.P.measure; V.P.measure = $('mode').value === 'geometry' ? 'geometry' : 'joint'; V.update(t); ch = V.clearance(); V.P.measure = saved; V.update(t); }
-    $('here-hint').textContent = auto ? '' : (justSet ? 'lift set to ' + sg(V.P.lift) + ' m' : (Math.abs(ch) < 0.0005 ? 'already on the floor here' : 'sets the lift to ' + sg(V.P.lift - ch) + ' m'));
+    const ch = auto ? 0 : floorGap();
+    $('here-hint').textContent = auto ? '' : (justSet ? 'on the floor here' : (Math.abs(ch) < 0.0005 ? 'already on the floor here' : 'moves the floor ' + Math.abs(ch * 100).toFixed(1) + ' cm ' + (ch > 0 ? 'up' : 'down')));
     el.className = low < -0.005 ? 'bad' : (low > 0.02 ? 'hover' : 'ok');
     el.querySelectorAll('a.jump').forEach(a => a.addEventListener('click', () => jumpTo(parseFloat(a.dataset.t))));
     $('setfloor').title = 'put ' + subj.replace(/<\/?b>/g, '') + ' on ' + refName() + ' at ' + Math.round(t * 1000) + ' ms';
   }
   function jumpTo(ts) { t = ts; playing = false; $('play').textContent = 'Play'; }
 
-  $('setfloor').addEventListener('click', () => {
-    V.update(t); const c = V.clearance(); if (!isFinite(c)) return;
-    V.P.lift -= c; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); scheduleVerdict();
-  });
   function scheduleVerdict() { clearTimeout(verdictTimer); verdictTimer = setTimeout(() => { if (plantOn()) computePlant(); sequenceVerdict(); }, 150); }
   function clearanceSpread(factor) {
     const saved = V.P.bob, savedPlant = V.P.plantCurve; V.P.bob = factor; V.P.plantCurve = null;
@@ -1757,6 +1754,7 @@
     if (!V.D) return;
     if (!plantOn()) { V.P.plantCurve = null; V.P.srcBob = 1; setBobEnabled(V.pelvisMoves); return; }
     V.P.plantCurve = null;
+    const keepLift = [V.P.lift, V.P.hideFloor, V.P.floorOff]; V.P.lift = 0; V.P.hideFloor = false; V.P.floorOff = 0;   // the snap puts the feet on the file's floor; the lift goes on top (the offset is for the other modes)
     // plant exactly as the snapping sentence says; the Skip sentence's words must not leak in
     const savedPart = V.P.part, savedMeasure = V.P.measure, savedExtreme = V.P.extreme;
     V.P.part = V.P.plantPart; V.P.measure = V.P.plantMeasure; V.P.extreme = 'lowest';
@@ -1785,7 +1783,7 @@
       let t0 = prev, t1 = next; if (prev > i) t0 -= n; if (next < i) t1 += n;
       const u = t1 > t0 ? (i - t0) / (t1 - t0) : 0; curve[i] = need[prev] + (need[next] - need[prev]) * u;
     }
-    V.P.plantCurve = curve; V.P.part = savedPart; V.P.measure = savedMeasure; V.P.extreme = savedExtreme; V.update(t);
+    V.P.plantCurve = curve; V.P.part = savedPart; V.P.measure = savedMeasure; V.P.extreme = savedExtreme; V.P.lift = keepLift[0]; V.P.hideFloor = keepLift[1]; V.P.floorOff = keepLift[2]; V.update(t);
     setBobEnabled(idx.length < n + 1 && V.pelvisMoves);
   }
   function setBobEnabled(on) { $('bob').disabled = !on; $('usehint').disabled = !on; $('bob').title = on ? '' : 'no effect here: no up-and-down motion, or planting covers the whole clip'; }
@@ -1807,31 +1805,40 @@
   $('usehint').addEventListener('click', () => { if (hintValue === null) return; $('bob').value = hintValue.toFixed(2); $('bob').dispatchEvent(new Event('input')); });
   $('lift').addEventListener('input', e => { V.P.lift = parseFloat(e.target.value); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); scheduleVerdict(); });
 
-  let handLift = 0;
   function isAuto() { return $('mode').value === 'snap'; }
   function applyAuto() {
     const auto = isAuto();
     $('auto-sentence').hidden = !auto; $('level-line').hidden = !auto; $('bounce-line').hidden = !auto; $('toes-line').hidden = !auto; $('g-floor').classList.toggle('wide', auto); $('snap-rec').hidden = !auto; $('setfloor').disabled = auto;
-    V.P.liftActive = !auto;
-    $('lift').disabled = auto; if (auto) $('lift').value = '0';
-    $('liftv').textContent = auto ? 'set automatically' : sg(V.P.lift) + ' m';
-    computePlant(); resetWorst(); scheduleVerdict();
+    syncFloor(); computePlant(); resetWorst(); scheduleVerdict();
   }
   function applyPart() { readWords(); scheduleVerdict(); }
   for (const id of ['s-part', 's-extreme', 's-measure', 'a-part', 'a-measure', 'a-threshold']) $(id).addEventListener('change', () => { if (id === 's-part') applyPart(); else { readWords(); if (id.startsWith('a-')) computePlant(); scheduleVerdict(); } });
   let wasAuto = false;
   $('mode').addEventListener('change', () => {
-    const auto = isAuto();
-    if (auto && !wasAuto) handLift = V.P.lift;
-    if (!auto && wasAuto) { V.P.lift = handLift; $('lift').value = handLift.toFixed(3); }
-    wasAuto = auto; readWords(); applyAuto();
+    wasAuto = isAuto(); readWords(); applyAuto();
   });
   $('skip').addEventListener('click', () => { readWords(); sequenceVerdict(); jumpTo(V.P.extreme === 'lowest' ? extremes.lowT : extremes.highT); renderResult(); });
+  // how far the measured point is above the floor here, by Set floor's own measure and without the user's lift
+  function floorGap() {
+    const saved = [V.P.measure, V.P.lift, V.P.hideFloor]; if (V.P.part !== 'all') V.P.measure = $('mode').value === 'geometry' ? 'geometry' : 'joint';
+    V.P.lift = 0; V.P.hideFloor = false; V.update(t); const c = V.clearance();
+    V.P.measure = saved[0]; V.P.lift = saved[1]; V.P.hideFloor = saved[2]; V.update(t); return c;
+  }
   $('setfloor').addEventListener('click', () => {
-    readWords(); const saved = V.P.measure; if (V.P.part !== 'all') V.P.measure = $('mode').value === 'geometry' ? 'geometry' : 'joint';
-    V.update(t); const c = V.clearance(); V.P.measure = saved; if (!isFinite(c)) return;
-    V.P.lift -= c; $('lift').value = V.P.lift.toFixed(3); $('liftv').textContent = sg(V.P.lift) + ' m'; justSet = true; resetWorst(); scheduleVerdict();
+    readWords(); const c = floorGap(); if (!isFinite(c)) return;
+    V.P.floorOff -= c; justSet = true; syncFloor(); resetWorst(); scheduleVerdict();
   });
+  $('floor-reset').addEventListener('click', () => { V.P.floorOff = 0; justSet = false; syncFloor(); resetWorst(); scheduleVerdict(); });
+  // what Set floor is doing: its offset line, and an orange edge while it changes the clip
+  function syncFloor() {
+    const auto = isAuto(), off = V.P.floorOff;
+    $('floor-off').hidden = auto || Math.abs(off) < 1e-6;
+    $('floor-off-v').textContent = (off >= 0 ? '+' : '−') + Math.abs(off * 100).toFixed(1) + ' cm';
+    const changing = auto || Math.abs(off) >= 1e-6;
+    $('g-floor').classList.toggle('changing', changing); $('t-floor').classList.toggle('changing', changing);
+    $('t-floor').textContent = auto ? 'Set floor (snapping)' : (changing ? 'Set floor (offset)' : 'Set floor');
+    $('t-floor').title = auto ? 'Set floor is snapping the footfalls onto the floor' : (changing ? 'Set floor has moved the floor by ' + $('floor-off-v').textContent : 'set where the floor is: at a moment, or by snapping footfalls');
+  }
   $('skip').addEventListener('click', () => { justSet = false; });
   for (const id of ['s-part', 's-extreme', 's-measure', 'mode', 'lift']) $(id).addEventListener(id === 'lift' ? 'input' : 'change', () => { justSet = false; });
 
@@ -1886,7 +1893,7 @@
     heightEl.min = (Math.floor(bh * 0.5 / step) * step).toFixed(2); heightEl.max = (Math.ceil(bh * 1.5 / step) * step).toFixed(2); heightEl.step = String(step);
     heightEl.value = bh.toFixed(2); heightEl.dispatchEvent(new Event('input'));
     $('bob').value = '1'; $('bobv').textContent = 'x1.00'; $('lift').value = '0'; $('liftv').textContent = '+0.000 m';
-    $('mode').value = 'joint'; wasAuto = false; $('auto-sentence').hidden = true; $('level-line').hidden = true; $('bounce-line').hidden = true; $('toes-line').hidden = true; $('g-floor').classList.remove('wide'); $('snap-rec').hidden = true; $('level-note').textContent = ''; $('setfloor').disabled = false; $('lift').disabled = false; handLift = 0;
+    $('mode').value = 'joint'; wasAuto = false; $('auto-sentence').hidden = true; $('level-line').hidden = true; $('bounce-line').hidden = true; $('toes-line').hidden = true; $('g-floor').classList.remove('wide'); $('snap-rec').hidden = true; $('level-note').textContent = ''; $('setfloor').disabled = false; syncFloor();
     $('notes').textContent = (D.notes || []).join('\n');
     $('cap-sl').textContent = V.hasSource ? 'Second Life source' : '';
     $('overlay-label').hidden = !V.hasSource;   // only meaningful with a Second Life figure to overlay
@@ -2050,7 +2057,7 @@
   $('save').addEventListener('click', async () => {
     if (!V.D) return;
     const fmt = $('fmt').value, stem = (V.D.title || 'animation').replace(/[^A-Za-z0-9_.-]+/g, '_');
-    const comment = 'limbo: height ' + parseFloat(heightEl.value).toFixed(2) + ' m, bounce x' + V.P.bob.toFixed(2) + ', lift ' + V.P.lift.toFixed(3) + ' m' + (isAuto() ? ', feet kept on the floor' : '') + (V.P.lock ? ', locked in place' : '') + (Object.keys(V.P.limbAdj).length ? ', limbs: ' + Object.entries(V.P.limbAdj).map(([c, a]) => c + ' (' + describe({ ...a, _c: c }).replace(/°/g, ' deg') + ')').join('; ') : '');
+    const comment = 'limbo: height ' + parseFloat(heightEl.value).toFixed(2) + ' m, bounce x' + V.P.bob.toFixed(2) + ', lift ' + V.P.lift.toFixed(3) + ' m' + (isAuto() ? ', feet kept on the floor' : (V.P.floorOff ? ', floor offset ' + V.P.floorOff.toFixed(3) + ' m' : '')) + (V.P.lock ? ', locked in place' : '') + (Object.keys(V.P.limbAdj).length ? ', limbs: ' + Object.entries(V.P.limbAdj).map(([c, a]) => c + ' (' + describe({ ...a, _c: c }).replace(/°/g, ' deg') + ')').join('; ') : '');
     try {
       const w = await python(); status('Writing…');
       const cut = cropLimbs(V.adjustedLimbs(), R.a, rangeEnd());

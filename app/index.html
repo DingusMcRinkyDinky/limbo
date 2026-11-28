@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="9d4cbe9d74">
+<meta name="limbo-build" content="8dd86ddc96">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=9d4cbe9d74">
+<link rel="stylesheet" href="style.css?v=8dd86ddc96">
 </head>
 <body>
 <div id="app">
@@ -53,7 +53,7 @@
         <div class="field"><label for="height">Height <span class="val" id="heightv"></span></label><input id="height" type="range" min="1.0" max="2.6" step="0.05"></div>
         <div class="field"><label for="bob" title="multiplies how far the pelvis travels up and down; 0 flattens it, 1 keeps the file's motion; not an offset">Bounce scale <span class="val" id="bobv">x1.00</span></label><input id="bob" type="range" min="0" max="3" step="0.01" value="1">
           <div class="inline tight"><button id="usehint" class="small">Use guess</button><span class="hint" id="hint"></span></div></div>
-        <div class="field"><label for="lift" title="moves the whole clip up or down by a constant; the floor rules are in the viewport">Lift <span class="val" id="liftv">+0.000 m</span></label><input id="lift" type="range" min="-0.5" max="0.5" step="0.005" value="0">
+        <div class="field"><label for="lift" title="your own extra: moves the whole clip up or down by a constant, on top of what Set floor does (in every mode)">Lift <span class="val" id="liftv">+0.000 m</span></label><input id="lift" type="range" min="-0.5" max="0.5" step="0.005" value="0">
 </div>
         <details id="notes-box"><summary>Conversion notes</summary><div id="notes"></div></details>
       </div>
@@ -145,10 +145,10 @@
     <div id="captions"><span class="sl" id="cap-sl"></span><span class="aw" id="cap-aw"></span></div>
     <div id="floorbar" hidden>
       <div class="floatpanel toolwin" id="g-floor" hidden>
-        <div class="fp-head" data-drag="g-floor" title="drag to move"><span>Set floor</span><span><button id="g-orig" class="linkbtn" aria-pressed="false" title="show the walk without the automatic foot fixes (bounces, toes, levelling); your own corrections and the snapping stay (O)">show original</button><button class="linkbtn" data-close="t-floor">close</button></span></div>
+        <div class="fp-head" data-drag="g-floor" title="drag to move"><span>Set floor</span><span><button id="g-orig" class="linkbtn" aria-pressed="false" title="show the clip without what Set floor does: its floor offset or snapping, and the foot fixes; your Lift and your own corrections stay (O)">show original</button><button class="linkbtn" data-close="t-floor">close</button></span></div>
         <p class="sentence"><select id="mode" class="word"><option value="joint">by joint</option><option value="geometry">by geometry</option><option value="snap">by snapping footfalls</option></select>
           <button id="setfloor" class="primary" title="set the lift so the measured point touches at the current moment">here</button>
-          <span class="hint" id="here-hint"></span><span class="hint" id="snap-rec" hidden>(recommended for walks)</span></p>
+          <span class="hint" id="here-hint"></span><span id="floor-off" class="hint" hidden>floor offset <b id="floor-off-v"></b> <button id="floor-reset" class="linkbtn" title="back to the file's own floor">reset</button></span><span class="hint" id="snap-rec" hidden>(recommended for walks)</span></p>
         <p class="sentence" id="auto-sentence" hidden>Each footfall of
           <select id="a-part" class="word"><option value="either">either foot</option><option value="left">the left foot</option><option value="right">the right foot</option></select>,
           found where its joint <span class="scrub" data-scrub="a-threshold" data-step="0.1" data-default="3">comes within</span> <input id="a-threshold" class="word num" type="number" min="0" max="30" step="0.5" value="3"> cm of its lowest point in the clip,
@@ -206,6 +206,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=9d4cbe9d74"></script>
+<script src="app.js?v=8dd86ddc96"></script>
 </body>
 </html>
