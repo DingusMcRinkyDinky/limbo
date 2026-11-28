@@ -120,3 +120,13 @@ the joint axes (the small arrows on each joint), the overlay of the Second Life 
 and "remember window positions" with a button to forget them. They are kept in this
 browser for the next visit. "⟲ 180°", beside the view buttons, turns the avatar half a
 turn for files that follow the other convention.
+
+## Foot fixes (Set floor, while snapping)
+
+- Keep the toes out of the floor as the foot rolls off behind: the foot is tilted back just
+  enough that the toes rest on the floor (letting them sink up to N cm).
+- ... and the heel as it lands in front: the hip and knee bend a little so the heel rests on
+  the floor while the toes stay up.
+- Filter out bounces: a foot that touches down, lifts a little and touches down again stays
+  down (or stays up); the hip and knee bend, so the leg keeps its length.
+- Level each foot while it is down and nearly flat.
