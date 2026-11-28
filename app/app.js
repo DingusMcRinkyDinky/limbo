@@ -7,17 +7,48 @@
   const versioned = (path) => BUILD ? path + '?v=' + BUILD : path;   // the build stamps bundle and data fetches so a cached copy never pairs with a new page
   const status = (msg, isError) => { const el = $('status'); el.textContent = msg || ''; el.className = isError ? 'error' : ''; };
 
+  // ------------------------------------------------------------------ start-up splash
+  const SPLASH = [['list', 'Fetching the avatar list'], ['py', 'Starting Python in the page'], ['code', "Loading limbo's code"],
+                  ['avatar', 'Loading the avatar'], ['seq', 'Loading its walk'], ['fit', 'Fitting the walk to the avatar']];
+  const splash = { done: new Set(), now: null, t0: performance.now(), stepT: performance.now(), over: false };
+  (function drawSplash() { const ol = $('splash-steps'); for (const [k, txt] of SPLASH) { const li = document.createElement('li'); li.dataset.k = k; li.innerHTML = `<span>${txt}</span><span class="t"></span>`; ol.append(li); } })();
+  function splashStep(k, text) {
+    if (splash.over) return;
+    if (splash.now && splash.now !== k) splashDoneStep(splash.now);
+    splash.now = k; splash.stepT = performance.now();
+    const li = $('splash-steps').querySelector(`li[data-k="${k}"]`); if (!li) return;
+    li.className = 'now'; if (text) li.firstChild.textContent = text;
+    $('splash-fill').style.width = (100 * splash.done.size / SPLASH.length + 100 / SPLASH.length / 3) + '%';
+  }
+  function splashDoneStep(k) {
+    const li = $('splash-steps').querySelector(`li[data-k="${k}"]`); if (!li || splash.done.has(k)) return;
+    splash.done.add(k); li.className = 'done'; li.lastChild.textContent = ((performance.now() - splash.stepT) / 1000).toFixed(1) + ' s';
+    $('splash-fill').style.width = (100 * splash.done.size / SPLASH.length) + '%';
+  }
+  function splashEnd() {
+    if (splash.over) return; splash.over = true;
+    if (splash.now) splashDoneStep(splash.now);
+    $('splash-fill').style.width = '100%';
+    setTimeout(() => { $('splash').classList.add('gone'); setTimeout(() => { $('splash').hidden = true; }, 400); }, 250);
+  }
+  function splashFail(msg) {
+    if (splash.over) return;
+    $('splash-error').textContent = msg + ' The stick figure stands in; you can still load files of your own.'; $('splash-error').hidden = false;
+    $('splash-go').hidden = false; $('splash-go').onclick = splashEnd;
+  }
+
   // ------------------------------------------------------------------ Python bridge
   let pyodide = null, web = null, pyLoading = null;
   async function python() {
     if (web) return web;
     if (pyLoading) return pyLoading;
     pyLoading = (async () => {
-      status('Starting the converter…');
+      status('Starting the converter…'); splashStep('py');
       if (!window.loadPyodide) {
         await new Promise((res, rej) => { const s = document.createElement('script'); s.src = PYODIDE_URL + 'pyodide.js'; s.onload = res; s.onerror = () => rej(new Error('vendor/pyodide is missing: run tools/fetch_vendor.py once')); document.head.appendChild(s); });
       }
       pyodide = await loadPyodide({ indexURL: PYODIDE_URL });
+      splashStep('code');
       const zip = await fetch(versioned('limbo.zip'));
       if (!zip.ok) throw new Error('limbo.zip is missing next to the page (run tools/build_app.py)');
       pyodide.unpackArchive(await zip.arrayBuffer(), 'zip');
@@ -2375,6 +2406,7 @@
     if (!S.source) return;
     try {
       const w = await python(); await ensureAvatar(); status('Converting…');
+      if (S.splashFit) { splashStep('fit'); S.splashFit = false; }   // the start-up splash: from here the walk is fitted
       let D;
       if (S.source.side === 'sl') {
         const settings = { names: $('names').value, ground: 'none', neutral_first: $('neutral').checked, keep_extra: $('keepextra').checked };
@@ -2591,17 +2623,22 @@
   // both lists first (they race on a slow connection), then the demo: the first bundled avatar doing its own walk
   Promise.all([loadBundledAvatars(), loadBundledSeqs()]).then(async () => {
     $('avatar-meta').textContent = $('avatar-select').value ? 'Loads with the first animation.' : 'A stick figure of the Second Life skeleton stands in for the avatar.';
-    if (embedded) { S.direction = 'embedded'; show(embedded); $('cap-aw').textContent = embedded.avatar ? 'Active Worlds result on the avatar' : 'Active Worlds result on a stick figure'; return; }
+    if (embedded) { splashEnd(); S.direction = 'embedded'; show(embedded); $('cap-aw').textContent = embedded.avatar ? 'Active Worlds result on the avatar' : 'Active Worlds result on a stick figure'; return; }
     try {
+      splashStep('list');
       const reg = await loadRegistry(LIB_SOURCES[0]), found = {};   // Tourist Male walking (Helmut if he is missing)
       for (const sec of reg.sections) for (const a of sec.avatars) found[a.geometry.toLowerCase()] = a;
       const first = found['sile_maletourist.x'] || found['helmut.rwx'];
       if (first) {
+        await python();   // Python and limbo's code first, so each step shows on its own
+        splashStep('avatar', 'Loading ' + first.name);
         await chooseAvatar(LIB_SOURCES[0], first);
         const walk = (first.imp.find(([k]) => k.toLowerCase() === 'walk') || [])[1];
-        if (walk) await chooseSeq(LIB_SOURCES[0], walk, first.name + ': walk');
+        if (walk) { splashStep('seq', 'Loading ' + first.name + "'s walk"); S.splashFit = true; await chooseSeq(LIB_SOURCES[0], walk, first.name + ': walk'); }
       }
-    } catch (e) { status('The object library could not be reached; the stick figure stands in. ' + (e.message || e), true); }
+    } catch (e) { status('The object library could not be reached; the stick figure stands in. ' + (e.message || e), true); splashFail('The object library could not be reached (' + (e.message || e) + ').'); }
     if (!S.source) await showIdle();
+    if (!$('splash-go').hidden) return;   // a failure: the splash waits for Continue
+    splashEnd();
   });
 })();

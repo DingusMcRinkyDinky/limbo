@@ -363,3 +363,25 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 #side .foot { margin: 22px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); line-height: 1.6; }
 #side .foot a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
 #side .foot a:hover { color: var(--fg); }
+
+/* start-up splash: what is loading, step by step */
+#splash { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgba(14,18,26,.94); transition: opacity .35s ease; }
+#splash.gone { opacity: 0; pointer-events: none; }
+#splash[hidden] { display: none; }
+.splash-card { width: min(420px, calc(100% - 40px)); padding: 26px 28px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel, #1b2230); box-shadow: 0 18px 60px rgba(0,0,0,.45); }
+.splash-name { font-size: 30px; font-weight: 700; letter-spacing: -.02em; color: var(--fg); }
+.splash-tag { margin-top: 4px; font-size: 13px; color: var(--muted); line-height: 1.45; }
+.splash-bar { margin: 20px 0 14px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+#splash-fill { height: 100%; width: 0; border-radius: 2px; background: var(--aw); transition: width .3s ease; }
+#splash-steps { list-style: none; margin: 0; padding: 0; font-size: 13px; line-height: 1.9; color: var(--muted); }
+#splash-steps li { display: flex; align-items: center; gap: 9px; }
+#splash-steps li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--line); }
+#splash-steps li.now { color: var(--fg); }
+#splash-steps li.now::before { border-color: var(--aw); background: var(--aw); animation: splash-pulse 1s ease-in-out infinite; }
+#splash-steps li.done { color: var(--muted); }
+#splash-steps li.done::before { border-color: var(--ok, #6fcf73); background: var(--ok, #6fcf73); }
+#splash-steps li .t { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 11px; opacity: .7; }
+#splash-error { margin: 12px 0 0; font-size: 13px; color: #ffb0b0; line-height: 1.5; }
+#splash-go { margin-top: 12px; }
+@keyframes splash-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { #splash-steps li.now::before { animation: none; } #splash, #splash-fill { transition: none; } }
