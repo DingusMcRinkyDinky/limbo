@@ -317,6 +317,11 @@ model, which makes it a good in-world calibration case for the floor reference
    picture and a help link); related tools grouped (the key tools); the left sidebar
    (avatar, animation, fit, save) collapsible; Skip to able to find any joint by name
    (search), with favourites (toes and ankles by default).
+   The model (user, 2026-11-28): a tool palette plus an options bar that changes with the
+   selected tool, holding most of what that tool needs; more involved things open in a
+   dialog, directly or from a link in the bar. Step 1's module split is shaped for this:
+   each tool is one module that gives its icon, name, options bar and dialogs, and talks to
+   the rest only through the shared state, the history and the viewer.
 3. Motion: turn the walking path too (walk in a circle); a live preview of the formula
    while typing (sampled at a fixed number of points, so long clips stay quick).
 4. Second Life .anim: once the four test uploads (~/Hämtningar/limbo-anim-tests) show the
