@@ -1241,7 +1241,13 @@
   }
   // the floor and skip windows stack under their buttons; the limb panel opens beside them (or below, if there is no room);
   // a window that was dragged stays where it was put
-  let winOrder = ['g-skip', 'g-floor', 'seam-panel', 'g-act'];   // top to bottom: the one opened last goes on top
+  let winOrder = ['g-skip', 'g-floor', 'seam-panel', 'g-act'];
+  // the window opened or clicked last is drawn in front of the others
+  let zTop = 10;
+  function raise(w) { if (w && w.style.zIndex != zTop) w.style.zIndex = ++zTop; }
+  document.querySelectorAll('.floatpanel').forEach(w => w.addEventListener('pointerdown', () => raise(w), true));
+  new MutationObserver(ms => { for (const m of ms) if (!m.target.hidden) raise(m.target); })
+    .observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });   // top to bottom: the one opened last goes on top
   function placeWindows() {
     const tl = $('tools'); let y = tl.hidden ? 46 : tl.offsetTop + tl.offsetHeight + 6, right = 0;
     for (const w of winOrder.map(id => $(id))) {
