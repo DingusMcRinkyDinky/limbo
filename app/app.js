@@ -388,7 +388,7 @@
     }
     // world size of one screen pixel at a point (perspective camera)
     const pxWorld = (p) => 2 * camera.position.distanceTo(p) * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, renderer.domElement.clientHeight);
-    const DOT_PX = 3.5;   // dots are about 7 px across on screen, never bigger than their size at rest
+    const DOT_PX = 6;   // full size at the normal viewing distance (about 12 px across); zooming in they stop growing at that
     function sizeJointDots() {
       const v = new THREE.Vector3();
       for (const m of jointMarks) { m.getWorldPosition(v); const r = Math.min(m.userData.rMax, DOT_PX * pxWorld(v)); m.userData.r = r; m.scale.setScalar(r / m.userData.parentScale); }
