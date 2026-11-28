@@ -385,3 +385,5 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 #splash-go { margin-top: 12px; }
 @keyframes splash-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { #splash-steps li.now::before { animation: none; } #splash, #splash-fill { transition: none; } }
+#tools button.hist { font-size: 15px; padding: 1px 9px; }
+#tools button.hist:disabled { opacity: .35; }

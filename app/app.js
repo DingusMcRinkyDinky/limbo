@@ -1840,7 +1840,7 @@
   });
   // the rotation scale's number box drives its slider
   $('lp-fv').addEventListener('input', () => { $('lp-f').value = Math.min(2, Math.max(0, num('lp-fv', 1))); applyPanel(); });
-  window.limboDebug = { V, state: S, seek: (ts) => seek(ts), range: R, setEdge, selectLimb, applyPanel };   // for troubleshooting from the console
+  window.limboDebug = { V, state: S, hist: () => ({ undo: hist.undo.length, redo: hist.redo.length }), seek: (ts) => seek(ts), range: R, setEdge, selectLimb, applyPanel };   // for troubleshooting from the console
   function resetWorst() { worstLow = Infinity; worstHigh = -Infinity; }
   const pillValue = (id) => { const b = document.querySelector('#' + id + ' button[aria-pressed="true"]'); return b ? b.dataset.value : null; };
   function setPill(id, value) { document.querySelectorAll('#' + id + ' button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === value))); }
@@ -2282,7 +2282,7 @@
     if (!sameClip) {
       setTimeout(() => V.setView('reset'), 0);
       V.P.limbAdj = {}; V.P.motions = []; motionEdit = null; renderMotions(); $('m-note').textContent = ''; $('fitwalk-note').textContent = ''; V.P.bridge = null; stopSeamModes(); selectLimb(null); setOriginal(null);
-      t = 0; resetRange();
+      t = 0; resetRange(); histReset();   // a new animation: a fresh history
     } else if (fromBake) {
       const sel = V.P.selected; V.P.bridge = null; t = 0; resetRange(); selectLimb(sel && V.limbs.includes(sel) ? sel : null);
       renderMotions(); motionJoints();
@@ -2617,6 +2617,70 @@
   $('pk-close').addEventListener('click', closePicker);
   $('pk-search').addEventListener('input', () => renderPicker());
   $('pk-search').addEventListener('keydown', e => { if (e.key === 'Escape') closePicker(); if (e.key === 'Enter') { const b = $('pk-list').querySelector('button.item'); if (b) b.click(); } });
+
+  // ------------------------------------------------------------------ history: undo and redo of every edit
+  // The final pose is a stack of layers (the clip's keys and applied bridges; limb adjustments and corrections; Motion;
+  // the fit and Set floor). The history watches that state rather than the code that changes it: after each action
+  // of yours it takes a snapshot, and a different snapshot becomes an undo step. Automatic foot corrections are left
+  // out (they follow from their settings and are recomputed); display preferences are not part of it.
+  const HIST_CONTROLS = ['height', 'bob', 'lift', 'snap-on', 'mode', 'a-part', 'a-threshold', 'a-measure', 'level-toes', 'level-heels', 'toes-sink',
+                         'bounce-on', 'bounce-cm', 'bounce-how', 'level-on', 'level-deg', 'level-ease', 'level-gap'];
+  const hist = { undo: [], redo: [], last: null, timer: null, quietUntil: 0 };
+  function snapshot() {
+    const hand = JSON.parse(JSON.stringify(V.P.limbAdj, (k, v) => (k === 'nudges' && Array.isArray(v) ? v.filter(n => !n.auto) : v)));
+    return {
+      controls: Object.fromEntries(HIST_CONTROLS.map(id => [id, $(id).type === 'checkbox' ? $(id).checked : $(id).value])),
+      floorOff: V.P.floorOff, range: [R.a, R.b], limbAdj: hand, motions: V.P.motions,
+      ops: (S.ops || []).map(o => ({ a: o.a, b: o.b, ms: o.ms })), bridge: V.P.bridge,
+    };
+  }
+  function histRecord() {
+    if (!V.D || performance.now() < hist.quietUntil) return;
+    const cur = JSON.stringify(snapshot());
+    if (hist.last === null) { hist.last = cur; return; }
+    if (cur === hist.last) return;
+    hist.undo.push(hist.last); if (hist.undo.length > 200) hist.undo.shift();
+    hist.redo = []; hist.last = cur; syncHistButtons();
+  }
+  function histSoon() { clearTimeout(hist.timer); hist.timer = setTimeout(histRecord, 450); }
+  function histReset() { hist.undo = []; hist.redo = []; hist.last = null; clearTimeout(hist.timer); syncHistButtons(); setTimeout(histRecord, 600); }
+  for (const ev of ['change', 'pointerup', 'keyup']) document.addEventListener(ev, e => { if (e.isTrusted) histSoon(); }, true);
+  function histRestore(json) {
+    const st = JSON.parse(json);
+    hist.quietUntil = performance.now() + 1500;   // what the restore itself sets off is not a new step
+    const sameOps = JSON.stringify((S.ops || []).map(o => ({ a: o.a, b: o.b, ms: o.ms }))) === JSON.stringify(st.ops);
+    if (!sameOps && S.baseD) {   // applied bridges differ: rebuild the clip from the original and those bridges
+      S.ops = st.ops.map(o => ({ ...o })); V.load(structuredClone(S.baseD)); let D = V.D;
+      for (const op of S.ops) { D = bakeOne(D, op); V.load(D); }
+      show(D, true);
+    }
+    for (const id of HIST_CONTROLS) {
+      const el = $(id), v = st.controls[id]; if (v === undefined) continue;
+      if (el.type === 'checkbox') { if (el.checked !== v) { el.checked = v; el.dispatchEvent(new Event('change')); } }
+      else if (el.value !== v) { el.value = v; el.dispatchEvent(new Event('input')); el.dispatchEvent(new Event('change')); }
+    }
+    V.P.floorOff = st.floorOff; V.P.limbAdj = st.limbAdj; V.P.motions = st.motions; V.P.bridge = st.bridge;
+    R.a = st.range[0]; R.b = st.range[1];
+    updateRange(); syncFloor(); syncHere(); renderMotions(); renderLimbList(); renderSeam();
+    if (V.P.selected) { selectLimb(V.P.limbAdj[V.P.selected] || V.limbs.includes(V.P.selected) ? V.P.selected : null); if (V.P.selected && panelTab === 'key') showMoment(); }
+    drawTicks(); resetWorst(); if (plantOn()) computePlant(); scheduleVerdict(); scheduleLevel();
+    hist.last = json; syncHistButtons();
+  }
+  function histUndo() { histRecord(); if (!hist.undo.length) return; const prev = hist.undo.pop(); hist.redo.push(hist.last); histRestore(prev); status('Undone.'); }
+  function histRedo() { if (!hist.redo.length) return; const next = hist.redo.pop(); hist.undo.push(hist.last); histRestore(next); status('Redone.'); }
+  function syncHistButtons() {
+    $('h-undo').disabled = !hist.undo.length; $('h-redo').disabled = !hist.redo.length;
+    $('h-undo').title = 'undo (Ctrl+Z)' + (hist.undo.length ? ` — ${hist.undo.length} step${hist.undo.length === 1 ? '' : 's'}` : '');
+    $('h-redo').title = 'redo (Ctrl+Shift+Z)' + (hist.redo.length ? ` — ${hist.redo.length} step${hist.redo.length === 1 ? '' : 's'}` : '');
+  }
+  $('h-undo').addEventListener('click', histUndo); $('h-redo').addEventListener('click', histRedo);
+  window.addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+    if (e.target && (e.target.type === 'text' || e.target.tagName === 'TEXTAREA')) return;   // the formula box keeps its own undo
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) { e.preventDefault(); histUndo(); }
+    else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); histRedo(); }
+  });
 
   // ------------------------------------------------------------------ start
   const embedded = JSON.parse($('data').textContent || 'null');

@@ -198,3 +198,41 @@ def test_shift_drag_selects_and_shift_click_plays_all(app):
 def test_turn_180_turns_the_view_and_the_gizmo(app):
     app.page.click("#turn-btn"); app.page.wait_for_timeout(200)
     assert app.js("limboDebug.V.P.turn") is True
+
+
+# ---------------------------------------------------------------- history: undo and redo across the layers
+
+def test_undo_and_redo_step_back_through_every_kind_of_edit(app):
+    p = app.page
+    hist = lambda: app.js("limboDebug.hist()")
+    p.wait_for_timeout(800)
+    # 1. the fit: Lift 3 cm
+    p.evaluate("(() => { const e = document.getElementById('lift'); e.value = '0.03'; e.dispatchEvent(new Event('input')); })()")
+    p.locator("#lift").dispatch_event("change"); p.mouse.click(5, 5); p.wait_for_timeout(700)
+    # 2. Set floor: snapping on (a trusted click)
+    app.tool("floor"); p.check("#snap-on"); p.wait_for_timeout(900)
+    # 3. Motion: a wave on the head
+    app.tool("mot"); p.select_option("#m-joint", "head"); p.select_option("#m-span", "all"); p.click("#m-add"); p.wait_for_timeout(900)
+    assert hist()["undo"] >= 3, hist()
+    assert app.js("limboDebug.V.P.motions.length") == 1
+    p.mouse.click(700, 400) if False else None
+    p.keyboard.press("Control+z"); p.wait_for_timeout(600)
+    assert app.js("limboDebug.V.P.motions.length") == 0 and p.is_checked("#snap-on")
+    p.keyboard.press("Control+z"); p.wait_for_timeout(900)
+    assert not p.is_checked("#snap-on") and abs(app.js("limboDebug.V.P.lift") - 0.03) < 1e-6
+    p.keyboard.press("Control+z"); p.wait_for_timeout(600)
+    assert abs(app.js("limboDebug.V.P.lift")) < 1e-6
+    p.keyboard.press("Control+Shift+z"); p.wait_for_timeout(600)
+    p.keyboard.press("Control+Shift+z"); p.wait_for_timeout(900)
+    p.keyboard.press("Control+Shift+z"); p.wait_for_timeout(600)
+    assert app.js("limboDebug.V.P.motions.length") == 1 and p.is_checked("#snap-on") and abs(app.js("limboDebug.V.P.lift") - 0.03) < 1e-6
+
+
+def test_undo_takes_back_an_applied_bridge(app):
+    p = app.page; p.wait_for_timeout(800)
+    app.tool("seam")
+    p.locator("#sp-fix button", has_text="preview").first.click(); p.wait_for_timeout(500)
+    p.locator("#sp-fix button", has_text="apply").first.click(); p.wait_for_timeout(3500)
+    assert app.js("Math.round(limboDebug.V.duration * 1000)") > 2100
+    p.click("#h-undo"); p.wait_for_timeout(3000)
+    assert app.js("Math.round(limboDebug.V.duration * 1000)") == 2100

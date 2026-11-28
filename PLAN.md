@@ -296,7 +296,8 @@ model, which makes it a good in-world calibration case for the floor reference
 
 ## Roadmap (2026-11-28, agreed order pending)
 
-1. Code health, before anything big. app/app.js is one 2,600-line closure where parts
+1. Code health, before anything big. (Done so far: a browser test suite, tools/check.sh;
+   one history with undo and redo for every edit.) app/app.js is one 2,600-line closure where parts
    reach into each other (floor, corrections, motions, bridges, windows), so a change in
    one place has broken another several times. Split it into modules with small, named
    interfaces (viewer, timeline and key lane, windows and tools, floor and foot fixes,
@@ -311,6 +312,11 @@ model, which makes it a good in-world calibration case for the floor reference
    empty clip with keys every N ms (then build motion with Motion); right-click menus on
    joints and on the timeline. Giving a joint the sequence leaves alone (spine0) a key
    gives it a track, which covers "animate unmoved joints".
+2b. A sleek interface (after 1, alongside 2): tools as small icons by default with an
+   "expand" button that shows their names; tooltips that say what a tool does (maybe a small
+   picture and a help link); related tools grouped (the key tools); the left sidebar
+   (avatar, animation, fit, save) collapsible; Skip to able to find any joint by name
+   (search), with favourites (toes and ankles by default).
 3. Motion: turn the walking path too (walk in a circle); a live preview of the formula
    while typing (sampled at a fixed number of points, so long clips stay quick).
 4. Second Life .anim: once the four test uploads (~/Hämtningar/limbo-anim-tests) show the
