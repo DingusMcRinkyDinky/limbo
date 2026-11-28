@@ -447,7 +447,7 @@
     function pickGizmo(clientX, clientY) {   // 'left' / 'up' / 'fwd' label under the pointer, or null
       const g = gizmo.rect; if (!g) return null; const r = renderer.domElement.getBoundingClientRect();
       const lx = clientX - r.left - g.x, ly = clientY - r.top - g.top; if (lx < 0 || ly < 0 || lx > g.S || ly > g.S) return null;
-      let best = null, bd = 28;
+      let best = null, bd = 40;
       for (const e of gizmo.ends) { const v = e.pos.clone().project(gizmo.cam), px = (v.x + 1) / 2 * g.S, py = (1 - v.y) / 2 * g.S, d = Math.hypot(px - lx, py - ly); if (d < bd) { bd = d; best = e.txt; } }
       return best || 'inside';
     }
@@ -528,14 +528,18 @@
     const srcLowest = () => lowestOf(srcRoot);
     // the direction gizmo in the top-right corner, as in CAD programs: red left (+x), green up (+y), blue forward (+z)
     const gizmo = (() => {
-      const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1.6, 1.6, 1.6, -1.6, 0.1, 10);
+      const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1.7, 1.7, 1.7, -1.7, 0.1, 10);
       const label = (txt, col) => { const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
         g.font = '700 46px sans-serif'; g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 64, 34);
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false })); sp.scale.set(1.1, 0.55, 1); return sp; };
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false })); sp.scale.set(0.95, 0.48, 1); return sp; };
       const ends = [];
+      sc.add(new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), new THREE.MeshBasicMaterial({ color: 0xd8dde6 })));
       for (const [dir, col, hex, txt] of [[[1, 0, 0], '#ef6b6b', 0xef6b6b, 'left'], [[0, 1, 0], '#6fcf73', 0x6fcf73, 'up'], [[0, 0, 1], '#6aa8ff', 0x6aa8ff, 'fwd']]) {
-        const v = new THREE.Vector3(...dir);
-        sc.add(new THREE.ArrowHelper(v, new THREE.Vector3(), 1, hex, 0.28, 0.16));
+        const v = new THREE.Vector3(...dir), mat = new THREE.MeshBasicMaterial({ color: hex });
+        const arm = new THREE.Group(); arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v);   // solid shaft and arrow head along the axis
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.72, 12), mat); shaft.position.y = 0.36;
+        const head = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.3, 16), mat); head.position.y = 0.87;
+        arm.add(shaft, head); sc.add(arm);
         const l = label(txt, col); l.position.copy(v.clone().multiplyScalar(1.3)); sc.add(l); ends.push({ txt, pos: l.position.clone() });
       }
       return { sc, cam, ends, rect: null };
@@ -543,7 +547,10 @@
     function render() {
       drawJoints(); if (P.showJoints || P.jointsOnly) { awRoot && awRoot.updateMatrixWorld(true); sizeJointDots(); }
       renderer.render(scene, camera);
-      const W = renderer.domElement.clientWidth, H = renderer.domElement.clientHeight, S = 150, x = W - S - 14, y = H - S - 4;   // top-right corner, the view buttons below it
+      const W = renderer.domElement.clientWidth, H = renderer.domElement.clientHeight, S = 300;   // top-right, centred over the "top" view button
+      const cr = renderer.domElement.getBoundingClientRect(), tb = document.querySelector('#views button[data-view=top]');
+      const cx = tb ? tb.getBoundingClientRect().left + tb.offsetWidth / 2 - cr.left : W - S / 2 - 14;
+      const x = Math.round(cx - S / 2), y = H - S;   // the square may overhang the edge; the arrows stay inside
       gizmo.rect = { x, top: H - y - S, S };
       gizmo.cam.position.copy(camera.position).sub(orbit.target).normalize().multiplyScalar(4); gizmo.cam.up.copy(camera.up); gizmo.cam.lookAt(0, 0, 0);
       renderer.autoClear = false; renderer.setScissorTest(true); renderer.setScissor(x, y, S, S); renderer.setViewport(x, y, S, S);
