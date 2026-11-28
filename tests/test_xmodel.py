@@ -252,3 +252,11 @@ def test_skinned_mesh_hung_on_a_turned_node():
             for v, _w in b.weights[:10]:
                 a = mat_point(wm, mesh.positions[v]); c = mat_point(mat_mul(bw, b.offset), mesh.positions[v])
                 assert max(abs(a[i] - c[i]) for i in range(3)) < 1e-6
+
+
+def test_skinned_models_keep_their_normals():
+    """The author's normals (smooth across mesh seams) are read from assbin and DirectX .x."""
+    from limbo.avatar import load_avatar
+    for name in ("sile_femaletourist.zip", "ocm_shadowgirl1.zip"):
+        m = load_avatar(BUNDLED / name).model
+        assert all(len(x.normals) == len(x.positions) for x in m.meshes), name

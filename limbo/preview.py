@@ -144,6 +144,14 @@ def _skinned_json(model, max_measure_points: int = 4000) -> dict:
         col = model.colors[mesh.material] if mesh.material < len(model.colors) else (0.8, 0.8, 0.8)
         skins.append({"positions": pos, "indices": tri, "color": [round(c, 3) for c in col],
                       "bones": bone_nodes, "skinIndex": idx, "skinWeight": wts, "rigid": not mesh.bones})
+        if len(mesh.normals) == len(mesh.positions):   # the author's normals, turned like the vertices (smooth across seams)
+            import math as _m
+            nn = []
+            for n in mesh.normals:
+                x = wm[0] * n[0] + wm[1] * n[1] + wm[2] * n[2]; y = wm[4] * n[0] + wm[5] * n[1] + wm[6] * n[2]; z = wm[8] * n[0] + wm[9] * n[1] + wm[10] * n[2]
+                ln = _m.sqrt(x * x + y * y + z * z) or 1.0
+                nn.extend((round(x / ln, 4), round(y / ln, 4), round(z / ln, 4)))
+            skins[-1]["normals"] = nn
         tex = model.textures[mesh.material] if mesh.material < len(model.textures) else ("", "")
         if mesh.uvs and tex[0]:   # an image on this part: its texture coordinates (DirectX: v down from the top)
             skins[-1].update(texture=tex[0], opacity=tex[1], uvs=[round(c, 5) for uv in mesh.uvs for c in uv])

@@ -418,10 +418,13 @@
           let mesh;
           if (sk.rigid) {
             const holder = byId[sk.holder] || sg, inv = new THREE.Matrix4().copy(holder.matrixWorld).invert().multiply(sg.matrixWorld);
-            geom.applyMatrix4(inv); geom.computeVertexNormals(); mesh = new THREE.Mesh(geom, mat); holder.add(mesh);
+            if (sk.normals && sk.normals.length === sk.positions.length) geom.setAttribute('normal', new THREE.Float32BufferAttribute(sk.normals, 3));
+            geom.applyMatrix4(inv); if (!geom.getAttribute('normal')) geom.computeVertexNormals(); mesh = new THREE.Mesh(geom, mat); holder.add(mesh);
           } else {
             geom.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(sk.skinIndex, 4)); geom.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sk.skinWeight, 4));
-            geom.computeVertexNormals(); mat.skinning = true;
+            if (sk.normals && sk.normals.length === sk.positions.length) geom.setAttribute('normal', new THREE.Float32BufferAttribute(sk.normals, 3));   // the author's normals
+            else geom.computeVertexNormals();
+            mat.skinning = true;
             mesh = new THREE.SkinnedMesh(geom, mat); sg.add(mesh); mesh.updateMatrixWorld(true);
             mesh.bind(new THREE.Skeleton(sk.bones.map(i => byId[i])), mesh.matrixWorld);
           }

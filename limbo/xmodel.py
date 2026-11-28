@@ -91,6 +91,7 @@ class SkinMesh:
     material: int = 0
     name: str = ""
     uvs: list = field(default_factory=list)   # [(u, v)] per vertex, DirectX convention (v down from the image top)
+    normals: list = field(default_factory=list)   # [(x, y, z)] per vertex as the file gives them (smooth across seams)
 
 
 @dataclass
@@ -271,8 +272,10 @@ def _read_mesh(r: _R) -> SkinMesh:
     if flags & 0x1:
         vals = r.take(f"{3 * n_verts}f")
         positions = [(vals[i], vals[i + 1], vals[i + 2]) for i in range(0, len(vals), 3)]
+    normals = []
     if flags & 0x2:
-        r.p += 12 * n_verts                       # normals
+        vals = r.take(f"{3 * n_verts}f")            # the author's normals
+        normals = [(vals[i], vals[i + 1], vals[i + 2]) for i in range(0, len(vals), 3)]
     if flags & 0x4:
         r.p += 24 * n_verts                       # tangents and bitangents
     for n in range(8):
@@ -303,7 +306,7 @@ def _read_mesh(r: _R) -> SkinMesh:
         w = r.take(f"{2 * n_w}I")
         weights = [(w[i], struct.unpack("<f", struct.pack("<I", w[i + 1]))[0]) for i in range(0, len(w), 2)]
         bones.append(SkinBone(node=bname, offset=off, weights=weights))
-    return SkinMesh(positions=positions, faces=faces, bones=bones, material=material, uvs=uvs)
+    return SkinMesh(positions=positions, faces=faces, bones=bones, material=material, uvs=uvs, normals=normals)
 
 
 def _read_material(r: _R) -> tuple:
@@ -549,7 +552,7 @@ class _XParser:
         for _ in range(nf):
             k = int(self.num())
             faces.append([int(self.num()) for _ in range(k)])
-        bones, face_mats, mats, uvs = [], [], [], []
+        bones, face_mats, mats, uvs, vnormals = [], [], [], [], []
         while True:
             k, v = self.peek()
             if k == "}":
@@ -593,9 +596,23 @@ class _XParser:
                 nuv = int(self.num())
                 uvs = [(self.num(), self.num()) for _ in range(nuv)]
                 self.expect("}")
+            elif kind == "MeshNormals":
+                nn = int(self.num())
+                nrm = [(self.num(), self.num(), self.num()) for _ in range(nn)]
+                nfn = int(self.num())
+                vnormals = [None] * nv
+                for fi in range(nfn):
+                    k = int(self.num())
+                    idx = [int(self.num()) for _ in range(k)]
+                    if fi < len(faces):
+                        for vi, ni in zip(faces[fi], idx):
+                            if 0 <= vi < nv and 0 <= ni < nn and vnormals[vi] is None:
+                                vnormals[vi] = nrm[ni]
+                self.expect("}")
+                vnormals = vnormals if all(x is not None for x in vnormals) else []
             else:
                 self.skip_block()
-        return [positions, faces, bones, face_mats, mats, uvs]
+        return [positions, faces, bones, face_mats, mats, uvs, vnormals]
 
     def material(self):
         rgba = [self.num() for _ in range(4)]
@@ -660,7 +677,7 @@ def _x_to_model(px: _XParser, name: str) -> SkinnedModel:
     textures: list = []
 
     def add_meshes(raw_list, node_idx):
-        for positions, faces, bones, face_mats, mats, uvs in raw_list:
+        for positions, faces, bones, face_mats, mats, uvs, vnormals in raw_list:
             base = len(colors)
             mats = mats or [((0.8, 0.8, 0.8), ("", ""))]
             colors.extend(m[0] for m in mats)
@@ -673,7 +690,8 @@ def _x_to_model(px: _XParser, name: str) -> SkinnedModel:
             for mat, fl in sorted(groups.items()):
                 sm = SkinMesh(positions=[(x, y, -z) for x, y, z in positions], faces=fl,
                               bones=[SkinBone(node=b, offset=mirror_z(transpose(m)), weights=w) for b, w, m in bones],
-                              material=base + (mat if mat < len(mats) else 0), uvs=list(uvs) if len(uvs) == len(positions) else [])
+                              material=base + (mat if mat < len(mats) else 0), uvs=list(uvs) if len(uvs) == len(positions) else [],
+                              normals=[(x, y, -z) for x, y, z in vnormals] if len(vnormals) == len(positions) else [])
                 nodes[node_idx].meshes.append(len(meshes))
                 meshes.append(sm)
 
@@ -691,6 +709,7 @@ def _x_to_model(px: _XParser, name: str) -> SkinnedModel:
             n.matrix = mirror_z(n.matrix)
         for mesh in model.meshes:
             mesh.positions = [(x, y, -z) for x, y, z in mesh.positions]
+            mesh.normals = [(x, y, -z) for x, y, z in mesh.normals]
             mesh.faces = [list(reversed(f)) for f in mesh.faces]
             for b in mesh.bones:
                 b.offset = mirror_z(b.offset)
