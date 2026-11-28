@@ -328,7 +328,7 @@
       // joint dots (clickable) and the lines between them; drawn on top of the surface
       jointMarks = []; jointParent = {};
       sceneUpdateWorld();
-      const hgt = (D.avatar && D.avatar.height_m) || 1.76, rWorld = Math.max(0.006, hgt * 0.011);
+      const hgt = (D.avatar && D.avatar.height_m) || 1.76, rWorld = Math.max(0.008, hgt * 0.0145);
       skelRoot = new THREE.Group(); skelRoot.userData.noMeasure = true; scene.add(skelRoot);
       { const box = new THREE.Box3().setFromObject(awRoot), wdt = box.max.x - box.min.x, dep = box.max.z - box.min.z, hgt2 = box.max.y - box.min.y;
         P.skelAuto = { place: wdt > 0.7 * hgt2 ? 'behind' : 'beside',   // a wide T-pose: behind it
@@ -437,7 +437,7 @@
     function centerX() { const [l, r] = figuresX(); return (l + r) / 2; }
     // world size of one screen pixel at a point (perspective camera)
     const pxWorld = (p) => 2 * camera.position.distanceTo(p) * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, renderer.domElement.clientHeight);
-    const DOT_PX = 6;   // full size at the normal viewing distance (about 12 px across); zooming in they stop growing at that
+    const DOT_PX = 8;   // full size at the normal viewing distance (about 16 px across); zooming in they stop growing at that
     function sizeJointDots() {
       const v = new THREE.Vector3();
       for (const m of jointMarks) { m.getWorldPosition(v); const r = Math.min(m.userData.rMax, DOT_PX * pxWorld(v)); m.userData.r = r; m.scale.setScalar(r); m.userData.axes.scale.setScalar(r * 3.2);
@@ -1112,7 +1112,7 @@
     el.append('Adjusted:');
     for (const [c, a] of items) { const b = document.createElement('button'); b.textContent = c; b.title = describe({ ...a, _c: c }); if (c === V.P.selected) b.className = 'on'; b.onclick = () => selectLimb(c); el.append(b); }
   }
-  window.addEventListener('limbo-pick', e => selectLimb(e.detail));
+  window.addEventListener('limbo-pick', e => selectLimb(e.detail === V.P.selected ? null : e.detail));   // clicking the selected joint again deselects it
   let panelTab = 'global';
   function setTab(tab) {
     panelTab = tab; const lp = $('limb-panel');
