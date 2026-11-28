@@ -4,7 +4,7 @@
   const { $, num, onEdit, edited, status, store, KEY_PREFIX } = limbo.Core;
   const { S, R, rangeEnd } = limbo.State;
   const { V } = limbo.Viewer;
-  const { Picker, Tools } = limbo;   // the other parts this one uses
+  const { Ask, Picker, Tools } = limbo;   // the other parts this one uses
 
   // ---- Motion: add a rotation or offset to a joint, as a formula over a stretch of time ----
   // the shape choices write the formula; typing in the formula makes it 'custom'
@@ -43,7 +43,10 @@
     title: 'Which shape', placeholder: 'Search shapes and formulas…', sections: ['Your formulas', 'Built in'], favKey: KEY_PREFIX + 'motion-shape-favs', favDefault: [],
     rows: () => [
       ...mine.map(f => ({ id: 'user:' + f.name, name: f.name, tag: f.expr, section: 'Your formulas',
-        remove: () => { mine = mine.filter(x => x !== f); saveMine(); if (shape === 'user:' + f.name) shape = 'custom'; renderShape(); status('Removed "' + f.name + '" from your formulas.'); } })),
+        remove: async () => {
+          const sure = await Ask.confirm({ title: 'Remove "' + f.name + '"?', text: 'The formula ' + f.expr + ' leaves your formulas. Motions already added with it keep it.', ok: 'Remove', danger: true });
+          if (!sure) return;
+          mine = mine.filter(x => x !== f); saveMine(); if (shape === 'user:' + f.name) shape = 'custom'; renderShape(); status('Removed "' + f.name + '" from your formulas.'); } })),
       ...Object.keys(SHAPES).map(k => ({ id: k, name: SHAPE_NAMES[k], tag: SHAPES[k]('A', 'N'), section: 'Built in' })),
     ],
     value: () => shape, pick: (id) => { shape = id; syncMotionForm(true); }, changed: () => renderShape(),

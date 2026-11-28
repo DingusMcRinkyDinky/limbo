@@ -164,6 +164,13 @@ def test_motion_preview_shapes_and_formula_words(app):
     assert p.inner_text("#pick-list .pick-head >> nth=0") == "Your formulas"
     p.fill("#pick-search", "slow turn"); p.keyboard.press("Enter")
     assert p.input_value("#m-expr") == "5*u"
+    # removing it asks first: cancel keeps it, Remove removes it
+    p.click("#m-shape"); p.click("#pick-list .pick-row:has-text('slow turn') button[title=remove]")
+    assert p.is_visible("#ask") and "slow turn" in p.inner_text("#ask-title")
+    p.keyboard.press("Escape"); assert not p.is_visible("#ask") and "slow turn" in p.inner_text("#pick-list")
+    p.click("#pick-list .pick-row:has-text('slow turn') button[title=remove]"); p.click("#ask-yes"); p.wait_for_timeout(100)
+    assert "slow turn" not in p.inner_text("#pick-list") and p.is_visible("#pick-pop")
+    p.keyboard.press("Escape")
     # insert a word where the cursor is; a function puts the cursor inside its brackets
     p.fill("#m-expr", "5*"); p.focus("#m-expr"); p.keyboard.press("End")
     p.click("#m-insert"); p.fill("#pick-search", "sin"); p.keyboard.press("Enter"); p.keyboard.type("u")

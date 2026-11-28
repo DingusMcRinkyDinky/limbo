@@ -1,4 +1,5 @@
 core.js
+ask.js
 splash.js
 py.js
 state.js

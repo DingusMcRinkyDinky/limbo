@@ -36,6 +36,7 @@ function and puts what it offers on the shared `limbo` object.
 | File | What it is |
 |---|---|
 | core.js | elements, messages over the view (status), number formatting, browser storage |
+| ask.js | the confirmation window: `Ask.confirm({ title, text, ok, cancel, danger })` resolves true or false; use it before removing something the user made |
 | splash.js | the start-up splash |
 | py.js | Python in the page (Pyodide) and the limbo package |
 | state.js | what is loaded (`S`) and the part that plays (`R`) |

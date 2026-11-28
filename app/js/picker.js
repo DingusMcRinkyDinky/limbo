@@ -35,7 +35,7 @@
         const row = el('div', { className: 'pick-row' }, b, star);
         if (r.remove) {   // one of your own: it can be removed
           const x = el('button', { className: 'pick-star', textContent: '×', title: 'remove' }); x.setAttribute('aria-label', 'Remove ' + r.name);
-          x.addEventListener('click', () => { r.remove(); render(); }); row.append(x);
+          x.addEventListener('click', async () => { await r.remove(); if (cur) { render(); search.focus(); } }); row.append(x);   // remove() may ask first
         }
         list.append(row);
       }
@@ -73,7 +73,7 @@
     }
     if (e.key === 'Escape') { e.preventDefault(); close(true); }
   });
-  document.addEventListener('pointerdown', e => { if (!pop.hidden && !e.target.closest('#pick-pop') && !(anchor && anchor.contains(e.target))) close(false); }, true);
+  document.addEventListener('pointerdown', e => { if (!pop.hidden && !e.target.closest('#pick-pop, #ask') && !(anchor && anchor.contains(e.target))) close(false); }, true);
 
   function make(cfg) {
     const saved = store.get(cfg.favKey);

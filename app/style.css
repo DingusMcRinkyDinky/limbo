@@ -350,10 +350,8 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 #here-hint { display: inline-block; min-width: 29ch; font-variant-numeric: tabular-nums; }   /* a fixed slot: the window does not hop as the numbers change */
 /* the Actions window */
 #g-act { width: min(560px, calc(100% - 28px)); }
-#g-act .act-list { margin: 0 10px 0 19px; font-size: 12px; }   /* lined up with the sentences' text */
-#g-act .act-list:not(:empty) { margin-bottom: 6px; }
 /* the Motion window */
-#g-mot { width: min(620px, calc(100% - 28px)); }
+#g-mot { width: min(880px, calc(100% - 28px)); }
 #g-mot.changing { box-shadow: 0 6px 24px rgba(0,0,0,.35), inset 3px 0 0 var(--aw); border-color: rgba(242,177,52,.5); }
 #g-mot .m-name { width: 10em; padding: 2px 8px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); color: var(--fg); }
 #g-mot .m-preview { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; color: var(--muted); }
@@ -362,6 +360,7 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 #g-mot #m-amt, #g-mot #m-reps { width: 4.2em; }
 #g-mot #m-err { color: #ffb0b0; }
 #g-mot .act-list { margin: 0 10px 0 19px; font-size: 12px; }
+#g-mot .act-list:not(:empty) { margin-bottom: 12px; }   /* the room under the Add line when there is no list */
 #g-mot .m-row { display: flex; align-items: center; gap: 4px; padding: 2px 0; color: var(--muted); }
 #g-mot .m-row.on span { color: var(--aw); }
 /* the settings window */
@@ -485,3 +484,12 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 #pick-list .pick-star { background: none; border: 0; padding: 3px 7px; color: var(--muted); font-size: 15px; }
 #pick-list .pick-star[aria-pressed="true"] { color: var(--aw); }
 #g-skip { width: min(560px, calc(100% - 28px)); }
+
+/* the confirmation window (Ask.confirm): over everything, the rest dimmed */
+#ask { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; background: rgba(10,14,22,.55); }
+#ask[hidden] { display: none; }
+.ask-box { width: min(380px, calc(100vw - 32px)); padding: 16px 18px 14px; background: var(--panel); border: 1px solid #3a475c; border-radius: 10px; box-shadow: 0 16px 40px rgba(0,0,0,.55); }
+.ask-box b { display: block; font-size: 15px; font-weight: 600; margin-bottom: 6px; overflow-wrap: anywhere; }
+.ask-box p { margin: 0 0 14px; color: var(--muted); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.ask-btns { display: flex; justify-content: flex-end; gap: 8px; }
+#ask-yes.danger { background: var(--bad); border-color: var(--bad); color: #1b0a0a; }
