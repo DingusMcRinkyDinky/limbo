@@ -107,7 +107,7 @@
       const w = await Py.python(); await ensureAvatar();
       const D = Py.toJs(w.show_avatar(S.avatarId || null));
       Clip.show(D); $('save').disabled = true; $('fit-live').hidden = true; $('fit-convert').hidden = true; $('step-fit').classList.remove('done');
-      Playback.playing = false; Playback.t = 0; $('transport').hidden = true; $('captions').hidden = true; $('floorbar').hidden = true;
+      Playback.pause(); Playback.setTime(0); $('transport').hidden = true; $('captions').hidden = true; $('floorbar').hidden = true;
       $('cap-aw').textContent = (($('avatar-select').selectedOptions[0] || {}).textContent || 'stick figure') + ', standing still';
       status('');
     } catch (e) { status(Py.pyErr(e), true); }

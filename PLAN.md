@@ -298,8 +298,8 @@ model, which makes it a good in-world calibration case for the floor reference
 
 1. Code health, before anything big. (Done so far: a browser test suite, tools/check.sh;
    one history with undo and redo for every edit; app.js split into 22 parts in app/js,
-   docs/CODE.md, tools/parts.js. Next: remove the 25 places where one part changes another's
-   variables, then the after-an-edit fan-out as events.) app/app.js is one 2,600-line closure where parts
+   docs/CODE.md, tools/parts.js. No part changes another's variables any more (checked by
+   tools/check.sh). Next: the after-an-edit fan-out as events.) app/app.js is one 2,600-line closure where parts
    reach into each other (floor, corrections, motions, bridges, windows), so a change in
    one place has broken another several times. Split it into modules with small, named
    interfaces (viewer, timeline and key lane, windows and tools, floor and foot fixes,

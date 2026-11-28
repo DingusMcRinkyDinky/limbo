@@ -72,9 +72,9 @@
     }
     V.load(D); V.restSoleOffsets(); Library.syncTextureLine();
     const hasLimbs = D.seq && D.seq.limbs.length > 0;
-    $('transport').hidden = !hasLimbs; $('captions').hidden = !hasLimbs; $('floorbar').hidden = !hasLimbs; $('tools').hidden = !hasLimbs; Windows.syncTools(); Floor.lastShownMs = -1;
+    $('transport').hidden = !hasLimbs; $('captions').hidden = !hasLimbs; $('floorbar').hidden = !hasLimbs; $('tools').hidden = !hasLimbs; Windows.syncTools();
     const sameClip = S.shownSource && S.source && S.shownSource === S.source.id;   // only the avatar changed
-    if (hasLimbs && !sameClip) { Playback.playing = true; $('play').textContent = 'Pause'; }
+    if (hasLimbs && !sameClip) Playback.play();
     $('empty').classList.add('hidden');
     $('fit-live').hidden = false;
     // the slider spans half to one and a half times the avatar's own height, so a cat or a giant starts at x1.00
@@ -86,9 +86,7 @@
       $('bob').dispatchEvent(new Event('input')); $('lift').dispatchEvent(new Event('input')); V.P.floorOff = keepOff; Floor.syncFloor(); Floor.syncHere();
     } else {
       $('bob').value = '1'; $('bobv').textContent = 'x1.00'; $('lift').value = '0'; $('liftv').textContent = '+0.000 m';
-      $('mode').value = 'joint'; $('snap-on').checked = false; $('mode').disabled = false; $('here-line').classList.remove('off'); Floor.wasAuto = false; $('auto-sentence').hidden = true; $('level-line').hidden = true; $('bounce-line').hidden = true; $('toes-line').hidden = true; $('g-floor').classList.remove('wide'); $('level-note').textContent = '';
-      for (const id of ['level-toes', 'level-heels', 'bounce-on', 'level-on']) $(id).checked = false;
-      Floor.syncFloor(); Floor.syncHere();
+      Floor.resetForNewClip();
     }
     $('notes').textContent = (D.notes || []).join('\n');
     $('cap-sl').textContent = V.hasSource ? 'Second Life source' : '';
@@ -108,10 +106,10 @@
     S.shownSource = S.source ? S.source.id : null;
     if (!sameClip) {
       setTimeout(() => V.setView('reset'), 0);
-      V.P.limbAdj = {}; V.P.motions = []; Motions.motionEdit = null; Motions.renderMotions(); $('m-note').textContent = ''; $('fitwalk-note').textContent = ''; V.P.bridge = null; Seam.stopSeamModes(); Limbs.selectLimb(null); Windows.setOriginal(null);
-      Playback.t = 0; Timeline.resetRange(); Hist.histReset();   // a new animation: a fresh history
+      V.P.limbAdj = {}; Motions.reset(); $('fitwalk-note').textContent = ''; V.P.bridge = null; Seam.stopSeamModes(); Limbs.selectLimb(null); Windows.setOriginal(null);
+      Playback.setTime(0); Timeline.resetRange(); Hist.histReset();   // a new animation: a fresh history
     } else if (fromBake) {
-      const sel = V.P.selected; V.P.bridge = null; Playback.t = 0; Timeline.resetRange(); Limbs.selectLimb(sel && V.limbs.includes(sel) ? sel : null);
+      const sel = V.P.selected; V.P.bridge = null; Playback.setTime(0); Timeline.resetRange(); Limbs.selectLimb(sel && V.limbs.includes(sel) ? sel : null);
       Motions.renderMotions(); Motions.motionJoints();
     } else {
       const keepA = R.a, keepB = R.b, sel = V.P.selected; Timeline.resetRange();

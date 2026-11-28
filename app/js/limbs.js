@@ -76,7 +76,7 @@
     if (to !== orig) a.retimes.push({ orig, to });
     if (isNeutral(a)) delete V.P.limbAdj[c]; else V.P.limbAdj[c] = a;
     if (V.P.selected === c) $('lp-kt').value = to;
-    renderLimbList(); V.drawJoints(); Timeline.drawTicks(); Floor.resetWorst(); Floor.justSet = false; Seam.renderSeam();
+    renderLimbList(); V.drawJoints(); Timeline.drawTicks(); Floor.poseChanged(); Seam.renderSeam();
     if (Floor.plantOn()) Floor.computePlant(); Floor.scheduleVerdict(); Floor.scheduleHint();
   }
   function showMoment() {
@@ -141,7 +141,7 @@
     install();
     if (light) return;
     $('lp-undo').hidden = true;
-    renderLimbList(); V.drawJoints(); Timeline.drawTicks(); Floor.resetWorst(); Floor.justSet = false;
+    renderLimbList(); V.drawJoints(); Timeline.drawTicks(); Floor.poseChanged();
     if (Floor.plantOn()) Floor.computePlant(); Floor.scheduleVerdict(); Floor.scheduleHint();
     const n = nudgeHere(V.P.limbAdj[c]); $('lp-ndel').hidden = !n; $('lp-ncorr').textContent = n ? 'correction here: ' + corrText(n) : 'no correction here';
     renderNudges(); V.update(Playback.t); Feet.scheduleLevel();
@@ -188,7 +188,7 @@
     const a = readPanel(), mir = mirrorOf(c), both = mir && V.limbs.includes(mir) && $('lp-both').checked;
     if (isNeutral(a)) delete V.P.limbAdj[c]; else V.P.limbAdj[c] = a;
     if (both) { if (isNeutral(a)) delete V.P.limbAdj[mir]; else V.P.limbAdj[mir] = mirrored(a, c, mir); }
-    renderLimbList(); V.drawJoints(); Timeline.drawTicks(); Floor.resetWorst(); Floor.justSet = false; Seam.renderSeam();
+    renderLimbList(); V.drawJoints(); Timeline.drawTicks(); Floor.poseChanged(); Seam.renderSeam();
     if (Floor.plantOn()) Floor.computePlant(); Floor.scheduleVerdict(); Floor.scheduleHint(); $('lp-undo').hidden = true; Feet.scheduleLevel();
   }
   const describe = (a) => {
@@ -258,7 +258,7 @@
     const ks = R.keys.map(x => Math.round(x * 1000)).filter(x => x >= R.a * 1000 - 0.5 && x <= rangeEnd() * 1000 + 0.5); if (!ks.length) return;
     let tgt = dir > 0 ? ks.find(x => x > now + 0.5) : [...ks].reverse().find(x => x < now - 0.5);
     if (tgt == null) tgt = dir > 0 ? ks[0] : ks[ks.length - 1];
-    Timeline.seek(tgt / 1000); Floor.justSet = false; Floor.renderResult();
+    Timeline.seek(tgt / 1000); Floor.timeMovedByHand();
   });
   // reset: only what the open tab shows (Whole clip: the clip-wide changes, the keys keep theirs; This key: this key's
   // correction and move); 'undo' brings back what was there
@@ -316,7 +316,7 @@
   $('lp-fv').addEventListener('input', () => { $('lp-f').value = Math.min(2, Math.max(0, num('lp-fv', 1))); applyPanel(); });
 
   Object.assign(limbo.Limbs, { NEUTRAL, NUDGE_SNAP, applyPanel, describe, isNeutral, keyMode, levelKey, limbKeysMs, moveKey, nearestKey, renderLimbList, selectLimb, showMoment });
-  Object.defineProperties(limbo.Limbs, {   // variables other parts read
-    panelTab: { get: () => panelTab, set: (v) => { panelTab = v; }, enumerable: true },
+  Object.defineProperties(limbo.Limbs, {   // read only
+    panelTab: { get: () => panelTab, enumerable: true },
   });
 })();

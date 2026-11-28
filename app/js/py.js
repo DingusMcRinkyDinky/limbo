@@ -29,7 +29,7 @@
   function pyErr(e) { const m = String(e.message || e); const i = m.lastIndexOf('Error: '); return i >= 0 ? m.slice(i + 7).trim() : m; }
 
   Object.assign(limbo.Py, { pyErr, python, toJs });
-  Object.defineProperties(limbo.Py, {   // variables other parts read
-    pyodide: { get: () => pyodide, set: (v) => { pyodide = v; }, enumerable: true },
+  Object.defineProperties(limbo.Py, {   // read only
+    pyodide: { get: () => pyodide, enumerable: true },
   });
 })();

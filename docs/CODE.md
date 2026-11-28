@@ -13,7 +13,8 @@ function and puts what it offers on the shared `limbo` object.
   (Core), `S` and `R` (State), `V` (the viewer).
 - What a part offers is listed at its end: `Object.assign(limbo.Floor, { ... })`.
 - A part does not change another part's variables. It calls a function of that part instead.
-  (The split from the single file left 25 such places; they are being removed.)
+  Variables a part shares are read-only for the others; `tools/check.sh` fails if a part
+  writes into another (`node tools/parts.js --check`).
 - Nothing runs before every part has loaded: Main starts the frame loop and the start-up.
 
 ## The parts

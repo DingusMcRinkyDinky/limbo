@@ -6,7 +6,7 @@
   const { V } = limbo.Viewer;
   const { Playback, Feet, Fitting } = limbo;   // the other parts this one uses
 
-  let worstLow = Infinity, worstHigh = -Infinity, lastLow = Infinity, worstT = 0, bestT = 0, verdictTimer = null, hintTimer = null, hintValue = null, lastShownMs = -1;
+  let worstLow = Infinity, worstHigh = -Infinity, lastLow = Infinity, worstT = 0, bestT = 0, verdictTimer = null, hintTimer = null, hintValue = null;
   // 'here' works on the moment shown (playing or not); the preview beside it follows that moment, live
   function syncHere() { const auto = isAuto(); $('setfloor').disabled = auto; updateHereHint(true); }
   let hintAt = 0, hintT = -1;
@@ -19,6 +19,9 @@
     hint.textContent = Math.abs(ch) < 0.0005 ? 'on the floor here' : 'moves the floor ' + (ch > 0 ? 'up ' : 'down ') + Math.abs(ch * 100).toFixed(1) + ' cm';
   }   // for troubleshooting from the console
   function resetWorst() { worstLow = Infinity; worstHigh = -Infinity; }
+  function noteClearance(c) { if (isFinite(c)) { worstLow = Math.min(worstLow, c); worstHigh = Math.max(worstHigh, c); } }   // each frame: how high the foot is
+  function timeMovedByHand() { justSet = false; renderResult(); }   // the "floor set here" note no longer applies
+  function poseChanged() { resetWorst(); justSet = false; }        // a limb changed: the verdict starts over
   const pillValue = (id) => { const b = document.querySelector('#' + id + ' button[aria-pressed="true"]'); return b ? b.dataset.value : null; };
   function setPill(id, value) { document.querySelectorAll('#' + id + ' button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === value))); }
   const plantOn = () => isAuto();
@@ -139,7 +142,7 @@
     el.className = low < -0.005 ? 'bad' : (low > 0.02 ? 'hover' : 'ok');
     el.querySelectorAll('a.jump').forEach(a => a.addEventListener('click', () => jumpTo(parseFloat(a.dataset.t))));
   }
-  function jumpTo(ts) { Playback.t = ts; Playback.playing = false; $('play').textContent = 'Play'; }
+  function jumpTo(ts) { Playback.setTime(ts); Playback.pause(); }
 
   function scheduleVerdict() { clearTimeout(verdictTimer); verdictTimer = setTimeout(() => { if (plantOn()) computePlant(); sequenceVerdict(); }, 150); }
   function clearanceSpread(factor) {
@@ -205,6 +208,11 @@
   function applyPart() { readWords(); scheduleVerdict(); }
   for (const id of ['s-part', 's-extreme', 's-measure', 'a-part', 'a-measure', 'a-threshold']) $(id).addEventListener('change', () => { if (id === 's-part') applyPart(); else { readWords(); if (id.startsWith('a-')) computePlant(); scheduleVerdict(); } });
   let wasAuto = false;
+  function resetForNewClip() {   // a new animation: Set floor back to measuring the joints, every fix off
+    $('mode').value = 'joint'; $('snap-on').checked = false; $('mode').disabled = false; $('here-line').classList.remove('off'); wasAuto = false; $('auto-sentence').hidden = true; $('level-line').hidden = true; $('bounce-line').hidden = true; $('toes-line').hidden = true; $('g-floor').classList.remove('wide'); $('level-note').textContent = '';
+    for (const id of ['level-toes', 'level-heels', 'bounce-on', 'level-on']) $(id).checked = false;
+    syncFloor(); syncHere();
+  }
   $('mode').addEventListener('change', () => { readWords(); applyAuto(); });
   $('snap-on').addEventListener('change', () => { wasAuto = isAuto(); readWords(); applyAuto(); });
   $('skip').addEventListener('click', () => { readWords(); sequenceVerdict(); jumpTo(V.P.extreme === 'lowest' ? extremes.lowT : extremes.highT); renderResult(); });
@@ -245,13 +253,8 @@
   $('skip').addEventListener('click', () => { justSet = false; });
   for (const id of ['s-part', 's-extreme', 's-measure', 'mode', 'lift']) $(id).addEventListener(id === 'lift' ? 'input' : 'change', () => { justSet = false; });
 
-  Object.assign(limbo.Floor, { applyAuto, computeHint, computePlant, isAuto, plantOn, renderResult, resetWorst, scheduleHint, scheduleVerdict, sequenceVerdict, syncFloor, syncHere, updateHereHint });
-  Object.defineProperties(limbo.Floor, {   // variables other parts read (or change)
-    hintValue: { get: () => hintValue, set: (v) => { hintValue = v; }, enumerable: true },
-    justSet: { get: () => justSet, set: (v) => { justSet = v; }, enumerable: true },
-    lastShownMs: { get: () => lastShownMs, set: (v) => { lastShownMs = v; }, enumerable: true },
-    wasAuto: { get: () => wasAuto, set: (v) => { wasAuto = v; }, enumerable: true },
-    worstHigh: { get: () => worstHigh, set: (v) => { worstHigh = v; }, enumerable: true },
-    worstLow: { get: () => worstLow, set: (v) => { worstLow = v; }, enumerable: true },
+  Object.assign(limbo.Floor, { applyAuto, computeHint, computePlant, isAuto, plantOn, renderResult, resetWorst, noteClearance, timeMovedByHand, poseChanged, resetForNewClip, scheduleHint, scheduleVerdict, sequenceVerdict, syncFloor, syncHere, updateHereHint });
+  Object.defineProperties(limbo.Floor, {   // read only
+    hintValue: { get: () => hintValue, enumerable: true },
   });
 })();

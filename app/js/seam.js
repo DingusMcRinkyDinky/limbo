@@ -43,8 +43,8 @@
   let seamAltTimer = null, seamPlay = null;
   function stopSeamModes() { clearInterval(seamAltTimer); seamAltTimer = null; $('sp-alt').checked = false; seamPlay = null; $('sp-play').setAttribute('aria-pressed', 'false'); }
   function openSeam() { if ($('t-seam').getAttribute('aria-pressed') !== 'true') $('t-seam').click(); }
-  function showSeamEnd(which) { Playback.playing = false; $('play').textContent = 'Play'; seamPlay = null; $('sp-play').setAttribute('aria-pressed', 'false');
-    Playback.t = which === 'end' ? Playback.playEnd() : R.a; }
+  function showSeamEnd(which) { Playback.pause(); seamPlay = null; $('sp-play').setAttribute('aria-pressed', 'false');
+    Playback.setTime(which === 'end' ? Playback.playEnd() : R.a); }
   function renderSeamPanel() {
     const list = $('sp-list'), fix = $('sp-fix'); list.innerHTML = ''; fix.innerHTML = '';
     const br = V.bridgeFor(R.a, rangeEnd());
@@ -82,7 +82,7 @@
   });
   $('sp-play').addEventListener('click', () => {
     const on = !seamPlay; stopSeamModes();
-    if (on) { seamPlay = { p: 0 }; Playback.playing = false; $('play').textContent = 'Play'; $('sp-play').setAttribute('aria-pressed', 'true'); }
+    if (on) { seamPlay = { p: 0 }; Playback.pause(); $('sp-play').setAttribute('aria-pressed', 'true'); }
   });
   function seamPlayTime(dt) {   // the last moments into the first, at the chosen speed, looping
     const win = Math.max(0.02, (parseFloat($('sp-win').value) || 150) / 1000);
@@ -101,7 +101,7 @@
   })();
 
   Object.assign(limbo.Seam, { renderSeam, renderSeamPanel, seamPlayTime, stopSeamModes });
-  Object.defineProperties(limbo.Seam, {   // variables other parts read
-    seamPlay: { get: () => seamPlay, set: (v) => { seamPlay = v; }, enumerable: true },
+  Object.defineProperties(limbo.Seam, {   // read only
+    seamPlay: { get: () => seamPlay, enumerable: true },
   });
 })();

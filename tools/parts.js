@@ -3,11 +3,13 @@
 // and every place where it changes another part's variable (those are the couplings to remove).
 //   npm install          (once: the parser)
 //   node tools/parts.js  [--uses]   (--uses lists every name, not only the counts)
+//   node tools/parts.js --check     (quiet; fails when a part changes another part's variable)
 'use strict';
 const fs = require('fs'), path = require('path'), acorn = require('acorn'), walk = require('acorn-walk');
 const DIR = path.join(__dirname, '..', 'app', 'js');
 const order = fs.readFileSync(path.join(DIR, 'ORDER.txt'), 'utf8').split(/\s+/).filter(Boolean);
-const showUses = process.argv.includes('--uses');
+const showUses = process.argv.includes('--uses'), check = process.argv.includes('--check');
+if (check) console.log = (() => { const out = []; const f = (...a) => out.push(a.join(' ')); f.out = out; return f; })();
 const parts = order.map(f => {
   const src = fs.readFileSync(path.join(DIR, f), 'utf8');
   return { f, name: path.basename(f, '.js'), src, ast: acorn.parse(src, { ecmaVersion: 2022, locations: true }) };
@@ -32,3 +34,7 @@ for (const p of parts) {
   for (const c of changes) console.log(`    ! changes ${c}`);
 }
 console.log(`\n${parts.length} parts; ${total} names used across parts; ${writes} places change another part's variable.`);
+if (check) {
+  const bad = console.log.out.filter(l => l.includes('! changes'));
+  if (bad.length) { process.stderr.write('A part changes another part\'s variable (call a function of that part instead):\n' + bad.join('\n') + '\n'); process.exit(1); }
+}

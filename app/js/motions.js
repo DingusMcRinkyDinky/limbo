@@ -57,6 +57,7 @@
     keep.textContent = `its own time (${Math.round(m.a * 1000)}–${Math.round(m.b * 1000)} ms)`; $('m-span').value = 'keep';
     $('m-add').textContent = 'Update'; $('m-cancel').hidden = false; syncMotionForm(false); renderMotions();
   }
+  function reset() { V.P.motions = []; cancelEdit(); renderMotions(); $('m-note').textContent = ''; }   // a new animation: no motions
   function cancelEdit() { motionEdit = null; $('m-add').textContent = 'Add'; $('m-cancel').hidden = true; const k = $('m-span').querySelector('option[value=keep]'); if (k) k.remove(); renderMotions(); }
   $('m-cancel').addEventListener('click', cancelEdit);
   $('m-add').addEventListener('click', () => {
@@ -71,8 +72,5 @@
   $('mo-undo').addEventListener('click', () => { if (S.motUndo) V.P.motions = S.motUndo; S.motUndo = null; afterMotions(); $('m-note').textContent = 'Last action: brought the motions back.'; });
   $('t-mot').addEventListener('click', () => { motionJoints(); syncMotionForm(true); });
 
-  Object.assign(limbo.Motions, { motionJoints, motionText, renderMotions });
-  Object.defineProperties(limbo.Motions, {   // variables other parts read (or change)
-    motionEdit: { get: () => motionEdit, set: (v) => { motionEdit = v; }, enumerable: true },
-  });
+  Object.assign(limbo.Motions, { motionJoints, motionText, renderMotions, reset });
 })();

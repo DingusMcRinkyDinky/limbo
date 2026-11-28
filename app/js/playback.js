@@ -27,8 +27,7 @@
     if (V.P.selected && !$('limb-panel').hidden) { const key = (playing ? 'p' : 's') + Math.round(t * 1000); if (key !== lastMomentKey) { lastMomentKey = key; Limbs.showMoment(); if (Limbs.panelTab === 'key') Timeline.drawTicks(); } }
 
     const c = V.clearance();
-    if (isFinite(c)) { Floor.worstLow = Math.min(Floor.worstLow, c); Floor.worstHigh = Math.max(Floor.worstHigh, c);
-    }
+    Floor.noteClearance(c);
     V.render();
     Floor.updateHereHint();   // after drawing: it measures at the same moment and leaves the pose as it was
   }
@@ -37,9 +36,12 @@
   $('speed').addEventListener('input', e => { speed = parseFloat(e.target.value); $('speedv').textContent = speed.toFixed(1) + 'x'; });
 
   const start = () => requestAnimationFrame(frame);   // Main starts the loop once every part has loaded
-  Object.assign(limbo.Playback, { playEnd, shownBridge, start });
-  Object.defineProperties(limbo.Playback, {   // variables other parts read (or change)
-    playing: { get: () => playing, set: (v) => { playing = v; }, enumerable: true },
-    t: { get: () => t, set: (v) => { t = v; }, enumerable: true },
+  function setTime(ts) { t = ts; }
+  function play() { playing = true; $('play').textContent = 'Pause'; }
+  function pause() { playing = false; $('play').textContent = 'Play'; }
+  Object.assign(limbo.Playback, { playEnd, shownBridge, start, setTime, play, pause });
+  Object.defineProperties(limbo.Playback, {   // read only: change them with setTime, play, pause
+    playing: { get: () => playing, enumerable: true },
+    t: { get: () => t, enumerable: true },
   });
 })();
