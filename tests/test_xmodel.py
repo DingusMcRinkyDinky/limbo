@@ -8,7 +8,21 @@ from limbo.xmodel import (ModelFormatError, mat_mul, mszip_compress, mszip_decom
                           read_x, write_x_text, x_text_to_binary)
 from pathlib import Path
 
-BUNDLED = Path(__file__).resolve().parent.parent / "app" / "avatars"   # official avatars shipped with the app
+_DATA = Path(__file__).resolve().parent / "data"                          # official files the tests need
+_APP = Path(__file__).resolve().parent.parent / "app" / "avatars"          # OCM files that ship with the app
+
+
+class _Fixtures:
+    """BUNDLED / name: tests/data first, then the app's bundled avatars."""
+    def __truediv__(self, name):
+        return _DATA / name if (_DATA / name).exists() else _APP / name
+
+    @property
+    def parent(self):
+        return _APP.parent
+
+
+BUNDLED = _Fixtures()
 
 
 def _assbin(name):

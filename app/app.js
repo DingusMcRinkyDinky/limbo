@@ -1556,8 +1556,7 @@
       const list = await (await fetch(versioned('avatars/index.json'))).json();
       S.bundledAvatars = list;
       for (const a of list) { const opt = document.createElement('option'); opt.value = 'bundled:' + a.file; opt.textContent = a.label; $('avatar-select').appendChild(opt); }
-      if (list.length) { $('avatar-select').value = 'bundled:' + list[0].file; $('avatar-pick').textContent = list[0].label;
-        S.avatarEntry = { src: 'bundled', name: list[0].label, geometry: list[0].file, imp: [['walk', list[0].walk], ['wait', list[0].wait]].filter(x => x[1]), exp: [], bundled: true }; }
+
     } catch (e) { /* no bundled avatars */ }
   }
   async function loadBundledSeqs() {
@@ -1581,7 +1580,7 @@
     if (v.startsWith('lib:')) {   // from the object library
       if (S.avatars[v]) { S.avatarId = S.avatars[v].id; return S.avatarId; }
       const [, sid, stem] = v.split(':'), src = LIB_SOURCES.find(x => x.id === sid), w = await python(); status('Loading avatar ' + stem + ' from the object library…');
-      const r = await fetch(LIB_BASE + src.dir + 'avatars/' + stem + '.zip'); if (!r.ok) throw new Error(stem + ' is not on the ' + src.label.toLowerCase() + ' object path (' + r.status + ')');
+      const r = await libFetch(LIB_BASE + src.dir + 'avatars/' + stem + '.zip'); if (!r.ok) throw new Error(stem + ' is not on the ' + src.label.toLowerCase() + ' object path (' + r.status + ')');
       const info = toJs(w.load_avatar(stem + '.zip', pyodide.toPy(new Uint8Array(await r.arrayBuffer()))));
       S.avatars[v] = info; S.avatars[info.id] = info; S.avatarId = info.id; status(''); return info.id;
     }
@@ -1672,8 +1671,14 @@
 
   // ------------------------------------------------------------------ object library: avatars and sequences from the AW object paths
   const LIB_BASE = 'https://dingusmcrinkydinky.github.io/limbo-objects/';
-  const LIB_SOURCES = [{ id: 'aw', label: 'Official', dir: 'aw/' }, { id: 'mega', label: 'Megapath', dir: 'megapath/' }, { id: 'bundled', label: 'Bundled' }];
+  const LIB_SOURCES = [{ id: 'aw', label: 'Official', dir: 'aw/' }, { id: 'mega', label: 'Megapath', dir: 'megapath/' }, { id: 'bundled', label: 'OCM (bundled)' }];
   const LIB = {};   // source id -> { sections: [{ name, avatars: [...] }], seqs: [names] } once loaded
+  const LIB_CACHE = 'limbo-objects-v1';
+  async function libFetch(url) {   // the browser's own storage first; a file comes over the network once
+    let cache = null; try { cache = await caches.open(LIB_CACHE); const hit = await cache.match(url); if (hit) return hit; } catch (e) { /* no Cache Storage: plain fetch */ }
+    const r = await fetch(url); if (r.ok && cache) { try { await cache.put(url, r.clone()); } catch (e) { /* storage full or refused */ } }
+    return r;
+  }
   function parseRegistry(text) {   // avatars.dat: avatar blocks; a block without geometry starts a section (a submenu in the browser)
     const sections = [{ name: '', avatars: [] }]; let cur = null, mode = null, group = '';
     for (let line of text.replace(/\r/g, '').split('\n')) {
@@ -1705,7 +1710,7 @@
       return (LIB.bundled = { sections: [{ name: '', avatars }], seqs: seqs.map(q => q.file), seqLabels: Object.fromEntries(seqs.map(q => [q.file, q.label])) });
     }
     const w = await python();
-    const r = await fetch(LIB_BASE + src.dir + 'avatars/avatars.zip'); if (!r.ok) throw new Error('could not reach the object library (' + r.status + ')');
+    const r = await libFetch(LIB_BASE + src.dir + 'avatars/avatars.zip'); if (!r.ok) throw new Error('could not reach the object library (' + r.status + ')');
     const text = w.unzip_text(pyodide.toPy(new Uint8Array(await r.arrayBuffer())));
     return (LIB[src.id] = parseRegistry(text));
   }
@@ -1730,7 +1735,7 @@
     if (src.id === 'bundled') return loadBundledSeq(name);
     try {
       status('Loading ' + name + ' from the object library…');
-      const r = await fetch(LIB_BASE + src.dir + 'seqs/' + name + '.zip'); if (!r.ok) throw new Error(name + ' is not on the ' + src.label.toLowerCase() + ' object path (' + r.status + ')');
+      const r = await libFetch(LIB_BASE + src.dir + 'seqs/' + name + '.zip'); if (!r.ok) throw new Error(name + ' is not on the ' + src.label.toLowerCase() + ' object path (' + r.status + ')');
       await loadSource({ name: name + '.zip' }, new Uint8Array(await r.arrayBuffer()));
     } catch (e) { status(e.message, true); }
   }
@@ -1757,7 +1762,7 @@
     list.innerHTML = '';
     const match = (...xs) => !q || xs.some(x => x && x.toLowerCase().includes(q));
     if (pk.kind === 'avatar') {
-      if (src.id === 'bundled' && match('stick figure')) list.append(itemBtn('Stick figure', 'no avatar', !$('avatar-select').value, () => { setOption($('avatar-select'), '', 'Stick figure (no avatar)'); S.avatarEntry = null; $('avatar-pick').textContent = 'Stick figure'; closePicker(); onAvatarChange(); }));
+      if (match('stick figure')) list.append(itemBtn('Stick figure', 'no avatar', !$('avatar-select').value, () => { setOption($('avatar-select'), '', 'Stick figure (no avatar)'); S.avatarEntry = null; $('avatar-pick').textContent = 'Stick figure'; closePicker(); onAvatarChange(); }));
       for (const sec of reg.sections) {
         const items = sec.avatars.filter(a => match(a.name, a.geometry, sec.name));
         if (!items.length) continue;
@@ -1792,9 +1797,15 @@
   Promise.all([loadBundledAvatars(), loadBundledSeqs()]).then(async () => {
     $('avatar-meta').textContent = $('avatar-select').value ? 'Loads with the first animation.' : 'A stick figure of the Second Life skeleton stands in for the avatar.';
     if (embedded) { S.direction = 'embedded'; show(embedded); $('cap-aw').textContent = embedded.avatar ? 'Active Worlds result on the avatar' : 'Active Worlds result on a stick figure'; return; }
-    const first = S.bundledAvatars && S.bundledAvatars[0];
-    if (first) officialEntryFor({ name: first.label, geometry: first.file }).then(off => { if (off && S.avatarEntry && S.avatarEntry.geometry === first.file) S.avatarEntry = off; });
-    if (first && first.walk) await loadBundledSeq(first.walk + '.seq');
+    try {
+      const reg = await loadRegistry(LIB_SOURCES[0]); let helmut = null;
+      for (const sec of reg.sections) for (const a of sec.avatars) if (a.geometry.toLowerCase() === 'helmut.rwx') helmut = a;
+      if (helmut) {
+        await chooseAvatar(LIB_SOURCES[0], { ...helmut, name: 'Helmut' });
+        const walk = (helmut.imp.find(([k]) => k.toLowerCase() === 'walk') || [])[1];
+        if (walk) await chooseSeq(LIB_SOURCES[0], walk, 'Helmut: walk');
+      }
+    } catch (e) { status('The object library could not be reached; the stick figure stands in. ' + (e.message || e), true); }
     if (!S.source) await showIdle();
   });
 })();

@@ -25,11 +25,11 @@ In the app: drop a `.anim`, `.bvh` or `.seq`, or pick an avatar and a sequence f
 Active Worlds object paths hosted at
 [limbo-objects](https://github.com/DingusMcRinkyDinky/limbo-objects) (the official path and
 the megapath): the pickers follow the object path's `avatars.dat`, with its sections (the
-browser's submenus), each avatar's own motions and gesture groups, and a search box; a
-"Bundled" tab offers the few files that ship with limbo, for use without a network. "This
+browser's submenus), each avatar's own motions and gesture groups, and a search box. Everything fetched from the library is kept in the browser's own storage, so
+each file comes over the network once. An "OCM (bundled)" tab offers the OCM material
+that ships with limbo (it is on neither path). "This
 avatar" lists everything the object path's `avatars.dat` assigns to the chosen avatar
-(motions such as walk and wait, and gestures in their groups); a bundled avatar that is
-also on the official path gets the official list. Then
+(motions such as walk and wait, and gestures in their groups). Then
 choose an avatar (nine from the official set are bundled, the hoverbike and
 two skinned ones among them, or add your own `.rwx` or `.x`), adjust the fit, and save as Active Worlds `.seq` (text,
 binary or DirectX) or as Second Life `.anim` or `.bvh`. A `.seq` loaded on the

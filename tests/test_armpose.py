@@ -5,11 +5,11 @@ from limbo import armpose, web
 from limbo import quat as Q
 from limbo.avatar import load_avatar
 
-APP = Path(__file__).resolve().parent.parent / "app"
+DATA = Path(__file__).resolve().parent / "data"   # official avatars and sequences the tests need
 
 
 def _seq(name):
-    info = web.load_source(name, (APP / "seqs" / name).read_bytes())
+    info = web.load_source(name, (DATA / name).read_bytes())
     return web._sources[info["id"]]["seq"]
 
 
@@ -20,14 +20,14 @@ def test_guess_classic_and_skinned_sequences():
 
 
 def test_avatar_kinds():
-    assert armpose.avatar_kind(load_avatar(APP / "avatars" / "helmut.rwx").limb_pivots()) == armpose.DOWN
-    assert armpose.avatar_kind(load_avatar(APP / "avatars" / "sile_abby.zip").limb_pivots()) == armpose.TPOSE
-    assert armpose.avatar_kind(load_avatar(APP / "avatars" / "bike.rwx").limb_pivots()) is None
+    assert armpose.avatar_kind(load_avatar(DATA / "helmut.rwx").limb_pivots()) == armpose.DOWN
+    assert armpose.avatar_kind(load_avatar(DATA / "sile_abby.zip").limb_pivots()) == armpose.TPOSE
+    assert armpose.avatar_kind(load_avatar(DATA / "bike.rwx").limb_pivots()) is None
 
 
 def test_converted_t_pose_walk_hangs_the_arms_on_an_arms_down_avatar():
     seq = _seq("fl_fforward.seq")
-    piv = load_avatar(APP / "avatars" / "helmut.rwx").limb_pivots()
+    piv = load_avatar(DATA / "helmut.rwx").limb_pivots()
     out, changed = armpose.convert(seq, armpose.TPOSE, piv)
     assert "lfshoulder" in [c.lower() for c in changed] or any("shoulder" in c.lower() for c in changed)
     # the converted shoulder rotation keeps Helmut's hanging upper arm roughly hanging

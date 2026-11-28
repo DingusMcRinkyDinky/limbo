@@ -1,59 +1,5 @@
 [
  {
-  "file": "helmut.rwx",
-  "label": "Helmut (1996 classic, 1.9 m)",
-  "walk": "helmut01",
-  "wait": "helmut02"
- },
- {
-  "file": "dredd.rwx",
-  "label": "Dredd (1.8 m)",
-  "walk": "dredd01",
-  "wait": "dredd02"
- },
- {
-  "file": "hotep.rwx",
-  "label": "Hotep (2.0 m)",
-  "walk": "hotep01",
-  "wait": "hotep02"
- },
- {
-  "file": "harold.rwx",
-  "label": "Harold (2.0 m)",
-  "walk": "harold1",
-  "wait": "hawait"
- },
- {
-  "file": "male.rwx",
-  "label": "MrTourist (1.6 m)",
-  "walk": "swalk",
-  "wait": "gray02"
- },
- {
-  "file": "female.rwx",
-  "label": "MsTourist (1.7 m)",
-  "walk": "shanub01",
-  "wait": "shanub02"
- },
- {
-  "file": "bike.rwx",
-  "label": "Hoverbike (1.3 m)",
-  "walk": "qblink",
-  "wait": "balookf"
- },
- {
-  "file": "sile_abby.zip",
-  "label": "Abby (skinned .x, 1.8 m)",
-  "walk": "fl_fforward",
-  "wait": "twait0"
- },
- {
-  "file": "sile_maletourist.zip",
-  "label": "Male tourist (skinned .x, 1.8 m)",
-  "walk": "sim2m_walk01",
-  "wait": "twait0"
- },
- {
   "file": "ocm_shadowgirl1.zip",
   "label": "Shadow1 (OCM, DirectX .x, 1.8 m)",
   "walk": "t_maprwalkfem20",
