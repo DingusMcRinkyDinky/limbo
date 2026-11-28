@@ -4,11 +4,11 @@
   const { $, status, onEdit, edited } = limbo.Core;
   const { S, R, rangeEnd } = limbo.State;
   const { V } = limbo.Viewer;
-  const { Playback, Limbs, Clip } = limbo;   // the other parts this one uses
+  const { Playback, Limbs, Clip, Tools, Windows } = limbo;   // the other parts this one uses
 
   function seamButton(state, title) {   // 'bridge': a bridge is previewed or applied (changing the clip); 'warn': the loop jumps
-    const bt = $('t-seam'); bt.classList.toggle('changing', state === 'bridge'); bt.classList.toggle('warn', state === 'warn'); $('seam-panel').classList.toggle('changing', state === 'bridge');
-    bt.textContent = state === 'bridge' ? 'Loop seam (bridge)' : (state === 'warn' ? 'Loop seam (jumps)' : 'Loop seam'); bt.title = title;
+    $('seam-panel').classList.toggle('changing', state === 'bridge');
+    Tools.mark('seam', state === 'bridge' ? 'changing' : state, state === 'bridge' ? 'bridge' : (state === 'warn' ? 'jumps' : ''), title.charAt(0).toUpperCase() + title.slice(1) + '.');
   }
   function renderSeam() {   // the Loop seam button's state, and (in its window) an applied bridge with its undo; the rest is the window's
     const seam = $('seam'), a = R.a, b = rangeEnd(); seam.innerHTML = '';
@@ -42,7 +42,6 @@
   }
   let seamAltTimer = null, seamPlay = null;
   function stopSeamModes() { clearInterval(seamAltTimer); seamAltTimer = null; $('sp-alt').checked = false; seamPlay = null; $('sp-play').setAttribute('aria-pressed', 'false'); }
-  function openSeam() { if ($('t-seam').getAttribute('aria-pressed') !== 'true') $('t-seam').click(); }
   function showSeamEnd(which) { Playback.pause(); seamPlay = null; $('sp-play').setAttribute('aria-pressed', 'false');
     Playback.setTime(which === 'end' ? Playback.playEnd() : R.a); }
   function renderSeamPanel() {
@@ -72,7 +71,7 @@
       }
     }
   }
-  $('sp-close').addEventListener('click', () => { if ($('t-seam').getAttribute('aria-pressed') === 'true') $('t-seam').click(); });
+  $('sp-close').addEventListener('click', () => Windows.openWin('seam-panel', false));
   $('sp-end').addEventListener('click', () => { stopSeamModes(); showSeamEnd('end'); });
   $('sp-start').addEventListener('click', () => { stopSeamModes(); showSeamEnd('start'); });
   $('sp-alt').addEventListener('change', e => {

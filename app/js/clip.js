@@ -4,7 +4,7 @@
   const { $ } = limbo.Core;
   const { S, R } = limbo.State;
   const { V } = limbo.Viewer;
-  const { Playback, Timeline, Seam, Limbs, Windows, Feet, Floor, Settings, Fitting, Motions, Library, Hist } = limbo;   // the other parts this one uses
+  const { Playback, Timeline, Seam, Limbs, Windows, Feet, Floor, Settings, Fitting, Motions, Library, Hist, Tools } = limbo;   // the other parts this one uses
 
   // the saved clip: only the part between the brackets, time starting at 0, exact keys at the cuts
   function cropLimbs(limbs, a, b) {
@@ -72,7 +72,7 @@
     }
     V.load(D); V.restSoleOffsets(); Library.syncTextureLine();
     const hasLimbs = D.seq && D.seq.limbs.length > 0;
-    $('transport').hidden = !hasLimbs; $('captions').hidden = !hasLimbs; $('floorbar').hidden = !hasLimbs; $('tools').hidden = !hasLimbs; Windows.syncTools();
+    $('transport').hidden = !hasLimbs; $('captions').hidden = !hasLimbs; $('floorbar').hidden = !hasLimbs; Tools.setEnabled(hasLimbs); Windows.syncTools();
     const sameClip = S.shownSource && S.source && S.shownSource === S.source.id;   // only the avatar changed
     if (hasLimbs && !sameClip) Playback.play();
     $('empty').classList.add('hidden');

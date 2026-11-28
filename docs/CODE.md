@@ -23,6 +23,13 @@ function and puts what it offers on the shared `limbo` object.
   refreshes itself: Floor re-checks the verdict and where the feet land, Timeline redraws
   the key marks, and so on. The foot fixes re-run on edits but never on their own `'feet'`.
 - Nothing runs before every part has loaded: Main starts the frame loop and the start-up.
+- The options bar holds no controls of its own. Each element in it with `data-m="id"` mirrors
+  the real control `#id` in the tool's window: it shows that control's state and passes the
+  user's changes on to it (marked as the user's, see `byUser` in Core). So each setting has
+  one control and one set of listeners, wherever it is shown. `data-m-hide` / `data-m-show`
+  follow another element's visibility, `data-win` opens a window.
+- A tool says what it is doing to the clip with `Tools.mark(tool, 'changing' | 'warn' | '',
+  note, title)`, never by changing the tool column itself.
 
 ## The parts
 
@@ -37,18 +44,19 @@ function and puts what it offers on the shared `limbo` object.
 | timeline.js | track, range handles, key ticks, key lane, curves |
 | seam.js | Loop seam and bridges |
 | limbs.js | Adjust a limb |
-| windows.js | tool buttons and windows, Show original |
+| windows.js | tool windows: opening, stacking, placing; Show original |
 | feet.js | the automatic foot fixes |
 | floor.js | Set floor, Locate frame, the floor verdict |
 | settings.js | the settings window |
 | fitting.js | the Fit section: height, bounce, lift |
 | motions.js | the Motion tool |
-| actions.js | the Actions tool |
+| actions.js | Fit as a walk |
 | clip.js | showing a conversion; cutting and bridging |
 | files.js | reading and dropping files, converting |
 | save.js | saving |
 | library.js | the object library and the picker |
 | hist.js | undo and redo |
+| tools.js | the tool column, the options bar and its mirrors, tooltips |
 | main.js | start-up |
 
 ## Tools for working on it

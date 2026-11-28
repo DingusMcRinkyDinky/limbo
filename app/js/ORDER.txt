@@ -19,4 +19,5 @@ files.js
 save.js
 library.js
 hist.js
+tools.js
 main.js

@@ -103,9 +103,14 @@ class App:
                 break
         p.wait_for_timeout(1200)
 
-    def tool(self, name):   # open a tool window by its button id ('floor', 'skip', 'seam', 'mot', 'act', 'set')
+    WINDOWS = {"floor": "g-floor", "skip": "g-skip", "seam": "seam-panel", "mot": "g-mot"}
+
+    def tool(self, name):   # select a tool ('floor', 'skip', 'seam', 'mot') and open its window; 'set': the settings window
         if self.page.get_attribute(f"#t-{name}", "aria-pressed") != "true":
             self.page.click(f"#t-{name}")
+        win = self.WINDOWS.get(name)
+        if win and self.js(f"document.getElementById('{win}').hidden"):
+            self.page.click(f"#optbar [data-win='{win}']")
         self.page.wait_for_timeout(250)
 
     def foot(self, side="left", measure="joint", ts=0.5):

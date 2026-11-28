@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="dc0026271e">
+<meta name="limbo-build" content="7182876007">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=dc0026271e">
+<link rel="stylesheet" href="style.css?v=7182876007">
 </head>
 <body>
 <div id="app">
@@ -55,6 +55,7 @@
           <div class="inline tight"><button id="usehint" class="small">Use guess</button><span class="hint" id="hint"></span></div></div>
         <div class="field"><label for="lift" title="your own extra: moves the whole clip up or down by a constant, on top of what Set floor does (in every mode)">Lift <span class="val" id="liftv">+0.000 m</span></label><input id="lift" type="range" min="-0.5" max="0.5" step="0.005" value="0">
 </div>
+        <p class="fitwalk-row"><button id="fitwalk" class="small" title="the usual steps for a walk in one go: bounce from its guess, footfalls snapped onto the floor, toes kept out of the floor; everything stays adjustable afterwards">Fit as a walk</button> <span class="hint" id="fitwalk-note"></span></p>
         <details id="notes-box"><summary>Conversion notes</summary><div id="notes"></div></details>
       </div>
     </section>
@@ -70,13 +71,62 @@
     <p class="foot">limbo is free software under the <a href="https://github.com/DingusMcRinkyDinky/limbo/blob/main/LICENSE" target="_blank" rel="noopener">MIT licence</a>. <a href="https://github.com/DingusMcRinkyDinky/limbo" target="_blank" rel="noopener">Source on GitHub</a>.</p>
   </aside>
 
+  <nav id="rail" aria-label="Tools">
+    <button id="r-side" class="rail-btn" aria-label="Side panel" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="9" y1="4" x2="9" y2="20"/><path class="i-open" d="M15.5 9.5 L13 12 L15.5 14.5"/><path class="i-shut" d="M13 9.5 L15.5 12 L13 14.5"/></svg><span class="rl">Side panel</span></button>
+    <hr>
+    <button id="t-adj" class="rail-btn" data-tool="adj" aria-label="Adjust a limb" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6.5" cy="6.5" r="2.6"/><line x1="8.4" y1="8.4" x2="11" y2="11"/><path d="M12 11.5 L12 21 L14.6 18.6 L16.4 22 L18 21.2 L16.3 17.9 L19.8 17.6 Z"/></svg><span class="rl">Adjust a limb</span></button>
+    <hr>
+    <button id="t-skip" class="rail-btn" data-tool="skip" aria-label="Locate frame" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8 V5.5 A2.5 2.5 0 0 1 5.5 3 H8"/><path d="M16 3 H18.5 A2.5 2.5 0 0 1 21 5.5 V8"/><path d="M21 16 V18.5 A2.5 2.5 0 0 1 18.5 21 H16"/><path d="M8 21 H5.5 A2.5 2.5 0 0 1 3 18.5 V16"/><circle cx="11" cy="11" r="4.2"/><line x1="14.1" y1="14.1" x2="17.2" y2="17.2"/></svg><span class="rl">Locate frame</span></button>
+    <button id="t-floor" class="rail-btn" data-tool="floor" aria-label="Set floor" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3.5 V12.5 C8 14 9 15 10.6 15.2 L17.4 16 C18.8 16.2 18.8 18 17.4 18 H6.8 C6 18 5.5 17.5 5.5 16.7 V3.5"/><line x1="2" y1="21" x2="22" y2="21"/></svg><span class="rl">Set floor</span></button>
+    <button id="t-seam" class="rail-btn" data-tool="seam" aria-label="Loop seam" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.1 A8 8 0 1 0 19.9 13"/><path d="M17.3 11 L19.9 13.4 L22.3 10.8"/><line x1="14.5" y1="3" x2="14.5" y2="5.6"/><line x1="17.4" y1="4.6" x2="16.6" y2="6.8"/></svg><span class="rl">Loop seam</span></button>
+    <button id="t-mot" class="rail-btn" data-tool="mot" aria-label="Motion" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 18 C8 18 7.5 6 12.5 6 C16.5 6 16.5 13 21 9.5"/><path d="M18.2 8.6 L21 9.5 L20.9 6.6"/><circle cx="3" cy="18" r="1.2" fill="currentColor"/></svg><span class="rl">Motion</span></button>
+    <span class="grow"></span>
+    <button id="r-expand" class="rail-btn" aria-label="Show names" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="i-shut" d="M6 7 L11 12 L6 17 M13 7 L18 12 L13 17"/><path class="i-open" d="M18 7 L13 12 L18 17 M11 7 L6 12 L11 17"/></svg><span class="rl">Show names</span></button>
+  </nav>
+  <div id="tip" role="tooltip" hidden><b id="tip-title"></b><span id="tip-note"></span><span id="tip-text"></span><a id="tip-help" href="https://github.com/DingusMcRinkyDinky/limbo/blob/main/docs/GUIDE.md" target="_blank" rel="noopener">Read more in the guide</a></div>
+  <div id="work">
+  <header id="optbar">
+    <b id="ob-name"></b>
+    <div class="ob" id="ob-adj" data-tool="adj">
+      <span class="hint" data-m-show="limb-panel">Click a joint to adjust it.</span>
+      <span class="ob-grp" data-m-hide="limb-panel">
+        <b class="ob-limb" data-m="lp-name"></b>
+        <label data-m-hide="lp-both-label"><input type="checkbox" data-m="lp-both"> also <span data-m="lp-mirror"></span></label>
+        <span class="seg"><button data-m="lp-tab-global">Whole clip</button><button data-m="lp-tab-key">This key</button></span>
+        <button class="linkbtn" data-m="lp-reset">reset</button><button class="linkbtn" data-m="lp-undo" data-m-hide="lp-undo">undo</button><button class="linkbtn" data-m="lp-orig" data-m-text>show original</button><button class="linkbtn" data-m="lp-close">close</button>
+      </span>
+    </div>
+    <div class="ob" id="ob-skip" data-tool="skip" hidden>
+      <span>Find</span> <select class="word" data-m="s-part" aria-label="what to look at"></select> <span>at its</span> <select class="word" data-m="s-extreme" aria-label="lowest or highest"></select> <span>point, by</span>
+      <select class="word" data-m="s-measure" data-m-hide="s-measure" aria-label="measured by"></select><b data-m="s-measure-fixed" data-m-hide="s-measure-fixed"></b>
+      <button class="primary small" data-m="skip">Go</button>
+      <span class="sep"></span><button class="linkbtn" data-win="g-skip">details…</button>
+    </div>
+    <div class="ob" id="ob-floor" data-tool="floor" hidden>
+      <label><input type="checkbox" data-m="snap-on"> Snap footfalls</label>
+      <label data-m-hide="toes-line"><input type="checkbox" data-m="level-toes"> Toes out of the floor</label>
+      <label data-m-hide="level-line"><input type="checkbox" data-m="level-on"> Level feet</label>
+      <span class="sep"></span>
+      <select class="word" data-m="mode" aria-label="measured by"></select> <button class="primary small" data-m="setfloor">Floor here</button> <span class="hint" data-m="here-hint"></span><span class="hint" data-m-hide="floor-off">Floor moved <b data-m="floor-off-v"></b></span>
+      <span class="sep"></span><button class="linkbtn" data-win="g-floor">More options…</button><button class="linkbtn" data-m="g-reset">reset</button><button class="linkbtn" data-m="g-undo" data-m-hide="g-undo">undo</button><button class="linkbtn" data-m="g-orig" data-m-text>show original</button>
+    </div>
+    <div class="ob" id="ob-seam" data-tool="seam" hidden>
+      <span class="ob-state"></span><span class="sep"></span>
+      <span>Show</span> <button class="small" data-m="sp-end">end pose</button><button class="small" data-m="sp-start">start pose</button><button class="small" data-m="sp-play">play it slowly</button>
+      <span class="sep"></span><button class="linkbtn" data-win="seam-panel">Bridge and more…</button><button class="linkbtn" data-m="sp-orig" data-m-text>show original</button>
+    </div>
+    <div class="ob" id="ob-mot" data-tool="mot" hidden>
+      <span>To</span> <select class="word" data-m="m-joint" aria-label="joint"></select> <span>add</span> <select class="word" data-m="m-kind" aria-label="kind"></select> <span data-m="m-axword"></span> <select class="word" data-m="m-axis" aria-label="axis"></select>
+      <span>as</span> <select class="word" data-m="m-shape" aria-label="shape"></select> <span data-m-hide="m-amtw">of <input class="num" type="number" step="1" data-m="m-amt" aria-label="amount"> <span data-m="m-unit"></span></span>
+      <span>over</span> <select class="word" data-m="m-span" aria-label="over"></select> <button class="primary small" data-m="m-add" data-m-text>Add</button>
+      <span class="sep"></span><button class="linkbtn" data-win="g-mot">Formula and list…</button><button class="linkbtn" data-m="mo-reset">reset</button><button class="linkbtn" data-m="mo-orig" data-m-text>show original</button>
+    </div>
+    <button id="h-undo" class="icon-btn" disabled aria-label="Undo (Ctrl+Z)" title="Undo (Ctrl+Z)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6 L5 10 L9 14"/><path d="M5 10 H14.5 A5 5 0 0 1 14.5 20 H11"/></svg></button><button id="h-redo" class="icon-btn" disabled aria-label="Redo (Ctrl+Shift+Z)" title="Redo (Ctrl+Shift+Z)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6 L19 10 L15 14"/><path d="M19 10 H9.5 A5 5 0 0 0 9.5 20 H13"/></svg></button><button id="t-set" class="icon-btn" data-win="g-set" aria-pressed="false" aria-label="Settings" title="Settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/><circle cx="8" cy="6" r="2.2" class="knob"/><circle cx="16" cy="12" r="2.2" class="knob"/><circle cx="10" cy="18" r="2.2" class="knob"/></svg></button>
+  </header>
   <main id="stage">
     <div id="view"></div>
     <div id="empty"><div><b>Nothing loaded yet.</b><br>Add an animation on the left. The viewer shows the Second Life figure in teal and the Active Worlds result in amber.</div></div>
     <div id="verdict"></div>
-    <div id="tools" hidden>
-      <button id="t-skip" aria-pressed="false" title="locate the frame where a condition is met: a foot at its lowest or highest point, and how high it is">Locate frame</button><button id="t-floor" aria-pressed="false" title="set where the floor is: at a moment, or by snapping footfalls">Set floor</button><button id="t-seam" aria-pressed="false" title="where the clip loops: does the end meet the start; inspect it, bridge a missing step">Loop seam</button><button id="t-mot" aria-pressed="false" title="add motions to a joint: a turn, a wave, a bob... as a formula over the clip or the selected part">Motion</button><button id="t-act" aria-pressed="false" title="one-click changes, such as fitting a walk">Actions</button><button id="h-undo" class="hist" disabled title="undo (Ctrl+Z)">↶</button><button id="h-redo" class="hist" disabled title="redo (Ctrl+Shift+Z)">↷</button><button id="t-set" aria-pressed="false" title="display settings: skeleton, joint axes, lock in place, windows">⚙</button>
-    </div>
     <div id="views">
       <button data-view="front">front</button><button data-view="side">side</button><button data-view="top">top</button><button data-view="feet">feet</button><button data-view="reset">reset</button><button id="turn-btn" aria-pressed="false" title="turn the avatar half a turn, if a file follows the other convention">⟲ 180°</button><input id="turn" type="checkbox" hidden>
     </div>
@@ -147,7 +197,7 @@
     <div id="captions"><span class="sl" id="cap-sl"></span><span class="aw" id="cap-aw"></span></div>
     <div id="floorbar" hidden>
       <div class="floatpanel toolwin" id="g-floor" hidden>
-        <div class="fp-head" data-drag="g-floor" title="drag to move"><span>Set floor</span><span><button id="g-reset" class="linkbtn" title="back to the file's own floor: no snapping, no offset, no foot fixes">reset</button><button id="g-undo" class="linkbtn" hidden title="bring back what reset removed">undo</button><button id="g-orig" class="linkbtn" aria-pressed="false" title="show the clip without what Set floor does: its floor offset or snapping, and the foot fixes; your Lift and your own corrections stay (O)">show original</button><button class="linkbtn" data-close="t-floor">close</button></span></div>
+        <div class="fp-head" data-drag="g-floor" title="drag to move"><span>Set floor</span><span><button id="g-reset" class="linkbtn" title="back to the file's own floor: no snapping, no offset, no foot fixes">reset</button><button id="g-undo" class="linkbtn" hidden title="bring back what reset removed">undo</button><button id="g-orig" class="linkbtn" aria-pressed="false" title="show the clip without what Set floor does: its floor offset or snapping, and the foot fixes; your Lift and your own corrections stay (O)">show original</button><button class="linkbtn" data-close-win="g-floor">close</button></span></div>
         <p class="sentence" id="snap-line"><label title="keep the feet on the floor through the whole clip: each footfall is snapped onto it; works while playing"><input type="checkbox" id="snap-on"> Snap footfalls onto the floor</label> <span class="hint">(recommended for walks)</span></p>
         <p class="sentence" id="auto-sentence" hidden>Each footfall of
           <select id="a-part" class="word"><option value="either">either foot</option><option value="left">the left foot</option><option value="right">the right foot</option></select>,
@@ -171,7 +221,7 @@
           <span class="hint" id="here-hint"></span><span id="floor-off" class="hint" hidden>Floor moved <b id="floor-off-v"></b></span></p>
       </div>
       <div class="floatpanel toolwin" id="g-set" hidden>
-        <div class="fp-head" data-drag="g-set" title="drag to move"><span>Settings</span><span><button class="linkbtn" data-close="t-set">close</button></span></div>
+        <div class="fp-head" data-drag="g-set" title="drag to move"><span>Settings</span><span><button class="linkbtn" data-close-win="g-set">close</button></span></div>
         <p class="sentence set-row"><label title="the avatar's skeleton: a dot per joint with its axes; click one to adjust that limb"><input id="bones" type="checkbox" checked> skeleton</label> <label title="where the skeleton stands; auto: behind wide T-pose avatars, beside the others"><select id="skelplace"><option value="on" selected>on the avatar</option><option value="auto">beside or behind (auto)</option><option value="beside">beside</option><option value="behind">behind</option><option value="only" title="hide the avatar's surface and show only its skeleton">only</option></select></label> <label id="skeldist-label" title="distance between the avatar and its skeleton; double-click for the automatic distance">distance <input id="skeldist" type="range" min="0.2" max="4" step="0.05" value="1" style="width:80px"><span id="skeldistv"></span></label></p>
         <p class="sentence set-row"><label title="the small red, green and blue arrows on each joint (its left, up and forward)"><input type="checkbox" id="show-axes" checked> joint axes</label> <label id="overlay-label" title="draw the Second Life source on top of the avatar"><input id="overlay" type="checkbox"> overlay</label></p>
         <p class="sentence set-row"><label title="drop the sideways and forward pelvis travel so the avatar stays on the spot; auto: locked when the clip travels steadily in one direction">Lock in place <select id="lock-mode" class="word"><option value="auto">auto</option><option value="on">on</option><option value="off">off</option></select></label><input id="lock" type="checkbox" hidden> <span class="hint" id="lock-note"></span></p>
@@ -179,7 +229,7 @@
         <p class="sentence"><span class="hint">Kept in this browser for next time.</span></p>
       </div>
       <div class="floatpanel toolwin" id="g-mot" hidden>
-        <div class="fp-head" data-drag="g-mot" title="drag to move"><span>Motion</span><span><button id="mo-reset" class="linkbtn" title="remove every added motion">reset</button><button id="mo-undo" class="linkbtn" hidden title="bring back what reset removed">undo</button><button id="mo-orig" class="linkbtn" aria-pressed="false" title="show the clip without the added motions (O)">show original</button><button class="linkbtn" data-close="t-mot">close</button></span></div>
+        <div class="fp-head" data-drag="g-mot" title="drag to move"><span>Motion</span><span><button id="mo-reset" class="linkbtn" title="remove every added motion">reset</button><button id="mo-undo" class="linkbtn" hidden title="bring back what reset removed">undo</button><button id="mo-orig" class="linkbtn" aria-pressed="false" title="show the clip without the added motions (O)">show original</button><button class="linkbtn" data-close-win="g-mot">close</button></span></div>
         <p class="sentence">To <select id="m-joint" class="word"></select> add <select id="m-kind" class="word"><option value="rot">a rotation</option><option value="pos">an offset</option></select>
           <span id="m-axword">about</span> <select id="m-axis" class="word" title="the joint's own axes: up, left, fwd (for the whole avatar: its up, its left, its forward)"><option value="up">up</option><option value="left">left</option><option value="fwd">fwd</option></select>,
           shaped as <select id="m-shape" class="word"><option value="steady">a steady change</option><option value="wave">a wave</option><option value="bob">a bob</option><option value="ease">an ease in and out</option><option value="custom">custom</option></select>
@@ -191,13 +241,8 @@
         <div id="m-list" class="act-list"></div>
         <p class="sentence"><span class="hint" id="m-note"></span></p>
       </div>
-      <div class="floatpanel toolwin" id="g-act" hidden>
-        <div class="fp-head" data-drag="g-act" title="drag to move"><span>Actions</span><span><button class="linkbtn" data-close="t-act">close</button></span></div>
-        <p class="sentence act"><button id="fitwalk" class="small" title="the usual steps for a walk in one go; everything stays adjustable afterwards">Fit as a walk</button> <span class="hint">bounce from its guess, snapping footfalls, toes kept out of the floor</span></p>
-        <p class="sentence"><span class="hint" id="fitwalk-note"></span></p>
-      </div>
       <div class="floatpanel toolwin" id="g-skip" hidden>
-        <div class="fp-head" data-drag="g-skip" title="drag to move"><span>Locate frame</span><button class="linkbtn" data-close="t-skip">close</button></div>
+        <div class="fp-head" data-drag="g-skip" title="drag to move"><span>Locate frame</span><button class="linkbtn" data-close-win="g-skip">close</button></div>
         <p class="sentence"><select id="s-part" class="word"><option value="either">either foot</option><option value="left">the left foot</option><option value="right">the right foot</option><option value="all">the whole avatar</option></select>
           at its <select id="s-extreme" class="word"><option value="lowest">lowest</option><option value="highest">highest</option></select> point,
           measured by <select id="s-measure" class="word"><option value="joint">joint</option><option value="geometry">geometry</option></select><b id="s-measure-fixed" hidden>geometry</b>,
@@ -225,6 +270,7 @@
       <span id="time"></span>
     </div>
   </main>
+  </div>
 </div>
 <div id="splash" role="status" aria-live="polite">
   <div class="splash-card">
@@ -240,27 +286,28 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="js/core.js?v=dc0026271e"></script>
-<script src="js/splash.js?v=dc0026271e"></script>
-<script src="js/py.js?v=dc0026271e"></script>
-<script src="js/state.js?v=dc0026271e"></script>
-<script src="js/viewer.js?v=dc0026271e"></script>
-<script src="js/playback.js?v=dc0026271e"></script>
-<script src="js/timeline.js?v=dc0026271e"></script>
-<script src="js/seam.js?v=dc0026271e"></script>
-<script src="js/limbs.js?v=dc0026271e"></script>
-<script src="js/windows.js?v=dc0026271e"></script>
-<script src="js/feet.js?v=dc0026271e"></script>
-<script src="js/floor.js?v=dc0026271e"></script>
-<script src="js/settings.js?v=dc0026271e"></script>
-<script src="js/fitting.js?v=dc0026271e"></script>
-<script src="js/motions.js?v=dc0026271e"></script>
-<script src="js/actions.js?v=dc0026271e"></script>
-<script src="js/clip.js?v=dc0026271e"></script>
-<script src="js/files.js?v=dc0026271e"></script>
-<script src="js/save.js?v=dc0026271e"></script>
-<script src="js/library.js?v=dc0026271e"></script>
-<script src="js/hist.js?v=dc0026271e"></script>
-<script src="js/main.js?v=dc0026271e"></script>
+<script src="js/core.js?v=7182876007"></script>
+<script src="js/splash.js?v=7182876007"></script>
+<script src="js/py.js?v=7182876007"></script>
+<script src="js/state.js?v=7182876007"></script>
+<script src="js/viewer.js?v=7182876007"></script>
+<script src="js/playback.js?v=7182876007"></script>
+<script src="js/timeline.js?v=7182876007"></script>
+<script src="js/seam.js?v=7182876007"></script>
+<script src="js/limbs.js?v=7182876007"></script>
+<script src="js/windows.js?v=7182876007"></script>
+<script src="js/feet.js?v=7182876007"></script>
+<script src="js/floor.js?v=7182876007"></script>
+<script src="js/settings.js?v=7182876007"></script>
+<script src="js/fitting.js?v=7182876007"></script>
+<script src="js/motions.js?v=7182876007"></script>
+<script src="js/actions.js?v=7182876007"></script>
+<script src="js/clip.js?v=7182876007"></script>
+<script src="js/files.js?v=7182876007"></script>
+<script src="js/save.js?v=7182876007"></script>
+<script src="js/library.js?v=7182876007"></script>
+<script src="js/hist.js?v=7182876007"></script>
+<script src="js/tools.js?v=7182876007"></script>
+<script src="js/main.js?v=7182876007"></script>
 </body>
 </html>

@@ -82,7 +82,7 @@ def test_here_sets_the_floor_offset_not_the_lift(app):
 
 def test_snapping_tick_box_and_reset_with_undo(app):
     app.tool("floor"); app.page.check("#snap-on"); app.page.wait_for_timeout(800)
-    assert app.page.inner_text("#t-floor") == "Set floor (snapping)"
+    assert app.page.get_attribute("#t-floor", "data-note") == "snapping" and "changing" in app.page.get_attribute("#t-floor", "class")
     assert app.page.is_disabled("#setfloor")
     app.page.click("#g-reset"); app.page.wait_for_timeout(500)
     assert not app.page.is_checked("#snap-on") and app.page.is_visible("#g-undo")
@@ -271,3 +271,22 @@ def test_limb_panel_shows_the_recomputed_pose_after_the_foot_fixes(app):
     shown = [p.input_value("#" + f) for f in fields]
     app.js("limboDebug.selectLimb('lfankle')"); p.click("#lp-tab-key"); p.wait_for_timeout(300)
     assert [p.input_value("#" + f) for f in fields] == shown
+
+
+# ---------------------------------------------------------------- the tool column and the options bar
+
+def test_options_bar_mirrors_the_tool_window(app):
+    """The bar's controls pass changes to the window's real ones and show changes made there."""
+    p = app.page; app.pause()
+    p.click("#t-floor"); p.check("#optbar [data-m='snap-on']"); p.wait_for_timeout(800)
+    assert p.is_checked("#snap-on") and app.js("document.getElementById('g-floor').hidden")   # the window stays closed
+    app.js("document.getElementById('level-toes').click()"); p.wait_for_timeout(400)
+    assert p.is_checked("#optbar [data-m='level-toes']")
+
+
+def test_tool_and_side_panel_are_remembered(app):
+    p = app.page
+    p.click("#t-seam"); p.click("#r-side"); p.wait_for_timeout(200)
+    assert not p.is_visible("#side")
+    p.reload(); app.wait_ready()
+    assert not p.is_visible("#side") and p.get_attribute("#t-seam", "aria-pressed") == "true" and p.is_visible("#ob-seam")

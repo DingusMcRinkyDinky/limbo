@@ -39,12 +39,20 @@ Avatars: classic tagged RenderWare `.rwx`, and skinned DirectX `.x` in all its f
 (as exported from Blender for skinned avatars). Some OCM avatars and sequences
 (arcticice.net/Mirror) are bundled for now, among them a horse, a cat, dances and a sit. The official skinned avatars are served
 under `.x` names but are really Assimp binary dumps (`.assbin`), which are read too.
+The tools sit in a column of icons left of the view: Adjust a limb, then Locate frame,
+Set floor, Loop seam and Motion. Hover one for what it does (and what it is doing to the
+clip: a dot on its icon means it changes the clip, an orange dot that the loop jumps);
+the » button at the bottom shows their names, and the top button hides the side panel to
+give the view more room. The bar above the view holds the selected tool's everyday
+controls; its "More options…" (or similar) link opens the tool's full window, where every
+setting is spelled out. Undo, redo and the settings are at the right end of that bar.
+
 The timeline under the view has three handles: the round playhead and two brackets
 that set the part that plays and is saved (they snap to keyframes; hold Alt for any
 time, or type the times). Saving cuts the clip there, with exact keys at the cuts and
-time starting at 0. The Loop seam tool (top left, next to Set floor and Locate frame) says
-whether the end pose meets the start pose; its button turns yellow when the loop jumps
-and gets an orange edge while a bridge is previewed or applied. Its window lists every
+time starting at 0. The Loop seam tool says
+whether the end pose meets the start pose; its icon gets an orange dot when the loop jumps
+and an amber one while a bridge is previewed or applied. Its window lists every
 jumping limb with its own estimate of the missing time; jump to the end or start pose,
 let it alternate between them, or play the seam slowly (how far each side and how slowly
 can be set). When the motion runs on through the loop point but a step is missing (the
@@ -64,8 +72,8 @@ the limb adjustments but before Motion, and another joint's as head.tilt, pelvis
 the like: 0.5*tilt makes a joint swing half as far again, 0.3*pelvis.up adds a little of
 the hips' bob to the head. Each is listed with an on/off box, edit and remove;
 the window has reset with undo and its own "show original"; saving bakes them in with a
-key every 1/30 s. Actions (a tool) are one-click changes: "Fit as a walk" (bounce from
-its guess, snapping footfalls, toes kept out of the floor). A click on the view starts and stops playback; a drag turns the camera.
+key every 1/30 s. "Fit as a walk", in the Fit section, does the usual steps for a walk in
+one go (bounce from its guess, snapping footfalls, toes kept out of the floor). A click on the view starts and stops playback; a drag turns the camera.
 
 The avatar's skeleton is drawn on it (a dot per joint with small red, green and blue
 axis arrows; "on the avatar" puts it on the avatar instead; "joints only" hides the
@@ -111,9 +119,9 @@ Skinned avatars are drawn as a mesh that bends with the bones. They stand in a T
 the classic ones with arms down, so a sequence made for one kind holds the arms wrong
 on the other.
 
-## Settings (⚙)
+## Settings
 
-The ⚙ button after the tools opens the display settings: the skeleton (on or off, and
+The settings button (the sliders icon, right of undo and redo) opens the display settings: the skeleton (on or off, and
 where it stands: on the avatar, beside, behind, or only the skeleton, with the distance),
 the joint axes (the small arrows on each joint), the overlay of the Second Life source,
 "Lock in place" (auto: locked when the clip travels steadily in one direction; on; off),

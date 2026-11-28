@@ -1,7 +1,7 @@
 /* limbo: shared helpers: elements, status line, number formatting, browser storage. */
 (function () {
   'use strict';
-  const limbo = window.limbo = { Core: {}, Splash: {}, Py: {}, State: {}, Viewer: {}, Playback: {}, Timeline: {}, Seam: {}, Limbs: {}, Windows: {}, Feet: {}, Floor: {}, Settings: {}, Fitting: {}, Motions: {}, Actions: {}, Clip: {}, Files: {}, Save: {}, Library: {}, Hist: {}, Main: {} };   // one object per part, filled as each loads
+  const limbo = window.limbo = { Core: {}, Splash: {}, Py: {}, State: {}, Viewer: {}, Playback: {}, Timeline: {}, Seam: {}, Limbs: {}, Windows: {}, Feet: {}, Floor: {}, Settings: {}, Fitting: {}, Motions: {}, Actions: {}, Clip: {}, Files: {}, Save: {}, Library: {}, Hist: {}, Tools: {}, Main: {} };   // one object per part, filled as each loads
 
   const $ = (id) => document.getElementById(id);
   const PYODIDE_URL = new URL('vendor/pyodide/', location.href).href;
@@ -25,7 +25,9 @@
   const editListeners = { compute: [], show: [] };
   const onEdit = (fn, stage = 'show') => { editListeners[stage].push(fn); };
   const edited = (kind) => { for (const fn of [...editListeners.compute, ...editListeners.show]) fn(kind); };
+  // a control changed by the user directly or through its mirror in the options bar (which passes the change on)
+  const byUser = (e) => e.isTrusted || !!(e.detail && e.detail.user);
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
-  Object.assign(limbo.Core, { onEdit, edited, $, el, status, num, sg, r1, r2, versioned, store, KEY_PREFIX, SETTINGS_KEY, POS_KEY, BUILD, PYODIDE_URL });
+  Object.assign(limbo.Core, { onEdit, edited, byUser, $, el, status, num, sg, r1, r2, versioned, store, KEY_PREFIX, SETTINGS_KEY, POS_KEY, BUILD, PYODIDE_URL });
 })();

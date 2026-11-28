@@ -83,7 +83,7 @@
     });
     document.querySelectorAll('#views button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
     function resize() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); }
-    window.addEventListener('resize', resize); resize(); placeCamera();
+    new ResizeObserver(resize).observe(view); resize(); placeCamera();   // the window, or the side panel shown or hidden
 
     // math: SL axes (x fwd, y left, z up) -> three/AW axes (x left, y up, z fwd)
     const slVec = (v) => new THREE.Vector3(v[1], v[2], v[0]);   // SL -> file frame (figures face +Z)

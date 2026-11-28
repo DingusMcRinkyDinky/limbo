@@ -1,20 +1,29 @@
-/* limbo: tool windows: buttons, stacking, placing, positions; Show original. */
+/* limbo: tool windows: opening and closing, stacking, placing, positions; Show original. */
 (function () {
   'use strict';
   const { $, status, KEY_PREFIX, POS_KEY, store, edited } = limbo.Core;
   const { V } = limbo.Viewer;
-  const { Seam, Floor } = limbo;   // the other parts this one uses
+  const { Seam, Floor, Tools } = limbo;   // the other parts this one uses
 
-  // tools: the floor and skip bars open from buttons in the top-left corner (remembered in this browser)
+  // Each tool's window opens from a button with data-win (in the options bar, or the settings button); a window's own
+  // hidden attribute is the truth, and which windows are open is remembered in this browser.
+  const WINDOWS = ['g-skip', 'g-floor', 'seam-panel', 'g-mot', 'g-set'];
+  const isOpen = (id) => !$(id).hidden;
+  function openWin(id, on) {
+    $(id).hidden = !on;
+    if (on) winOrder = [id, ...winOrder.filter(x => x !== id)];
+    try { localStorage.setItem(KEY_PREFIX + 'win-' + id, on ? '1' : '0'); } catch (e) { /* not remembered */ }
+    syncTools();
+  }
   function syncTools() {
-    for (const [btn, grp] of [['t-floor', 'g-floor'], ['t-skip', 'g-skip'], ['t-seam', 'seam-panel'], ['t-mot', 'g-mot'], ['t-act', 'g-act'], ['t-set', 'g-set']]) $(grp).hidden = $(btn).getAttribute('aria-pressed') !== 'true';
-    if ($('seam-panel').hidden) Seam.stopSeamModes(); else Seam.renderSeamPanel();
+    document.querySelectorAll('[data-win]').forEach(b => b.setAttribute('aria-pressed', String(isOpen(b.dataset.win))));
+    if (isOpen('seam-panel')) Seam.renderSeamPanel(); else if (Tools.selected !== 'seam') Seam.stopSeamModes();   // the seam modes live in the panel and the seam tool's bar
     Floor.syncFloor();
     placeWindows();
   }
   // the floor and skip windows stack under their buttons; the limb panel opens beside them (or below, if there is no room);
   // a window that was dragged stays where it was put
-  let winOrder = ['g-skip', 'g-floor', 'seam-panel', 'g-mot', 'g-act', 'g-set'];
+  let winOrder = ['g-skip', 'g-floor', 'seam-panel', 'g-mot', 'g-set'];
   // the window opened or clicked last is drawn in front of the others
   let zTop = 10;
   function raise(w) { if (w && w.style.zIndex != zTop) w.style.zIndex = ++zTop; }
@@ -22,7 +31,7 @@
   new MutationObserver(ms => { for (const m of ms) if (!m.target.hidden && m.target.classList.contains('floatpanel')) raise(m.target); })   // windows only: a raised container would trap its windows in its own layer
     .observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });   // top to bottom: the one opened last goes on top
   function placeWindows() {
-    const tl = $('tools'); let y = tl.hidden ? 46 : tl.offsetTop + tl.offsetHeight + 6, right = 0;
+    const Y0 = 10; let y = Y0, right = 0;
     for (const w of winOrder.map(id => $(id))) {
       if (w.hidden || w.dataset.moved) continue;
       w.style.left = '14px'; w.style.top = y + 'px'; y += w.offsetHeight + 6; right = Math.max(right, 14 + w.offsetWidth);
@@ -30,7 +39,7 @@
     const lp = $('limb-panel'); if (lp.hidden || lp.dataset.moved) return;
     // the limb panel: beside the tool windows, else below them if it fits above the timeline, else at the right edge
     // (in front of the direction gizmo) - never running off the bottom of the view
-    const st = $('stage').getBoundingClientRect(), y0 = tl.hidden ? 46 : tl.offsetTop + tl.offsetHeight + 6;
+    const st = $('stage').getBoundingClientRect(), y0 = Y0;
     const floor = st.height - ($('transport').hidden ? 0 : $('transport').offsetHeight) - 8, w = lp.offsetWidth, h = lp.offsetHeight;
     let L, T;
     if (!right) { L = 14; T = y0; }
@@ -39,8 +48,9 @@
     else { L = Math.max(14, st.width - w - 14); T = y0; }
     lp.style.left = L + 'px'; lp.style.top = Math.max(y0, Math.min(T, floor - h)) + 'px';
   }
-  for (const id of ['g-floor', 'g-skip', 'seam-panel', 'g-mot', 'g-act', 'g-set', 'limb-panel', 'tools']) new ResizeObserver(() => placeWindows()).observe($(id));
-  document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => $(b.dataset.close).click()));
+  for (const id of [...WINDOWS, 'limb-panel']) new ResizeObserver(() => placeWindows()).observe($(id));
+  document.querySelectorAll('[data-close-win]').forEach(b => b.addEventListener('click', () => openWin(b.dataset.closeWin, false)));
+  document.querySelectorAll('[data-win]').forEach(b => b.addEventListener('click', () => openWin(b.dataset.win, !isOpen(b.dataset.win))));
   document.querySelectorAll('.fp-head[data-drag]').forEach(h => {
     const w = $(h.dataset.drag); let d = null;
     h.addEventListener('pointerdown', e => { if (e.target.tagName === 'BUTTON') return; d = { x: e.clientX - w.offsetLeft, y: e.clientY - w.offsetTop }; h.setPointerCapture(e.pointerId); });
@@ -48,14 +58,8 @@
       w.style.left = Math.min(Math.max(0, e.clientX - d.x), st.width - w.offsetWidth) + 'px'; w.style.top = Math.min(Math.max(0, e.clientY - d.y), st.height - 60) + 'px'; });
     h.addEventListener('pointerup', () => { d = null; });
   });
-  for (const [btn, key] of [['t-floor', KEY_PREFIX + 'tool-floor'], ['t-skip', KEY_PREFIX + 'tool-skip'], ['t-seam', KEY_PREFIX + 'tool-seam'], ['t-mot', KEY_PREFIX + 'tool-mot'], ['t-act', KEY_PREFIX + 'tool-act'], ['t-set', KEY_PREFIX + 'tool-set']]) {
-    try { if (localStorage.getItem(key) === '1') $(btn).setAttribute('aria-pressed', 'true'); } catch (e) { /* no storage: start closed */ }
-    $(btn).addEventListener('click', () => {
-      const on = $(btn).getAttribute('aria-pressed') !== 'true'; $(btn).setAttribute('aria-pressed', String(on));
-      if (on) { const id = { 't-floor': 'g-floor', 't-skip': 'g-skip', 't-seam': 'seam-panel', 't-mot': 'g-mot', 't-act': 'g-act', 't-set': 'g-set' }[btn]; winOrder = [id, ...winOrder.filter(x => x !== id)]; }
-      try { localStorage.setItem(key, on ? '1' : '0'); } catch (e) { /* not remembered */ }
-      syncTools();
-    });
+  for (const id of WINDOWS) {   // open as they were last time (the clip's first showing places them)
+    try { if (localStorage.getItem(KEY_PREFIX + 'win-' + id) === '1') $(id).hidden = false; } catch (e) { /* no storage: start closed */ }
   }
   $('mode').addEventListener('change', syncTools); $('snap-on').addEventListener('change', syncTools);
   // 'show original': in Adjust a limb all limb adjustments are hidden (yours and the automatic foot fixes); in Set floor
@@ -106,5 +110,5 @@
     placeWindows(); status('Window positions forgotten: windows open in their usual places again.');
   });
 
-  Object.assign(limbo.Windows, { setOriginal, syncTools, restoreWindowPos });
+  Object.assign(limbo.Windows, { setOriginal, syncTools, restoreWindowPos, openWin, isOpen });
 })();

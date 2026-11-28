@@ -1,10 +1,10 @@
 /* limbo: Set floor and Locate frame: the floor, snapping, the verdict on how feet meet the floor. */
 (function () {
   'use strict';
-  const { $, onEdit } = limbo.Core;
+  const { $, onEdit, byUser } = limbo.Core;
   const { S, R, rangeEnd } = limbo.State;
   const { V } = limbo.Viewer;
-  const { Playback, Feet, Fitting } = limbo;   // the other parts this one uses
+  const { Playback, Feet, Fitting, Tools } = limbo;   // the other parts this one uses
 
   let worstLow = Infinity, worstHigh = -Infinity, lastLow = Infinity, worstT = 0, bestT = 0, verdictTimer = null, hintTimer = null, hintValue = null;
   // 'here' works on the moment shown (playing or not); the preview beside it follows that moment, live
@@ -13,7 +13,7 @@
   function updateHereHint(force = false) {
     const hint = $('here-hint');
     if (isAuto()) { hint.textContent = 'not used while snapping'; return; }
-    if ($('g-floor').hidden || (!force && (Playback.t === hintT || performance.now() - hintAt < 80))) return;
+    if (($('g-floor').hidden && Tools.selected !== 'floor') || (!force && (Playback.t === hintT || performance.now() - hintAt < 80))) return;
     hintAt = performance.now(); hintT = Playback.t;
     readWords(); const ch = floorGap(); if (!isFinite(ch)) { hint.textContent = ''; return; }
     hint.textContent = Math.abs(ch) < 0.0005 ? 'on the floor here' : 'moves the floor ' + (ch > 0 ? 'up ' : 'down ') + Math.abs(ch * 100).toFixed(1) + ' cm';
@@ -238,16 +238,15 @@
     S.floorUndo = floorState(); setFloorState({ snap: false, mode: 'joint', off: 0, boxes: FLOOR_BOXES.map(() => false) }); $('g-undo').hidden = false;
   });
   $('g-undo').addEventListener('click', () => { if (S.floorUndo) setFloorState(S.floorUndo); S.floorUndo = null; $('g-undo').hidden = true; });
-  for (const id of ['mode', 'snap-on', 'setfloor', ...FLOOR_BOXES]) $(id).addEventListener(id === 'setfloor' ? 'click' : 'change', e => { if (e.isTrusted) $('g-undo').hidden = true; });
+  for (const id of ['mode', 'snap-on', 'setfloor', ...FLOOR_BOXES]) $(id).addEventListener(id === 'setfloor' ? 'click' : 'change', e => { if (byUser(e)) $('g-undo').hidden = true; });
   // what Set floor is doing: its offset line, and an orange edge while it changes the clip
   function syncFloor() {
     const auto = isAuto(), off = V.P.floorOff;
     $('floor-off').hidden = Math.abs(off) < 1e-6;
     $('floor-off-v').textContent = (off <= 0 ? 'up ' : 'down ') + Math.abs(off * 100).toFixed(1) + ' cm';   // lowering the avatar = raising its floor
     const changing = auto || Math.abs(off) >= 1e-6;
-    $('g-floor').classList.toggle('changing', changing); $('t-floor').classList.toggle('changing', changing);
-    $('t-floor').textContent = auto ? 'Set floor (snapping)' : (changing ? 'Set floor (offset)' : 'Set floor');
-    $('t-floor').title = auto ? 'Set floor is snapping the footfalls onto the floor' : (changing ? 'Set floor has moved the floor by ' + $('floor-off-v').textContent : 'set where the floor is: at a moment, or by snapping footfalls');
+    $('g-floor').classList.toggle('changing', changing);
+    Tools.mark('floor', changing ? 'changing' : '', auto ? 'snapping' : (changing ? 'offset' : ''), auto ? 'Snapping the footfalls onto the floor.' : (changing ? 'The floor is moved ' + $('floor-off-v').textContent + '.' : ''));
   }
   $('skip').addEventListener('click', () => { justSet = false; });
   for (const id of ['s-part', 's-extreme', 's-measure', 'mode', 'lift']) $(id).addEventListener(id === 'lift' ? 'input' : 'change', () => { justSet = false; });
