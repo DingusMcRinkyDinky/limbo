@@ -1992,13 +1992,6 @@
   $('mo-reset').addEventListener('click', () => { if (!V.P.motions.length) return; S.motUndo = V.P.motions; V.P.motions = []; cancelEdit(); afterMotions(); $('mo-undo').hidden = false; $('m-note').textContent = 'Last action: removed every added motion.'; });
   $('mo-undo').addEventListener('click', () => { if (S.motUndo) V.P.motions = S.motUndo; S.motUndo = null; afterMotions(); $('m-note').textContent = 'Last action: brought the motions back.'; });
   $('t-mot').addEventListener('click', () => { motionJoints(); syncMotionForm(true); });
-  // Actions > Turn the avatar: adds a steady rotation of the whole avatar to Motion
-  $('spin-add').addEventListener('click', () => {
-    const deg = num('spin-deg', 360); if (!deg || !V.D) return;
-    const whole = $('spin-span').value === 'all', a = whole ? 0 : R.a, b = whole ? V.duration : rangeEnd(), axis = $('spin-axis').value;
-    const m = { on: true, joint: 'pelvis', kind: 'rot', axis, expr: `${deg}*u`, shape: 'steady', amount: deg, reps: 1, a, b }; addMotion(m);
-    $('fitwalk-note').textContent = `Last action: added a turn of ${deg}° about ${axis}, ${Math.round(a * 1000)}–${Math.round(b * 1000)} ms (listed in Motion).` + (Math.abs(deg % 360) > 1e-6 ? ' Not a whole turn: the loop will jump back where it restarts.' : '');
-  });
   // Fit as a walk: the usual steps in one go, each left as an ordinary setting to adjust afterwards
   $('fitwalk').addEventListener('click', () => {
     const done = [];

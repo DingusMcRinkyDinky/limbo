@@ -64,8 +64,7 @@ amount and repeats and it writes the formula, or type your own (+ - * / ^, brack
 sin, cos, abs, min, max, sqrt, ...). Each is listed with an on/off box, edit and remove;
 the window has reset with undo and its own "show original"; saving bakes them in with a
 key every 1/30 s. Actions (a tool) are one-click changes: "Fit as a walk" (bounce from
-its guess, snapping footfalls, toes kept out of the floor) and "Turn the avatar N degrees
-about up / left / fwd", which adds a steady turn of the whole avatar to Motion. A click on the view starts and stops playback; a drag turns the camera.
+its guess, snapping footfalls, toes kept out of the floor). A click on the view starts and stops playback; a drag turns the camera.
 
 The avatar's skeleton is drawn on it (a dot per joint with small red, green and blue
 axis arrows; "on the avatar" puts it on the avatar instead; "joints only" hides the

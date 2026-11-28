@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="dbc64d8d32">
+<meta name="limbo-build" content="9e9eadd554">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=dbc64d8d32">
+<link rel="stylesheet" href="style.css?v=9e9eadd554">
 </head>
 <body>
 <div id="app">
@@ -74,7 +74,7 @@
     <div id="empty"><div><b>Nothing loaded yet.</b><br>Add an animation on the left. The viewer shows the Second Life figure in teal and the Active Worlds result in amber.</div></div>
     <div id="verdict"></div>
     <div id="tools" hidden>
-      <button id="t-skip" aria-pressed="false" title="skip to a foot's lowest or highest point, and see how high it is">Skip to</button><button id="t-floor" aria-pressed="false" title="set where the floor is: at a moment, or by snapping footfalls">Set floor</button><button id="t-seam" aria-pressed="false" title="where the clip loops: does the end meet the start; inspect it, bridge a missing step">Loop seam</button><button id="t-mot" aria-pressed="false" title="add motions to a joint: a turn, a wave, a bob... as a formula over the clip or the selected part">Motion</button><button id="t-act" aria-pressed="false" title="one-click changes: fit as a walk, turn the avatar over the clip or the selected part">Actions</button>
+      <button id="t-skip" aria-pressed="false" title="skip to a foot's lowest or highest point, and see how high it is">Skip to</button><button id="t-floor" aria-pressed="false" title="set where the floor is: at a moment, or by snapping footfalls">Set floor</button><button id="t-seam" aria-pressed="false" title="where the clip loops: does the end meet the start; inspect it, bridge a missing step">Loop seam</button><button id="t-mot" aria-pressed="false" title="add motions to a joint: a turn, a wave, a bob... as a formula over the clip or the selected part">Motion</button><button id="t-act" aria-pressed="false" title="one-click changes, such as fitting a walk">Actions</button>
       <span id="viewopts"><label id="overlay-label" title="draw the Second Life source on top of the avatar"><input id="overlay" type="checkbox"> overlay</label>
         <label title="the avatar's skeleton: a dot per joint with its axes; click one to adjust that limb"><input id="bones" type="checkbox" checked> skeleton</label>
         <label title="where the skeleton stands; auto: behind wide T-pose avatars, beside the others"><select id="skelplace"><option value="on" selected>on the avatar</option><option value="auto">beside or behind (auto)</option><option value="beside">beside</option><option value="behind">behind</option><option value="only" title="hide the avatar's surface and show only its skeleton">only</option></select></label>
@@ -191,8 +191,6 @@
       <div class="floatpanel toolwin" id="g-act" hidden>
         <div class="fp-head" data-drag="g-act" title="drag to move"><span>Actions</span><span><button class="linkbtn" data-close="t-act">close</button></span></div>
         <p class="sentence act"><button id="fitwalk" class="small" title="the usual steps for a walk in one go; everything stays adjustable afterwards">Fit as a walk</button> <span class="hint">bounce from its guess, snapping footfalls, toes kept out of the floor</span></p>
-        <p class="sentence act"><span class="scrub" data-scrub="spin-deg" data-step="1" data-default="360">Turn the avatar</span> <input id="spin-deg" class="word num" type="number" step="15" value="360">° about <select id="spin-axis" class="word" title="up: spins like a top (+ toward its left); left: tips over forward or back; fwd: rolls sideways"><option value="up">up</option><option value="left">left</option><option value="fwd">fwd</option></select>
-          over <select id="spin-span" class="word"><option value="sel">the selected part</option><option value="all">the whole clip</option></select> <button id="spin-add" class="small">Apply</button></p>
         <p class="sentence"><span class="hint" id="fitwalk-note"></span></p>
       </div>
       <div class="floatpanel toolwin" id="g-skip" hidden>
@@ -229,6 +227,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=dbc64d8d32"></script>
+<script src="app.js?v=9e9eadd554"></script>
 </body>
 </html>
