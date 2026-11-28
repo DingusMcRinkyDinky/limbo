@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="a2900afa0a">
+<meta name="limbo-build" content="2350caad87">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=a2900afa0a">
+<link rel="stylesheet" href="style.css?v=2350caad87">
 </head>
 <body>
 <div id="app">
@@ -55,7 +55,7 @@
           <div class="inline tight"><button id="usehint" class="small">Use guess</button><span class="hint" id="hint"></span></div></div>
         <div class="field"><label for="lift" title="your own extra: moves the whole clip up or down by a constant, on top of what Set floor does (in every mode)">Lift <span class="val" id="liftv">+0.000 m</span></label><input id="lift" type="range" min="-0.5" max="0.5" step="0.005" value="0">
 </div>
-        <p class="fitwalk-row"><button id="fitwalk" class="small" title="the usual steps for a walk in one go: bounce from its guess, footfalls snapped onto the floor, toes kept out of the floor; everything stays adjustable afterwards">Fit as a walk</button> <span class="hint" id="fitwalk-note"></span></p>
+        <p class="fitwalk-row"><button id="fitwalk" class="small" title="the usual steps for a walk in one go: bounce from its guess, footfalls snapped onto the floor, toes kept out of the floor; everything stays adjustable afterwards">Fit as a walk</button></p>
         <details id="notes-box"><summary>Conversion notes</summary><div id="notes"></div></details>
       </div>
     </section>
@@ -119,9 +119,9 @@
     </div>
     <div class="ob" id="ob-mot" data-tool="mot" hidden>
       <span>To</span> <button class="word-btn" type="button" data-m="m-joint" data-m-text aria-haspopup="dialog" aria-label="joint"></button> <span>add</span> <select class="word" data-m="m-kind" aria-label="kind"></select> <span data-m="m-axword"></span> <select class="word" data-m="m-axis" aria-label="axis"></select>
-      <span>as</span> <select class="word" data-m="m-shape" aria-label="shape"></select> <span data-m-hide="m-amtw">of <input class="num" type="number" step="1" data-m="m-amt" aria-label="amount"> <span data-m="m-unit"></span></span>
-      <span>over</span> <select class="word" data-m="m-span" aria-label="over"></select> <button class="primary small" data-m="m-add" data-m-text>Add</button>
-      <span class="sep"></span><button class="linkbtn" data-win="g-mot">Formula and list…</button><button class="linkbtn" data-m="mo-reset">reset</button><button class="linkbtn" data-m="mo-orig" data-m-text>show original</button>
+      <span>as</span> <button class="word-btn" type="button" data-m="m-shape" data-m-text aria-haspopup="dialog" aria-label="shape"></button> <span data-m-hide="m-amtw">of <input class="num" type="number" step="1" data-m="m-amt" aria-label="amount"> <span data-m="m-unit"></span></span>
+      <span>over</span> <select class="word" data-m="m-span" aria-label="over"></select> <button class="primary small" data-m="m-add" data-m-text>Add</button> <label title="show the motion as you change it, before adding it"><input type="checkbox" data-m="m-preview"> preview</label>
+      <span class="sep"></span><button class="linkbtn" data-win="g-mot">Formula and list…</button><button class="linkbtn" data-m="mo-orig" data-m-text>show original</button>
     </div>
     <button id="h-undo" class="icon-btn" disabled aria-label="Undo (Ctrl+Z)" title="Undo (Ctrl+Z)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6 L5 10 L9 14"/><path d="M5 10 H14.5 A5 5 0 0 1 14.5 20 H11"/></svg></button><button id="h-redo" class="icon-btn" disabled aria-label="Redo (Ctrl+Shift+Z)" title="Redo (Ctrl+Shift+Z)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6 L19 10 L15 14"/><path d="M19 10 H9.5 A5 5 0 0 0 9.5 20 H13"/></svg></button><button id="t-set" class="icon-btn" data-win="g-set" aria-pressed="false" aria-label="Settings" title="Settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/><circle cx="8" cy="6" r="2.2" class="knob"/><circle cx="16" cy="12" r="2.2" class="knob"/><circle cx="10" cy="18" r="2.2" class="knob"/></svg></button>
   </header>
@@ -232,14 +232,14 @@
         <div class="fp-head" data-drag="g-mot" title="drag to move"><span>Motion</span><span><button id="mo-reset" class="linkbtn" title="remove every added motion">reset</button><button id="mo-undo" class="linkbtn" hidden title="bring back what reset removed">undo</button><button id="mo-orig" class="linkbtn" aria-pressed="false" title="show the clip without the added motions (O)">show original</button><button class="linkbtn" data-close-win="g-mot">close</button></span></div>
         <p class="sentence">To <button id="m-joint" class="word-btn" type="button" aria-haspopup="dialog" aria-expanded="false" title="pick the joint: search by name or tag; star the ones you use often">the whole avatar ▾</button> add <select id="m-kind" class="word"><option value="rot">a rotation</option><option value="pos">an offset</option></select>
           <span id="m-axword">about</span> <select id="m-axis" class="word" title="the joint's own axes: up, left, fwd (for the whole avatar: its up, its left, its forward)"><option value="up">up</option><option value="left">left</option><option value="fwd">fwd</option></select>,
-          shaped as <select id="m-shape" class="word"><option value="steady">a steady change</option><option value="wave">a wave</option><option value="bob">a bob</option><option value="ease">an ease in and out</option><option value="custom">custom</option></select>
+          shaped as <button id="m-shape" class="word-btn" type="button" aria-haspopup="dialog" aria-expanded="false" title="the shape of the change: built in, or your own named formulas (search, and star your favourites)">a steady change ▾</button>
           <span id="m-amtw"><span class="scrub" data-scrub="m-amt" data-step="0.5" data-default="10">of</span> <input id="m-amt" class="word num" type="number" step="1" value="10"> <span id="m-unit">°</span></span><span id="m-repw">,
           <span class="scrub" data-scrub="m-reps" data-step="0.05" data-default="1">repeated</span> <input id="m-reps" class="word num" type="number" min="0" step="0.5" value="1"> times</span>
           over <select id="m-span" class="word"><option value="sel">the selected part</option><option value="all">the whole clip</option></select>.</p>
         <p class="sentence">Formula <input id="m-expr" class="m-expr" type="text" spellcheck="false" value="10*u" title="u runs 0 to 1 across the part, t is the time in seconds; tilt, roll, yaw (°) and left, up, fwd (cm) are this joint's own values at that moment (before Motion), head.tilt and the like another joint's; + - * / ^, brackets, pi, sin, cos, abs, min, max, sqrt, ..."> <span id="m-unit2" class="hint">°</span>
-          <button id="m-add" class="small">Add</button><button id="m-cancel" class="linkbtn" hidden>cancel</button><br><span id="m-err" class="hint"></span></p>
+          <button id="m-insert" class="linkbtn" type="button" aria-haspopup="dialog" aria-expanded="false" title="put a word in the formula where the cursor is: each with what it means">insert ▾</button><button id="m-save" class="linkbtn" type="button" title="keep this formula under a name, in the shape list">save as…</button><span id="m-savew" hidden><input id="m-save-name" class="m-name" type="text" placeholder="a name" aria-label="name for the formula"> <button id="m-save-ok" class="small">Save</button><button id="m-save-x" class="linkbtn">cancel</button></span><br>
+          <button id="m-add" class="small">Add</button><button id="m-cancel" class="linkbtn" hidden>cancel</button> <label class="m-preview" title="show the motion as you change it, before adding it"><input type="checkbox" id="m-preview"> preview</label><br><span id="m-err" class="hint"></span></p>
         <div id="m-list" class="act-list"></div>
-        <p class="sentence"><span class="hint" id="m-note"></span></p>
       </div>
       <div class="floatpanel toolwin" id="g-skip" hidden>
         <div class="fp-head" data-drag="g-skip" title="drag to move"><span>Locate frame</span><button class="linkbtn" data-close-win="g-skip">close</button></div>
@@ -293,30 +293,30 @@
 <div id="scrubtip" hidden></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="js/core.js?v=a2900afa0a"></script>
-<script src="js/splash.js?v=a2900afa0a"></script>
-<script src="js/py.js?v=a2900afa0a"></script>
-<script src="js/state.js?v=a2900afa0a"></script>
-<script src="js/viewer.js?v=a2900afa0a"></script>
-<script src="js/playback.js?v=a2900afa0a"></script>
-<script src="js/timeline.js?v=a2900afa0a"></script>
-<script src="js/seam.js?v=a2900afa0a"></script>
-<script src="js/limbs.js?v=a2900afa0a"></script>
-<script src="js/windows.js?v=a2900afa0a"></script>
-<script src="js/feet.js?v=a2900afa0a"></script>
-<script src="js/floor.js?v=a2900afa0a"></script>
-<script src="js/picker.js?v=a2900afa0a"></script>
-<script src="js/locate.js?v=a2900afa0a"></script>
-<script src="js/settings.js?v=a2900afa0a"></script>
-<script src="js/fitting.js?v=a2900afa0a"></script>
-<script src="js/motions.js?v=a2900afa0a"></script>
-<script src="js/actions.js?v=a2900afa0a"></script>
-<script src="js/clip.js?v=a2900afa0a"></script>
-<script src="js/files.js?v=a2900afa0a"></script>
-<script src="js/save.js?v=a2900afa0a"></script>
-<script src="js/library.js?v=a2900afa0a"></script>
-<script src="js/hist.js?v=a2900afa0a"></script>
-<script src="js/tools.js?v=a2900afa0a"></script>
-<script src="js/main.js?v=a2900afa0a"></script>
+<script src="js/core.js?v=2350caad87"></script>
+<script src="js/splash.js?v=2350caad87"></script>
+<script src="js/py.js?v=2350caad87"></script>
+<script src="js/state.js?v=2350caad87"></script>
+<script src="js/viewer.js?v=2350caad87"></script>
+<script src="js/playback.js?v=2350caad87"></script>
+<script src="js/timeline.js?v=2350caad87"></script>
+<script src="js/seam.js?v=2350caad87"></script>
+<script src="js/limbs.js?v=2350caad87"></script>
+<script src="js/windows.js?v=2350caad87"></script>
+<script src="js/feet.js?v=2350caad87"></script>
+<script src="js/floor.js?v=2350caad87"></script>
+<script src="js/picker.js?v=2350caad87"></script>
+<script src="js/locate.js?v=2350caad87"></script>
+<script src="js/settings.js?v=2350caad87"></script>
+<script src="js/fitting.js?v=2350caad87"></script>
+<script src="js/motions.js?v=2350caad87"></script>
+<script src="js/actions.js?v=2350caad87"></script>
+<script src="js/clip.js?v=2350caad87"></script>
+<script src="js/files.js?v=2350caad87"></script>
+<script src="js/save.js?v=2350caad87"></script>
+<script src="js/library.js?v=2350caad87"></script>
+<script src="js/hist.js?v=2350caad87"></script>
+<script src="js/tools.js?v=2350caad87"></script>
+<script src="js/main.js?v=2350caad87"></script>
 </body>
 </html>

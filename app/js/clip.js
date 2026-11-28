@@ -102,7 +102,7 @@
     S.shownSource = S.source ? S.source.id : null;
     if (!sameClip) {
       setTimeout(() => V.setView('reset'), 0);
-      V.P.limbAdj = {}; Motions.reset(); $('fitwalk-note').textContent = ''; V.P.bridge = null; Seam.stopSeamModes(); Limbs.selectLimb(null); Windows.setOriginal(null);
+      V.P.limbAdj = {}; Motions.reset(); V.P.bridge = null; Seam.stopSeamModes(); Limbs.selectLimb(null); Windows.setOriginal(null);
       Playback.setTime(0); Timeline.resetRange(); Hist.histReset();   // a new animation: a fresh history
     } else if (fromBake) {
       const sel = V.P.selected; V.P.bridge = null; Playback.setTime(0); Timeline.resetRange(); Limbs.selectLimb(sel && V.limbs.includes(sel) ? sel : null);

@@ -71,12 +71,16 @@ from the same searchable list as Locate frame's, with its own favourites) over t
 selected part or the whole clip, each defined by a formula in u (0 to 1 across the part)
 and t (seconds): pick a shape (a steady change, a wave, a bob, an ease in and out) with an
 amount and repeats and it writes the formula, or type your own (+ - * / ^, brackets, pi,
-sin, cos, abs, min, max, sqrt, ...). A formula can use the joint's own values at that
+sin, cos, abs, min, max, sqrt, ...). The shape is picked from a searchable list with
+favourites; "save as…" keeps the formula under a name, and your formulas come first in that
+list (× removes one). "insert ▾" lists every word a formula understands, each with what it
+means, and puts the one you pick where the cursor is. "preview" (in the bar and the window)
+shows the motion as you change it, before it is added; Add keeps it. A formula can use the joint's own values at that
 moment, tilt, roll, yaw (degrees) and left, up, fwd (cm), as the sequence has them with
 the limb adjustments but before Motion, and another joint's as head.tilt, pelvis.up and
 the like: 0.5*tilt makes a joint swing half as far again, 0.3*pelvis.up adds a little of
 the hips' bob to the head. Each is listed with an on/off box, edit and remove;
-the window has reset with undo and its own "show original"; saving bakes them in with a
+the window has reset (every added motion, with undo) and its own "show original"; saving bakes them in with a
 key every 1/30 s. "Fit as a walk", in the Fit section, does the usual steps for a walk in
 one go (bounce from its guess, snapping footfalls, toes kept out of the floor). A click on the view starts and stops playback; a drag turns the camera.
 

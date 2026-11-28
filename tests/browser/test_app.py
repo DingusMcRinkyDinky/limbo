@@ -142,6 +142,36 @@ def test_motion_wave_bob_values_and_errors(app):
     assert "added motions" in app.page.inner_text("#orig-text")
 
 
+def test_motion_preview_shapes_and_formula_words(app):
+    p = app.page; app.pause(); app.tool("mot")
+    pose = lambda: app.js("limboDebug.V.jointPose('head', 0.2625, 'parent')")["rot"][2]
+    y0 = pose()
+    _pick_joint(p, "head"); p.select_option("#m-span", "all")
+    p.click("#m-shape"); p.fill("#pick-search", "wave"); p.keyboard.press("Enter"); p.wait_for_timeout(100)
+    assert "a wave" in p.inner_text("#m-shape") and "sin(" in p.input_value("#m-expr")
+    p.check("#optbar [data-m='m-preview']"); p.wait_for_timeout(400)   # the bar's tick box is the window's
+    assert p.is_checked("#m-preview") and abs(pose() - y0) > 3 and app.js("limboDebug.V.P.motions.length") == 0
+    p.fill("#m-amt", "20"); p.dispatch_event("#m-amt", "input"); p.wait_for_timeout(400)   # live: follows the form
+    y20 = pose(); assert abs(y20 - y0) > 10
+    p.uncheck("#m-preview"); p.wait_for_timeout(400)
+    assert abs(pose() - y0) < 0.3
+    # your own formula: saved under a name, listed first, picked back
+    p.fill("#m-expr", "5*u"); p.dispatch_event("#m-expr", "input")
+    p.click("#m-save"); p.fill("#m-save-name", "slow turn"); p.keyboard.press("Enter")
+    assert "slow turn" in p.inner_text("#m-shape") and "slow turn" in p.inner_text("#status")
+    p.click("#m-shape"); p.fill("#pick-search", "wave"); p.keyboard.press("Enter")
+    p.click("#m-shape"); p.fill("#pick-search", ""); p.wait_for_timeout(100)
+    assert p.inner_text("#pick-list .pick-head >> nth=0") == "Your formulas"
+    p.fill("#pick-search", "slow turn"); p.keyboard.press("Enter")
+    assert p.input_value("#m-expr") == "5*u"
+    # insert a word where the cursor is; a function puts the cursor inside its brackets
+    p.fill("#m-expr", "5*"); p.focus("#m-expr"); p.keyboard.press("End")
+    p.click("#m-insert"); p.fill("#pick-search", "sin"); p.keyboard.press("Enter"); p.keyboard.type("u")
+    assert p.input_value("#m-expr") == "5*sin(u)" and p.inner_text("#m-shape").startswith("custom")
+    p.click("#m-add"); p.wait_for_timeout(300)
+    assert p.inner_text("#status").startswith("Added head")
+
+
 def test_motion_is_saved_in_the_file(app, tmp_path):
     app.pause(); app.tool("mot")
     _add_motion(app, "head", "rot", "up", "30*sin(2*pi*2*u)")

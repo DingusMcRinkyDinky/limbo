@@ -259,24 +259,26 @@
     }
     const fnCache = new Map();
     function fnOf(expr) { if (!fnCache.has(expr)) { let f = null; try { f = compileExpr(expr); } catch (e) { f = null; } fnCache.set(expr, f); } return fnCache.get(expr); }
-    function motionsFor(classic, kind) { return P.motions.filter(m => m.on && m.joint === classic && m.kind === kind && fnOf(m.expr)); }
+    // the motions in play: P.preview ({ motion, replaces: id or null }) is Motion's form, previewed: shown, never saved
+    const motionList = (forSave) => (P.preview && !forSave ? P.motions.filter(m => m.id !== P.preview.replaces).concat([P.preview.motion]) : P.motions);
+    function motionsFor(classic, kind, forSave) { return motionList(forSave).filter(m => m.on && m.joint === classic && m.kind === kind && fnOf(m.expr)); }
     function motionValue(m, ts) {
       const u = Math.min(1, Math.max(0, (ts - m.a) / Math.max(1e-6, m.b - m.a)));
       const v = fnOf(m.expr)(u, ts, (j, comp) => jointValue(j || m.joint, comp, ts)); return isFinite(v) ? v : 0;
     }
-    function motionRot(classic, ts) {
+    function motionRot(classic, ts, forSave) {
       let q = null;
-      for (const m of motionsFor(classic, 'rot')) { const r = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...AXIS[m.axis]), ROT_SIGN[m.axis] * motionValue(m, ts) * Math.PI / 180); q = q ? r.multiply(q) : r; }
+      for (const m of motionsFor(classic, 'rot', forSave)) { const r = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...AXIS[m.axis]), ROT_SIGN[m.axis] * motionValue(m, ts) * Math.PI / 180); q = q ? r.multiply(q) : r; }
       return q;
     }
-    function motionPos(classic, ts) {
+    function motionPos(classic, ts, forSave) {
       let v = null;
-      for (const m of motionsFor(classic, 'pos')) { const d = new THREE.Vector3(...AXIS[m.axis]).multiplyScalar(motionValue(m, ts) / 100); v = v ? v.add(d) : d; }
+      for (const m of motionsFor(classic, 'pos', forSave)) { const d = new THREE.Vector3(...AXIS[m.axis]).multiplyScalar(motionValue(m, ts) / 100); v = v ? v.add(d) : d; }
       return v;
     }
-    const motionsOn = (forSave) => P.motions.length && !(P.hideMotions && !forSave);
+    const motionsOn = (forSave) => motionList(forSave).length && !(P.hideMotions && !forSave);
     function scaleRot(classic, q, forSave = false, tms = null) {
-      const mq = tms != null && motionsOn(forSave) ? motionRot(classic, tms / 1000) : null;
+      const mq = tms != null && motionsOn(forSave) ? motionRot(classic, tms / 1000, forSave) : null;
       const out0 = scaleRotLimb(classic, q, forSave, tms);
       return mq ? mq.multiply(out0) : out0;
     }
@@ -309,7 +311,7 @@
                               : fade(Math.abs(tms - n.t), n.w);
     }
     function adjPos(classic, p, forSave = false, tms = null) {   // p: the key's translation in metres, avatar file axes (+x left, +y up, +z forward)
-      const out = adjPosLimb(classic, p, forSave, tms), mv = tms != null && motionsOn(forSave) ? motionPos(classic, tms / 1000) : null;
+      const out = adjPosLimb(classic, p, forSave, tms), mv = tms != null && motionsOn(forSave) ? motionPos(classic, tms / 1000, forSave) : null;
       return mv ? out.clone().add(mv) : out;
     }
     function adjPosLimb(classic, p, forSave, tms) {
@@ -329,7 +331,7 @@
     }
     const slMat = new THREE.MeshStandardMaterial({ color: 0x3fb8af, emissive: 0x0f3b38 }), slLine = new THREE.LineBasicMaterial({ color: 0x3fb8af });
     const awMat = new THREE.MeshStandardMaterial({ color: 0xf2b134, emissive: 0x4a3410 }), awLine = new THREE.LineBasicMaterial({ color: 0xf2b134 });
-    const P = { motions: [], hideMotions: false, bob: 1, lift: 0, floorOff: 0, hideFloor: false, hideBridge: false, srcBob: 1, heightScale: 1, plantCurve: null, PLANT_N: 70, turn: false, lock: false, limbAdj: {}, selected: null, jointsOnly: false, bridge: null };
+    const P = { motions: [], preview: null, hideMotions: false, bob: 1, lift: 0, floorOff: 0, hideFloor: false, hideBridge: false, srcBob: 1, heightScale: 1, plantCurve: null, PLANT_N: 70, turn: false, lock: false, limbAdj: {}, selected: null, jointsOnly: false, bridge: null };
     function dispose(root) { if (!root) return; root.traverse(o => { if (o.geometry && o.geometry !== jointGeom) o.geometry.dispose(); }); scene.remove(root); }
 
     function load(data) {

@@ -6,7 +6,8 @@
   // One popup, shared by every picker: make() returns a picker whose open(button) fills the popup and hangs it
   // under that button. cfg: title (for screen readers), rows() -> [{ id, name, tag, section }] in order,
   // sections (their titles, in order; favourites come first), value() (the id now chosen, shown highlighted),
-  // pick(id), favKey and favDefault (where the favourites are kept), changed() (after a star is toggled).
+  // placeholder (the search box's hint), pick(id), favKey and favDefault (where the favourites are kept), changed() (after a star is toggled). A row with
+  // remove() gets a × that calls it.
   const pop = $('pick-pop'), search = $('pick-search'), list = $('pick-list');
   let cur = null, anchor = null;
   const nice = (c) => { const m = /^(lf|rt)(.+)$/.exec(c); return m ? (m[1] === 'lf' ? 'Left ' : 'Right ') + m[2] : c.charAt(0).toUpperCase() + c.slice(1); };
@@ -31,7 +32,12 @@
           cur.favs = fav ? favs.filter(x => x !== r.id) : [...favs, r.id]; store.set(cfg.favKey, cur.favs);
           render(); if (cfg.changed) cfg.changed();
         });
-        list.append(el('div', { className: 'pick-row' }, b, star));
+        const row = el('div', { className: 'pick-row' }, b, star);
+        if (r.remove) {   // one of your own: it can be removed
+          const x = el('button', { className: 'pick-star', textContent: '×', title: 'remove' }); x.setAttribute('aria-label', 'Remove ' + r.name);
+          x.addEventListener('click', () => { r.remove(); render(); }); row.append(x);
+        }
+        list.append(row);
       }
     };
     section('Favourites', favs.map(id => rows.find(r => r.id === id)).filter(Boolean));
@@ -42,7 +48,7 @@
     if (cur === p && !pop.hidden) { close(true); return; }
     close(false);
     cur = p; anchor = from; pop.hidden = false; pop.setAttribute('aria-label', p.cfg.title); from.setAttribute('aria-expanded', 'true');
-    search.value = ''; render();
+    search.value = ''; search.placeholder = p.cfg.placeholder || 'Search joints and tags…'; search.setAttribute('aria-label', search.placeholder.replace('…', '')); render();
     const r = from.getBoundingClientRect();
     pop.style.left = Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8)) + 'px';
     pop.style.top = (r.bottom + 6 + pop.offsetHeight < innerHeight ? r.bottom + 6 : Math.max(8, r.top - 6 - pop.offsetHeight)) + 'px';
@@ -54,7 +60,10 @@
     if (anchor) { anchor.setAttribute('aria-expanded', 'false'); if (refocus) anchor.focus(); }
     cur = null; anchor = null;
   }
-  function choose(id) { const p = cur, from = anchor; close(false); p.cfg.pick(id); if (from && from.isConnected) from.focus(); }
+  function choose(id) {   // back to the button, unless picking moved the focus on (into a field, say)
+    const p = cur, from = anchor; close(false); p.cfg.pick(id);
+    const a = document.activeElement; if (from && from.isConnected && (!a || a === document.body || pop.contains(a))) from.focus();
+  }
   search.addEventListener('input', render);
   search.addEventListener('keydown', e => {
     if (e.key === 'Enter') {   // the one named exactly, else the first in the list (no default: the key would click the button that gets focus)
