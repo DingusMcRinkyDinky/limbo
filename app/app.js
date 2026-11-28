@@ -795,7 +795,7 @@
   let hereMoving = false;
   function syncHere() {
     const auto = isAuto(), moving = !!(playing || seamPlay), hint = $('here-hint');
-    $('setfloor').disabled = auto || moving;
+    $('setfloor').disabled = moving; $('setfloor').hidden = auto;   // snapping applies to the whole clip at once: no 'here'
     if (auto) { hint.textContent = ''; return; }
     if (moving) {
       hint.innerHTML = ''; const a = document.createElement('button'); a.className = 'linkbtn'; a.textContent = 'Skip to';
@@ -1849,6 +1849,16 @@
   heightEl.addEventListener('input', () => { V.P.heightScale = Math.abs(parseFloat(heightEl.value) - baseHeight()) <= parseFloat(heightEl.step || "0.05") / 2 + 1e-9 ? 1 : parseFloat(heightEl.value) / baseHeight(); $('heightv').textContent = parseFloat(heightEl.value).toFixed(2) + ' m, translation x' + ((V.D ? V.D.scale : 1) * V.P.heightScale).toFixed(2); resetWorst(); scheduleVerdict(); scheduleHint(); });
   $('bob').addEventListener('input', e => { V.P.bob = parseFloat(e.target.value); $('bobv').textContent = 'x' + V.P.bob.toFixed(2); resetWorst(); scheduleVerdict(); });
   $('usehint').addEventListener('click', () => { if (hintValue === null) return; $('bob').value = hintValue.toFixed(2); $('bob').dispatchEvent(new Event('input')); });
+  // Fit as a walk: the usual steps in one go, each left as an ordinary setting to adjust afterwards
+  $('fitwalk').addEventListener('click', () => {
+    const done = [];
+    if (hintValue !== null && !$('usehint').disabled) { $('usehint').click(); done.push('bounce x' + hintValue.toFixed(2) + ' (the guess)'); }
+    if ($('mode').value !== 'snap') { $('mode').value = 'snap'; $('mode').dispatchEvent(new Event('change')); }
+    done.push('footfalls snapped onto the floor');
+    if (!$('level-toes').checked) { $('level-toes').checked = true; $('level-toes').dispatchEvent(new Event('change')); }
+    done.push('toes kept out of the floor' + (num('toes-sink', 0) ? ' (sinking up to ' + num('toes-sink', 0) + ' cm)' : ''));
+    $('fitwalk-note').textContent = 'Done: ' + done.join(', ') + '. All of it can be changed in the sliders and in Set floor.';
+  });
   $('lift').addEventListener('input', e => { V.P.lift = parseFloat(e.target.value); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); scheduleVerdict(); });
 
   function isAuto() { return $('mode').value === 'snap'; }
