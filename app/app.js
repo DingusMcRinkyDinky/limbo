@@ -568,7 +568,7 @@
     const DOT_PX = 8;   // full size at the normal viewing distance (about 16 px across); zooming in they stop growing at that
     function sizeJointDots() {
       const v = new THREE.Vector3();
-      for (const m of jointMarks) { m.getWorldPosition(v); const r = Math.min(m.userData.rMax, DOT_PX * pxWorld(v)); m.userData.r = r; m.scale.setScalar(r); m.userData.axes.scale.setScalar(r * 3.2);
+      for (const m of jointMarks) { m.getWorldPosition(v); const r = Math.min(m.userData.rMax, DOT_PX * pxWorld(v)); m.userData.r = r; m.scale.setScalar(r); m.userData.axes.scale.setScalar(r * 3.2); m.userData.axes.visible = P.showAxes !== false;
         if (m.userData.classic === P.selected) ringGroup.scale.setScalar(r * 4.5); }
     }
     function pickGizmo(clientX, clientY) {   // 'left' / 'up' / 'fwd' label under the pointer, or null
@@ -1319,14 +1319,14 @@
   }
   // tools: the floor and skip bars open from buttons in the top-left corner (remembered in this browser)
   function syncTools() {
-    for (const [btn, grp] of [['t-floor', 'g-floor'], ['t-skip', 'g-skip'], ['t-seam', 'seam-panel'], ['t-mot', 'g-mot'], ['t-act', 'g-act']]) $(grp).hidden = $(btn).getAttribute('aria-pressed') !== 'true';
+    for (const [btn, grp] of [['t-floor', 'g-floor'], ['t-skip', 'g-skip'], ['t-seam', 'seam-panel'], ['t-mot', 'g-mot'], ['t-act', 'g-act'], ['t-set', 'g-set']]) $(grp).hidden = $(btn).getAttribute('aria-pressed') !== 'true';
     if ($('seam-panel').hidden) stopSeamModes(); else renderSeamPanel();
     syncFloor();
     placeWindows();
   }
   // the floor and skip windows stack under their buttons; the limb panel opens beside them (or below, if there is no room);
   // a window that was dragged stays where it was put
-  let winOrder = ['g-skip', 'g-floor', 'seam-panel', 'g-mot', 'g-act'];
+  let winOrder = ['g-skip', 'g-floor', 'seam-panel', 'g-mot', 'g-act', 'g-set'];
   // the window opened or clicked last is drawn in front of the others
   let zTop = 10;
   function raise(w) { if (w && w.style.zIndex != zTop) w.style.zIndex = ++zTop; }
@@ -1345,7 +1345,7 @@
     else if (right + 8 + lp.offsetWidth <= st.width - 14) { lp.style.left = (right + 8) + 'px'; lp.style.top = (tl.hidden ? 46 : tl.offsetTop + tl.offsetHeight + 6) + 'px'; }
     else { lp.style.left = '14px'; lp.style.top = y + 'px'; }
   }
-  for (const id of ['g-floor', 'g-skip', 'seam-panel', 'g-mot', 'g-act', 'limb-panel', 'tools']) new ResizeObserver(() => placeWindows()).observe($(id));
+  for (const id of ['g-floor', 'g-skip', 'seam-panel', 'g-mot', 'g-act', 'g-set', 'limb-panel', 'tools']) new ResizeObserver(() => placeWindows()).observe($(id));
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => $(b.dataset.close).click()));
   document.querySelectorAll('.fp-head[data-drag]').forEach(h => {
     const w = $(h.dataset.drag); let d = null;
@@ -1354,11 +1354,11 @@
       w.style.left = Math.min(Math.max(0, e.clientX - d.x), st.width - w.offsetWidth) + 'px'; w.style.top = Math.min(Math.max(0, e.clientY - d.y), st.height - 60) + 'px'; });
     h.addEventListener('pointerup', () => { d = null; });
   });
-  for (const [btn, key] of [['t-floor', 'limbo-tool-floor'], ['t-skip', 'limbo-tool-skip'], ['t-seam', 'limbo-tool-seam'], ['t-mot', 'limbo-tool-mot'], ['t-act', 'limbo-tool-act']]) {
+  for (const [btn, key] of [['t-floor', 'limbo-tool-floor'], ['t-skip', 'limbo-tool-skip'], ['t-seam', 'limbo-tool-seam'], ['t-mot', 'limbo-tool-mot'], ['t-act', 'limbo-tool-act'], ['t-set', 'limbo-tool-set']]) {
     try { if (localStorage.getItem(key) === '1') $(btn).setAttribute('aria-pressed', 'true'); } catch (e) { /* no storage: start closed */ }
     $(btn).addEventListener('click', () => {
       const on = $(btn).getAttribute('aria-pressed') !== 'true'; $(btn).setAttribute('aria-pressed', String(on));
-      if (on) { const id = { 't-floor': 'g-floor', 't-skip': 'g-skip', 't-seam': 'seam-panel', 't-mot': 'g-mot', 't-act': 'g-act' }[btn]; winOrder = [id, ...winOrder.filter(x => x !== id)]; }
+      if (on) { const id = { 't-floor': 'g-floor', 't-skip': 'g-skip', 't-seam': 'seam-panel', 't-mot': 'g-mot', 't-act': 'g-act', 't-set': 'g-set' }[btn]; winOrder = [id, ...winOrder.filter(x => x !== id)]; }
       try { localStorage.setItem(key, on ? '1' : '0'); } catch (e) { /* not remembered */ }
       syncTools();
     });
@@ -1955,8 +1955,51 @@
   $('skelplace').addEventListener('change', () => { V.P.skelDistManual = null; V.layout(); });
   $('skeldist').addEventListener('input', e => { V.P.skelDistManual = parseFloat(e.target.value); V.layout(); });
   $('skeldist').addEventListener('dblclick', () => { V.P.skelDistManual = null; V.layout(); });
-  $('turn').addEventListener('change', e => { V.P.turn = e.target.checked; V.layout(); });
-  $('lock').addEventListener('change', e => { V.P.lock = e.target.checked; resetWorst(); scheduleVerdict(); });
+  $('turn').addEventListener('change', e => { V.P.turn = e.target.checked; $('turn-btn').setAttribute('aria-pressed', String(e.target.checked)); V.layout(); });
+  $('turn-btn').addEventListener('click', () => { $('turn').checked = !$('turn').checked; $('turn').dispatchEvent(new Event('change')); });
+  $('lock').addEventListener('change', e => { V.P.lock = e.target.checked; syncLockNote(); resetWorst(); scheduleVerdict(); });
+  function syncLockNote() {
+    const mode = $('lock-mode').value, tr = S.travel;
+    $('lock-note').textContent = mode === 'auto' ? ($('lock').checked ? `(locked now: the clip travels ${tr ? tr.net.toFixed(2) + ' m' : ''} one way)` : '(not locked now: the clip stays on the spot)') : '';
+  }
+  $('lock-mode').addEventListener('change', () => {
+    const mode = $('lock-mode').value; $('lock').checked = mode === 'on' ? true : mode === 'off' ? false : !!S.travel;
+    $('lock').dispatchEvent(new Event('change')); saveSettings();
+  });
+  $('show-axes').addEventListener('change', () => { V.P.showAxes = $('show-axes').checked; V.drawJoints(); saveSettings(); });
+  // settings kept in this browser: skeleton and how it stands, joint axes, overlay, lock in place, window positions
+  const SETTINGS_KEY = 'limbo-settings', POS_KEY = 'limbo-window-positions';
+  const store = { get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* not kept */ } }, del(k) { try { localStorage.removeItem(k); } catch (e) { /* nothing */ } } };
+  function saveSettings() {
+    store.set(SETTINGS_KEY, { bones: $('bones').checked, skelplace: $('skelplace').value, skeldist: V.P.skelDistManual, axes: $('show-axes').checked, overlay: $('overlay').checked, lock: $('lock-mode').value, rememberPos: $('remember-pos').checked });
+  }
+  for (const id of ['bones', 'skelplace', 'overlay', 'remember-pos']) $(id).addEventListener('change', saveSettings);
+  $('skeldist').addEventListener('change', saveSettings);
+  (function loadSettings() {
+    const st = store.get(SETTINGS_KEY); if (!st) return;
+    if (typeof st.bones === 'boolean') $('bones').checked = st.bones;
+    if (st.skelplace) $('skelplace').value = st.skelplace;
+    if (st.skeldist != null) V.P.skelDistManual = st.skeldist;
+    if (typeof st.axes === 'boolean') { $('show-axes').checked = st.axes; V.P.showAxes = st.axes; }
+    if (typeof st.overlay === 'boolean') $('overlay').checked = st.overlay;
+    if (st.lock) $('lock-mode').value = st.lock;
+    if (typeof st.rememberPos === 'boolean') $('remember-pos').checked = st.rememberPos;
+  })();
+  // window positions: kept when a window is dragged (if wanted), put back on the next visit
+  function saveWindowPos(w) {
+    if (!$('remember-pos').checked || !w || !w.dataset.moved || !w.id) return;
+    const all = store.get(POS_KEY) || {}; all[w.id] = { left: w.style.left, top: w.style.top }; store.set(POS_KEY, all);
+  }
+  document.addEventListener('pointerup', e => { const hd = e.target.closest && e.target.closest('.fp-head'); if (hd) saveWindowPos(hd.closest('.floatpanel')); }, true);
+  (function restoreWindowPos() {
+    if (!$('remember-pos').checked) return;
+    for (const [id, pos] of Object.entries(store.get(POS_KEY) || {})) { const w = $(id); if (w && pos) { w.style.left = pos.left; w.style.top = pos.top; w.dataset.moved = '1'; } }
+  })();
+  $('forget-pos').addEventListener('click', () => {
+    store.del(POS_KEY);
+    document.querySelectorAll('.floatpanel').forEach(w => { delete w.dataset.moved; w.style.left = ''; w.style.top = ''; });
+    placeWindows(); status('Window positions forgotten: windows open in their usual places again.');
+  });
   const heightEl = $('height');
   function baseHeight() { return (V.D && (V.D.targetHeight || V.D.sourceHeight)) || 1.76; }
   heightEl.addEventListener('input', () => { V.P.heightScale = Math.abs(parseFloat(heightEl.value) - baseHeight()) <= parseFloat(heightEl.step || "0.05") / 2 + 1e-9 ? 1 : parseFloat(heightEl.value) / baseHeight(); $('heightv').textContent = parseFloat(heightEl.value).toFixed(2) + ' m, translation x' + ((V.D ? V.D.scale : 1) * V.P.heightScale).toFixed(2); resetWorst(); scheduleVerdict(); scheduleHint(); });
@@ -2152,10 +2195,13 @@
     $('overlay-label').hidden = !V.hasSource;   // only meaningful with a Second Life figure to overlay
     if (!V.hasSource) $('overlay').checked = false;
     const travel = travelsInOneDirection(D);
-    if (sameClip || fromBake) { V.P.lock = $('lock').checked; }   // same animation (another avatar, an applied bridge): keep the user's choice
-    else { $('lock').checked = !!travel; V.P.lock = !!travel; }
-    if (!(sameClip || fromBake)) $('lock-label').title = travel ? 'locked automatically: the pelvis travels ' + travel.net.toFixed(2) + ' m in one direction over the clip' : 'drop the sideways and forward pelvis travel so the avatar stays on the spot';
-    if (travel && !(sameClip || fromBake)) { (D.notes = D.notes || []).push('Locked in place automatically: the pelvis travels ' + travel.net.toFixed(2) + ' m in one direction over the clip (a travelling animation). Untick "lock in place" to see it travel.'); $('notes').textContent = D.notes.join('\n'); }
+    const lockMode = $('lock-mode').value;   // auto: locked when the clip travels steadily one way; on / off: always / never
+    if (lockMode !== 'auto') $('lock').checked = lockMode === 'on';
+    else if (!(sameClip || fromBake)) $('lock').checked = !!travel;   // same animation (another avatar, an applied bridge): as it was
+    V.P.lock = $('lock').checked;
+    if (!(sameClip || fromBake)) S.travel = travel;
+    syncLockNote();
+    if (travel && lockMode === 'auto' && !(sameClip || fromBake)) { (D.notes = D.notes || []).push('Locked in place automatically: the pelvis travels ' + travel.net.toFixed(2) + ' m in one direction over the clip (a travelling animation). Set "Lock in place" to off in the settings (⚙) to see it travel.'); $('notes').textContent = D.notes.join('\n'); }
     $('cap-aw').textContent = D.avatar ? (($('avatar-select').selectedOptions[0] || {}).textContent || S.avatars[S.avatarId].name) : 'stick figure';
     $('save').disabled = false; $('step-fit').classList.add('done');
     // a new animation starts clean; another avatar for the same animation keeps the limb adjustments, the cut and the moment

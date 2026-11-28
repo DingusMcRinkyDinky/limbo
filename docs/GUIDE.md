@@ -110,3 +110,13 @@ uploader accepts such names is still to be tested.
 Skinned avatars are drawn as a mesh that bends with the bones. They stand in a T-pose,
 the classic ones with arms down, so a sequence made for one kind holds the arms wrong
 on the other.
+
+## Settings (⚙)
+
+The ⚙ button after the tools opens the display settings: the skeleton (on or off, and
+where it stands: on the avatar, beside, behind, or only the skeleton, with the distance),
+the joint axes (the small arrows on each joint), the overlay of the Second Life source,
+"Lock in place" (auto: locked when the clip travels steadily in one direction; on; off),
+and "remember window positions" with a button to forget them. They are kept in this
+browser for the next visit. "⟲ 180°", beside the view buttons, turns the avatar half a
+turn for files that follow the other convention.

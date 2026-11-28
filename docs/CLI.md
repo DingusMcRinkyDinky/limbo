@@ -97,8 +97,9 @@ Frame: avatar files face +Z with the left arm at +X, and text sequences use that
 frame. Binary (LifeForms) sequences are left-handed, z mirrored; they are converted
 when read and written. This was established on 14 official walks: only this reading
 gives forward-bending knees, hips twisting with the leg swing, the swing-side hip
-dropping and the pelvis swaying over the standing foot, for both formats. "turn 180°"
-in the transport bar shows the other reading anyway, and "lock in place" drops the
+dropping and the pelvis swaying over the standing foot, for both formats. the "⟲ 180°"
+button beside the view buttons shows the other reading anyway, and "Lock in place" (in
+the settings, ⚙: auto, on or off) drops the
 horizontal pelvis travel so a walk stays on the spot (baked into the saved file too).
 
 Name styles: `auto` (default: `classic` for `.rwx` avatars, `cav` otherwise),

@@ -352,3 +352,10 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 #g-mot .act-list { margin: 0 10px 0 19px; font-size: 12px; }
 #g-mot .m-row { display: flex; align-items: center; gap: 4px; padding: 2px 0; color: var(--muted); }
 #g-mot .m-row.on span { color: var(--aw); }
+/* the settings window */
+#g-set { width: min(560px, calc(100% - 28px)); }
+#g-set .set-row label { display: inline-flex; align-items: center; gap: 6px; margin-right: 10px; color: var(--muted); }
+#g-set .set-row label[hidden] { display: none; }
+#g-set select { font-size: 12px; }
+#tools button#t-set { font-size: 14px; padding: 2px 9px; }
+#views #turn-btn[aria-pressed="true"] { border-color: var(--aw); color: var(--aw); }
