@@ -141,6 +141,17 @@
     const jointDotGeom = new THREE.SphereGeometry(1, 12, 9);
     const jointMat = new THREE.MeshBasicMaterial({ color: 0xf2b134, depthTest: false, transparent: true, opacity: .95 });
     function sceneUpdateWorld() { scene.updateMatrixWorld(true); }
+    // checker: a pattern from each vertex's own (bind) position, so it sticks to the part and slides when it turns
+    const checkerU = { uChecker: { value: 0 }, uCheckK: { value: 100 } };
+    function withChecker(mat) {
+      mat.onBeforeCompile = (sh) => {
+        sh.uniforms.uChecker = checkerU.uChecker; sh.uniforms.uCheckK = checkerU.uCheckK;
+        sh.vertexShader = 'varying vec3 vObjPos;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vObjPos = position;');
+        sh.fragmentShader = 'uniform float uChecker; uniform float uCheckK; varying vec3 vObjPos;\n' + sh.fragmentShader.replace('#include <color_fragment>',
+          '#include <color_fragment>\n if (uChecker > 0.5) { vec3 c = floor(vObjPos * uCheckK); float f = mod(c.x + c.y + c.z, 2.0); diffuseColor.rgb = mix(diffuseColor.rgb * 0.35, mix(diffuseColor.rgb, vec3(1.0), 0.35), f); }');
+      };
+      return mat;
+    }
     // per-limb motion scaling: the rotation relative to a reference pose (the clip's average, or standing) times f
     function seqMeans() {
       meanQ = {}; meanP = {}; axisR = {}; axisP = {};
@@ -192,12 +203,18 @@
     function scaleRot(classic, q, forSave = false, tms = null) {
       const a = P.limbAdj[classic]; if (!a || (P.showOriginal && !forSave)) return q;
       let out = q;
-      if (Math.abs(a.f - 1) > 1e-6) {
+      if (Math.abs(a.f - 1) > 1e-6 || (a.fax && a.fax.some(v => Math.abs(v - 1) > 1e-6))) {
         const ref = a.about === 'rest' ? new THREE.Quaternion() : (meanQ[classic] || new THREE.Quaternion());
         const d = ref.clone().invert().multiply(q); if (d.w < 0) { d.x = -d.x; d.y = -d.y; d.z = -d.z; d.w = -d.w; }
         const ang = 2 * Math.acos(Math.min(1, d.w)), sn = Math.sqrt(Math.max(0, 1 - d.w * d.w));
-        const fw = weighted(a.f, a.wr || 0, rotVec(d), axisR[classic]);
-        if (sn > 1e-9) out = ref.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(d.x / sn, d.y / sn, d.z / sn), ang * fw));
+        if (a.fax) {   // per axis: the deviation as a rotation vector, each component scaled (x tilt, y yaw, z roll)
+          const rv = rotVec(d), w = a.wr || 0, ax = axisR[classic];
+          const sc = new THREE.Vector3(rv.x * weighted(a.fax[0], w, rv, ax), rv.y * weighted(a.fax[2], w, rv, ax), rv.z * weighted(a.fax[1], w, rv, ax));
+          const ln = sc.length(); out = ln < 1e-9 ? ref.clone() : ref.clone().multiply(new THREE.Quaternion().setFromAxisAngle(sc.clone().multiplyScalar(1 / ln), ln));
+        } else {
+          const fw = weighted(a.f, a.wr || 0, rotVec(d), axisR[classic]);
+          if (sn > 1e-9) out = ref.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(d.x / sn, d.y / sn, d.z / sn), ang * fw));
+        }
       }
       if (a.rot && (a.rot[0] || a.rot[1] || a.rot[2])) out = offsetQ(a.rot).multiply(out);
       if (a.nudges && tms != null) for (const n of a.nudges) {   // corrections: smooth ones fade out over ±w, key ones blend to the neighbouring keys
@@ -212,7 +229,10 @@
       const a = P.limbAdj[classic]; if (!a || (P.showOriginal && !forSave)) return p;
       const ref = a.tabout === 'rest' ? new THREE.Vector3() : (meanP[classic] || new THREE.Vector3());
       const dev = p.clone().sub(ref), tf = a.tf == null ? 1 : a.tf;
-      const out = dev.multiplyScalar(weighted(tf, a.wp || 0, dev.clone(), axisP[classic])).add(ref);
+      let out;
+      if (a.tfax) { const w = a.wp || 0, ax = axisP[classic], d0 = dev.clone();
+        out = new THREE.Vector3(dev.x * weighted(a.tfax[0], w, d0, ax), dev.y * weighted(a.tfax[1], w, d0, ax), dev.z * weighted(a.tfax[2], w, d0, ax)).add(ref); }
+      else out = dev.multiplyScalar(weighted(tf, a.wp || 0, dev.clone(), axisP[classic])).add(ref);
       if (a.pos) out.add(new THREE.Vector3(a.pos[0] / 100, a.pos[1] / 100, a.pos[2] / 100));
       return out;
     }
@@ -250,7 +270,7 @@
           if (c.indices.length) {
             const geom = new THREE.BufferGeometry(); geom.setAttribute('position', new THREE.Float32BufferAttribute(c.positions, 3)); geom.setIndex(c.indices); geom.computeVertexNormals();
             const col = c.colors.length ? new THREE.Color(c.colors[0], c.colors[1], c.colors[2]) : new THREE.Color(0.8, 0.8, 0.8);
-            g.add(new THREE.Mesh(geom, new THREE.MeshStandardMaterial({ color: col.getHex() === 0 ? 0x8a8f99 : col, side: THREE.DoubleSide, flatShading: true })));
+            g.add(new THREE.Mesh(geom, withChecker(new THREE.MeshStandardMaterial({ color: col.getHex() === 0 ? 0x8a8f99 : col, side: THREE.DoubleSide, flatShading: true }))));
           }
           if (c.measure && c.measure.length) {   // skinned avatars: each vertex rigidly on its heaviest bone, for the floor tests
             const pg = new THREE.BufferGeometry(); pg.setAttribute('position', new THREE.Float32BufferAttribute(c.measure, 3));
@@ -261,7 +281,7 @@
         sg.updateMatrixWorld(true);
         for (const sk of (D.avatar.skins || [])) {   // skinned avatars: the mesh bends with the bones the sequence drives
           const geom = new THREE.BufferGeometry(); geom.setAttribute('position', new THREE.Float32BufferAttribute(sk.positions, 3)); geom.setIndex(sk.indices);
-          const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(sk.color[0], sk.color[1], sk.color[2]), side: THREE.DoubleSide, flatShading: false });
+          const mat = withChecker(new THREE.MeshStandardMaterial({ color: new THREE.Color(sk.color[0], sk.color[1], sk.color[2]), side: THREE.DoubleSide, flatShading: false }));
           let mesh;
           if (sk.rigid) {
             const holder = byId[sk.holder] || sg, inv = new THREE.Matrix4().copy(holder.matrixWorld).invert().multiply(sg.matrixWorld);
@@ -289,6 +309,7 @@
         awRoot.userData.floor = 0;
       }
       awRoot.add(Object.assign(new THREE.AxesHelper(0.3), { userData: { isAxes: true } }));
+      checkerU.uCheckK.value = 40 / Math.max(0.005, ((D.avatar && D.avatar.height_m) || 1.76) / 10);
       // joint dots (clickable) and the lines between them; drawn on top of the surface
       jointMarks = []; jointParent = {};
       sceneUpdateWorld();
@@ -318,7 +339,7 @@
       const ax = $('axes').checked, bn = $('bones').checked;
       srcRoot.traverse(o => { if (o.userData.isAxes) o.visible = ax; });
       awRoot.traverse(o => { if (o.userData.isAxes) o.visible = o.userData.pivot ? (bn && ax) : ax; });
-      P.showJoints = bn; P.jointsOnly = $('skelonly').checked;
+      P.showJoints = bn; P.jointsOnly = $('skelonly').checked; checkerU.uChecker.value = $('checker').checked ? 1 : 0;
       awRoot.traverse(o => { if ((o.isMesh || o.isSkinnedMesh) && !o.userData.isJoint && o.geometry !== jointGeom) o.visible = !P.jointsOnly; });
       drawJoints();
     }
@@ -818,8 +839,8 @@
   }
   // ------------------------------------------------------------------ limb panel: scale how far one limb moves
   const mirrorOf = (c) => c.startsWith('lf') ? 'rt' + c.slice(2) : (c.startsWith('rt') ? 'lf' + c.slice(2) : null);
-  const NEUTRAL = { f: 1, about: 'avg', wr: 0, rot: [0, 0, 0], tf: 1, tabout: 'avg', wp: 0, pos: [0, 0, 0], nudges: [], retimes: [] };
-  const isNeutral = (a) => Math.abs(a.f - 1) < 1e-6 && Math.abs(a.tf - 1) < 1e-6 && !a.rot.some(v => Math.abs(v) > 1e-6) && !a.pos.some(v => Math.abs(v) > 1e-6) && !(a.nudges && a.nudges.length) && !(a.retimes && a.retimes.length);
+  const NEUTRAL = { f: 1, fax: null, about: 'avg', wr: 0, rot: [0, 0, 0], tf: 1, tfax: null, tabout: 'avg', wp: 0, pos: [0, 0, 0], nudges: [], retimes: [] };
+  const isNeutral = (a) => Math.abs(a.f - 1) < 1e-6 && Math.abs(a.tf - 1) < 1e-6 && !(a.fax && a.fax.some(v => Math.abs(v - 1) > 1e-6)) && !(a.tfax && a.tfax.some(v => Math.abs(v - 1) > 1e-6)) && !a.rot.some(v => Math.abs(v) > 1e-6) && !a.pos.some(v => Math.abs(v) > 1e-6) && !(a.nudges && a.nudges.length) && !(a.retimes && a.retimes.length);
   const swapLR = (n) => ({ left: 'right', right: 'left' }[n] || n);
   function mirrorWeight(c, mir, kind, w) {   // the mirror limb gets the matching end: forward stays forward, left becomes right
     if (!w) return 0;
@@ -840,6 +861,10 @@
     $('lp-rf').value = a.rot[0]; $('lp-rs').value = a.rot[1]; $('lp-rt').value = a.rot[2];
     $('lp-tf').value = a.tf.toFixed(2); $('lp-tabout').value = a.tabout;
     $('lp-wr').value = a.wr || 0; $('lp-wp').value = a.wp || 0;
+    $('lp-flink').checked = !a.fax; $('lp-faxes').hidden = !a.fax; $('lp-f').disabled = $('lp-fv').disabled = !!a.fax; const fx = a.fax || [a.f, a.f, a.f];
+    $('lp-ft').value = fx[0]; $('lp-fr').value = fx[1]; $('lp-fy').value = fx[2];
+    $('lp-tlink').checked = !a.tfax; $('lp-taxes').hidden = !a.tfax; $('lp-tf').disabled = !!a.tfax; const tx = a.tfax || [a.tf, a.tf, a.tf];
+    $('lp-tx').value = tx[0]; $('lp-ty').value = tx[1]; $('lp-tz').value = tx[2];
     const er = V.endNames(c, 'rot'), ep = V.endNames(c, 'pos');
     $('lp-wr-neg').textContent = er[0]; $('lp-wr-pos').textContent = er[1]; $('lp-wp-neg').textContent = ep[0]; $('lp-wp-pos').textContent = ep[1];
     $('lp-wr').closest('p').hidden = !er[0]; $('lp-wp').closest('p').hidden = !ep[0];   // nothing to weight when the limb does not move that way
@@ -848,8 +873,11 @@
   }
   function readPanel() {
     const prev = V.P.limbAdj[V.P.selected];
-    return { f: Math.max(0, num('lp-fv', 1)), about: $('lp-about').value, wr: num('lp-wr'), rot: [num('lp-rf'), num('lp-rs'), num('lp-rt')],
-             tf: Math.max(0, num('lp-tf', 1)), tabout: $('lp-tabout').value, wp: num('lp-wp'), pos: [num('lp-px'), num('lp-py'), num('lp-pz')],
+    const fl = $('lp-flink').checked, tl = $('lp-tlink').checked;
+    return { f: Math.max(0, num('lp-fv', 1)), fax: fl ? null : [num('lp-ft', 1), num('lp-fr', 1), num('lp-fy', 1)].map(v => Math.max(0, v)),
+             about: $('lp-about').value, wr: num('lp-wr'), rot: [num('lp-rf'), num('lp-rs'), num('lp-rt')],
+             tf: Math.max(0, num('lp-tf', 1)), tfax: tl ? null : [num('lp-tx', 1), num('lp-ty', 1), num('lp-tz', 1)].map(v => Math.max(0, v)),
+             tabout: $('lp-tabout').value, wp: num('lp-wp'), pos: [num('lp-px'), num('lp-py'), num('lp-pz')],
              nudges: prev && prev.nudges ? prev.nudges.map(n => ({ ...n, rot: [...n.rot] })) : [], retimes: prev && prev.retimes ? prev.retimes.map(r => ({ ...r })) : [] };
   }
   // corrections at one moment: the fields edit the correction at the paused moment (within one frame), or start one
@@ -929,9 +957,11 @@
   const describe = (a) => {
     const bits = [];
     const wtxt = (w, c, kind) => (w ? ', weighted ' + Math.round(Math.abs(w) * 100) + '% toward ' + V.endNames(c, kind)[w > 0 ? 1 : 0] : '');
-    if (Math.abs(a.f - 1) > 1e-6) bits.push('turns x' + a.f.toFixed(2) + (a.about === 'rest' ? ' (standing)' : '') + wtxt(a.wr, a._c, 'rot'));
+    if (a.fax) bits.push(`turns yaw x${a.fax[2].toFixed(2)}, tilt x${a.fax[0].toFixed(2)}, roll x${a.fax[1].toFixed(2)}` + (a.about === 'rest' ? ' (standing)' : '') + wtxt(a.wr, a._c, 'rot'));
+    else if (Math.abs(a.f - 1) > 1e-6) bits.push('turns x' + a.f.toFixed(2) + (a.about === 'rest' ? ' (standing)' : '') + wtxt(a.wr, a._c, 'rot'));
     if (a.rot.some(v => v)) bits.push(`yaw ${a.rot[2]}°, tilt ${a.rot[0]}°, roll ${a.rot[1]}°`);
-    if (Math.abs(a.tf - 1) > 1e-6) bits.push('moves x' + a.tf.toFixed(2) + (a.tabout === 'rest' ? ' (standing)' : '') + wtxt(a.wp, a._c, 'pos'));
+    if (a.tfax) bits.push(`moves left x${a.tfax[0].toFixed(2)}, up x${a.tfax[1].toFixed(2)}, forward x${a.tfax[2].toFixed(2)}` + (a.tabout === 'rest' ? ' (standing)' : '') + wtxt(a.wp, a._c, 'pos'));
+    else if (Math.abs(a.tf - 1) > 1e-6) bits.push('moves x' + a.tf.toFixed(2) + (a.tabout === 'rest' ? ' (standing)' : '') + wtxt(a.wp, a._c, 'pos'));
     if (a.pos.some(v => v)) bits.push(`offset ${a.pos[0]}/${a.pos[1]}/${a.pos[2]} cm left/up/forward`);
     if (a.retimes && a.retimes.length) bits.push(a.retimes.map(r => 'key ' + r.orig + ' ms moved to ' + r.to + ' ms').join(', '));
     if (a.nudges && a.nudges.length) bits.push(a.nudges.length + ' correction' + (a.nudges.length > 1 ? 's' : '') + ' at ' + a.nudges.map(n => Math.round(n.t) + ' ms').join(', '));
@@ -953,6 +983,12 @@
   $('lp-ndel').addEventListener('click', () => { setNudge(true); showMoment(); });
   const moveFromField = () => { const c = V.P.selected; if (!c) return; const k = nearestKey(c, t * 1000); if (!k) return;
     moveKey(c, k.t, parseFloat($('lp-kt').value)); seek(V.unwarp(c, k.t) / 1000); showMoment(); };
+  // per-axis scaling: unlinking starts each axis at the linked value; relinking goes back to the single value
+  $('lp-flink').addEventListener('change', e => { const f = num('lp-fv', 1); if (!e.target.checked) { $('lp-ft').value = f; $('lp-fr').value = f; $('lp-fy').value = f; }
+    $('lp-faxes').hidden = e.target.checked; $('lp-f').disabled = $('lp-fv').disabled = !e.target.checked; applyPanel(); });
+  $('lp-tlink').addEventListener('change', e => { const f = num('lp-tf', 1); if (!e.target.checked) { $('lp-tx').value = f; $('lp-ty').value = f; $('lp-tz').value = f; }
+    $('lp-taxes').hidden = e.target.checked; $('lp-tf').disabled = !e.target.checked; applyPanel(); });
+  for (const id of ['lp-ft', 'lp-fr', 'lp-fy', 'lp-tx', 'lp-ty', 'lp-tz']) { $(id).addEventListener('input', applyPanel); $(id).addEventListener('change', applyPanel); }
   $('lp-kt').addEventListener('change', moveFromField); $('lp-kt').addEventListener('input', () => { const c = V.P.selected; if (!c) return; const k = nearestKey(c, t * 1000); if (k) moveKey(c, k.t, parseFloat($('lp-kt').value)); });
   $('lp-mode').addEventListener('change', () => { if (keyMode() && V.P.selected) { const k = nearestKey(V.P.selected, t * 1000); if (k) seek(k.t / 1000); } showMoment(); });
   for (const [id, dir] of [['lp-kprev', -1], ['lp-knext', 1]]) $(id).addEventListener('click', () => {
@@ -1189,7 +1225,7 @@
   $('play').addEventListener('click', () => { stopSeamModes(); playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; });
 
   $('speed').addEventListener('input', e => { speed = parseFloat(e.target.value); $('speedv').textContent = speed.toFixed(1) + 'x'; });
-  for (const id of ['overlay', 'axes', 'bones', 'skelonly']) $(id).addEventListener('change', () => V.layout());
+  for (const id of ['overlay', 'axes', 'bones', 'skelonly', 'checker']) $(id).addEventListener('change', () => V.layout());
   $('turn').addEventListener('change', e => { V.P.turn = e.target.checked; V.layout(); });
   $('lock').addEventListener('change', e => { V.P.lock = e.target.checked; resetWorst(); scheduleVerdict(); });
   const heightEl = $('height');

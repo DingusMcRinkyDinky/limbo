@@ -46,11 +46,13 @@ panel: jump to the end or start pose, let it alternate between them, or play the
 slowly (how far each side and how slowly can be set); it lists every jumping limb with its own estimate of the missing time, and the
 bridge length can be set by hand, starting from the suggestion. A click on the view starts and stops playback; a drag turns the camera.
 
-Ticking "joints" shows a dot on every limb's joint ("joints only" hides the surface).
+Ticking "joints" shows a dot on every limb's joint ("joints only" hides the surface);
+"checker" draws a checker pattern stuck to the surface, so turning parts such as eyes show.
 Clicking a dot opens a small panel over the view: the limb (and, ticked by default, its
 mirror, with left and right reversed) turns [×0.6] times as far around its average or
 standing pose, then tilted by fixed angles; and moves [×1] times as far around its average
-or standing place, then shifted by fixed centimetres. A weight slider under each scale moves the scaling toward
+or standing place, then shifted by fixed centimetres. Each scale can also be set per axis (yaw, tilt, roll; left, up,
+forward) by unticking "same for all axes". A weight slider under each scale moves the scaling toward
 one end of the limb's main swing (forward or back, left or right; the middle scales evenly).
 While paused, "At this moment" corrects the limb at one moment: smooth (fading out over
 ±N ms, ignoring where the keys are) or keyframe (on one of the limb's keys, blending to the

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="3d4cb88e8e">
+<meta name="limbo-build" content="59d7a52e86">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=3d4cb88e8e">
+<link rel="stylesheet" href="style.css?v=59d7a52e86">
 </head>
 <body>
 <div id="app">
@@ -78,7 +78,11 @@
         <button id="lp-reset" class="linkbtn" title="undo every adjustment of this limb">reset</button></p>
       <div class="lp-group"><h4>Rotation</h4>
         <p><span class="scrub" data-scrub="lp-fv" data-step="0.01" data-default="1">Scale</span> <input id="lp-f" type="range" min="0" max="2" step="0.01" value="1"> <input id="lp-fv" class="num" type="number" min="0" max="5" step="0.05" value="1"> around its
-          <select id="lp-about"><option value="avg">average pose</option><option value="rest">standing pose</option></select></p>
+          <select id="lp-about"><option value="avg">average pose</option><option value="rest">standing pose</option></select>
+          <label class="link"><input type="checkbox" id="lp-flink" checked> same for all axes</label></p>
+        <p id="lp-faxes" hidden><span class="trio"><label><span class="scrub" data-scrub="lp-fy" data-step="0.01" data-default="1">yaw</span> ×<input id="lp-fy" class="num" type="number" min="0" max="5" step="0.05" value="1"></label>
+          <label><span class="scrub" data-scrub="lp-ft" data-step="0.01" data-default="1">tilt</span> ×<input id="lp-ft" class="num" type="number" min="0" max="5" step="0.05" value="1"></label>
+          <label><span class="scrub" data-scrub="lp-fr" data-step="0.01" data-default="1">roll</span> ×<input id="lp-fr" class="num" type="number" min="0" max="5" step="0.05" value="1"></label></span></p>
         <p class="weight" title="where the scaling applies: the middle scales the whole swing evenly; toward an end, only that half of the swing">Weight <span id="lp-wr-neg" class="wend"></span><input id="lp-wr" type="range" min="-1" max="1" step="0.05" value="0"><span id="lp-wr-pos" class="wend"></span></p>
         <p>Rotate <span class="trio"><label title="turn about the up axis; + turns toward the avatar's left"><span class="scrub" data-scrub="lp-rt" data-step="0.5" data-default="0">yaw</span> <input id="lp-rt" class="num" type="number" step="1" value="0">°</label>
           <label title="about the side-to-side axis; + tips forward"><span class="scrub" data-scrub="lp-rf" data-step="0.5" data-default="0">tilt</span> <input id="lp-rf" class="num" type="number" step="1" value="0">°</label>
@@ -86,7 +90,11 @@
       </div>
       <div class="lp-group"><h4>Position</h4>
         <p><span class="scrub" data-scrub="lp-tf" data-step="0.01" data-default="1">Scale</span> <input id="lp-tf" class="num" type="number" min="0" max="5" step="0.05" value="1"> around its
-          <select id="lp-tabout"><option value="avg">average place</option><option value="rest">standing place</option></select></p>
+          <select id="lp-tabout"><option value="avg">average place</option><option value="rest">standing place</option></select>
+          <label class="link"><input type="checkbox" id="lp-tlink" checked> same for all axes</label></p>
+        <p id="lp-taxes" hidden><span class="trio"><label><span class="scrub" data-scrub="lp-tx" data-step="0.01" data-default="1">left</span> ×<input id="lp-tx" class="num" type="number" min="0" max="5" step="0.05" value="1"></label>
+          <label><span class="scrub" data-scrub="lp-ty" data-step="0.01" data-default="1">up</span> ×<input id="lp-ty" class="num" type="number" min="0" max="5" step="0.05" value="1"></label>
+          <label><span class="scrub" data-scrub="lp-tz" data-step="0.01" data-default="1">forward</span> ×<input id="lp-tz" class="num" type="number" min="0" max="5" step="0.05" value="1"></label></span></p>
         <p class="weight" title="where the scaling applies: the middle scales the whole movement evenly; toward an end, only that half">Weight <span id="lp-wp-neg" class="wend"></span><input id="lp-wp" type="range" min="-1" max="1" step="0.05" value="0"><span id="lp-wp-pos" class="wend"></span></p>
         <p>Offset <span class="trio"><label title="+ is the avatar's left"><span class="scrub" data-scrub="lp-px" data-step="0.2" data-default="0">left</span> <input id="lp-px" class="num" type="number" step="0.5" value="0"> cm</label>
           <label><span class="scrub" data-scrub="lp-py" data-step="0.2" data-default="0">up</span> <input id="lp-py" class="num" type="number" step="0.5" value="0"> cm</label>
@@ -155,6 +163,7 @@
       <label><input id="axes" type="checkbox"> axes</label>
       <label title="show the joints; click one to adjust how far that limb moves"><input id="bones" type="checkbox"> joints</label>
       <label title="hide the avatar's surface and show only its joints"><input id="skelonly" type="checkbox"> joints only</label>
+      <label title="a checker pattern stuck to the surface, so turning parts (eyes, wrists) show"><input id="checker" type="checkbox"> checker</label>
       <label title="turn the avatar half a turn, if a file follows the other convention"><input id="turn" type="checkbox"> turn 180°</label>
       <label id="lock-label" title="drop the sideways and forward pelvis travel so the avatar stays on the spot"><input id="lock" type="checkbox"> lock in place</label>
     </div>
@@ -163,6 +172,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=3d4cb88e8e"></script>
+<script src="app.js?v=59d7a52e86"></script>
 </body>
 </html>
