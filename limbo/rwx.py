@@ -189,8 +189,13 @@ def parse_rwx(text: str) -> RwxModel:
                 i += 1
             protos[name] = body
         elif cmd == "protoinstance":
+            # a prototype instance has its own transform scope: a Transform inside the prototype
+            # applies on top of where the instance sits, and everything is restored afterwards
+            # (COBDump3 exports place each body part's geometry this way)
             name = row[1].lower() if len(row) > 1 else ""
+            expanded.append(["__protopush"])
             expanded.extend(protos.get(name, []))
+            expanded.append(["__protopop"])
         else:
             expanded.append(row)
         i += 1
@@ -204,6 +209,7 @@ def parse_rwx(text: str) -> RwxModel:
     ctm_stack: list[Mat4] = []        # saved by clumpbegin, restored by clumpend
     tbegin_stack: list[Mat4] = []     # saved by transformbegin, restored by transformend
     clump_stack: list[Clump] = []
+    proto_stack: list[tuple] = []     # (ctm, transformbegin depth) at each prototype instance
 
     _num = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
 
@@ -223,6 +229,14 @@ def parse_rwx(text: str) -> RwxModel:
                    "addmaterialmode", "removematerialmode", "addtexturemode",
                    "removetexturemode", "collision", "tagbegin", "tagend", "opacityfix",
                    "randomuvs", "seamless", "texturedithering", "trace", "blockbegin", "blockend"):
+            continue
+        if cmd == "__protopush":
+            proto_stack.append((list(ctm), len(tbegin_stack)))
+            continue
+        if cmd == "__protopop":
+            if proto_stack:
+                ctm, depth = proto_stack.pop()
+                del tbegin_stack[depth:]
             continue
         if cmd == "clumpbegin":
             clump = Clump(matrix=list(ctm), parent=current)
@@ -247,11 +261,13 @@ def parse_rwx(text: str) -> RwxModel:
         elif cmd == "identity":
             ctm = list(IDENTITY4)
         elif cmd == "transform":
-            ctm = floats(row, 16)
+            m = floats(row, 16)
             # RenderWare uses the 4x3 affine part; old exporters leave junk in the
             # last column (helmut.rwx has m[11] = -1.93, m[15] = 0).
-            ctm[3] = ctm[7] = ctm[11] = 0.0
-            ctm[15] = 1.0
+            m[3] = m[7] = m[11] = 0.0
+            m[15] = 1.0
+            # inside a prototype instance the matrix is relative to where the instance sits
+            ctm = mat_mul(m, proto_stack[-1][0]) if proto_stack else m
         elif cmd == "translate":
             ctm = mat_mul(mat_translate(tuple(floats(row, 3))), ctm)  # type: ignore[arg-type]
         elif cmd == "scale":

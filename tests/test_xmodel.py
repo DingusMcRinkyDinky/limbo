@@ -164,3 +164,45 @@ def test_exact_bone_name_wins_over_an_alias():
     from limbo.avatar import load_avatar
     av = load_avatar(BUNDLED / "ocm_sile_oblhorse.zip")
     assert av.model.nodes[av.limb_nodes()["back2"]].name == "aw_back2"
+
+
+def test_rwx_prototype_transforms_and_scaled_parts():
+    """COBDump3 exports: a Transform inside a prototype is relative to the instance and
+    scoped to it, and a part may carry a scale (Scale .1 on the pelvis)."""
+    from limbo.rwx import parse_rwx
+    from limbo import ground
+    text = """ModelBegin
+ ProtoBegin box
+  Transform 0.1 0 0 0 0 0.1 0 0 0 0 0.1 0 0 0.5 0 1
+  Vertex -1 -1 0
+  Vertex 1 -1 0
+  Vertex 0 1 0
+  Triangle 1 2 3
+ ProtoEnd box
+ ClumpBegin
+  Scale .1 .1 .1
+  ClumpBegin
+   Tag 1
+   ProtoInstance box
+   TransformBegin
+    Translate 0 -1 0
+    ClumpBegin
+     Translate 0 1 0
+     Tag 2
+     ProtoInstance box
+    ClumpEnd
+   TransformEnd
+  ClumpEnd
+ ClumpEnd
+ModelEnd
+"""
+    m = parse_rwx(text)
+    pelvis = [c for c in m.root.iter_all() if c.tag == 1][0]
+    hip = [c for c in m.root.iter_all() if c.tag == 2][0]
+    assert abs(hip.matrix[13] - (-1.0)) < 1e-9          # the pivot translate, not the prototype's matrix
+    assert abs(pelvis.vertices[2][1] - 0.6) < 1e-9       # 0.1 * 1 + 0.5
+    assert abs(hip.vertices[2][1] - 1.6) < 1e-9          # instance sits at +1 (the shift back), then the prototype
+    gm = ground.model_from_rwx(m)
+    from limbo import aw_names
+    hip_node = [n for n in gm.nodes if n.limb == aw_names.TAG_TO_CLASSIC[2]][0]
+    assert abs(hip_node.rest_pos[1] - (-1.0)) < 1e-9     # metres: -1 file unit x scale .1 x 10

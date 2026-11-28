@@ -281,6 +281,7 @@
         for (const c of D.avatar.clumps) {
           const g = new THREE.Group(); g.matrixAutoUpdate = false; const rest = rowMajorToMatrix4(c.matrix);
           g.userData.rest = rest; g.matrix.copy(rest); g.userData.restPos = new THREE.Vector3().setFromMatrixPosition(rest); byId[c.id] = g;
+          { const pq = new THREE.Vector3(), rq = new THREE.Quaternion(), rs = new THREE.Vector3(); rest.decompose(pq, rq, rs); g.userData.restQ = rq; g.userData.restS = rs; }   // a part may carry a scale (COBDump3: "Scale .1")
           (c.parent == null ? sg : byId[c.parent]).add(g);
           if (c.indices.length) {
             const geom = new THREE.BufferGeometry(); geom.setAttribute('position', new THREE.Float32BufferAttribute(c.positions, 3)); geom.setIndex(c.indices); geom.computeVertexNormals();
@@ -395,7 +396,7 @@
         if (classic === 'pelvis') { s.p.y = pelvisMeanY + (s.p.y - pelvisMeanY) * P.bob; if (P.lock) { s.p.x = 0; s.p.z = 0; } }
         s.p.multiplyScalar(unit * P.heightScale);
         if (classic === 'pelvis') s.p.y += ((P.liftActive ? P.lift : 0) + plantLift(ts)) * unit;   // under snapping the lift does not apply
-        if (hasAvatar) { g.matrix.copy(new THREE.Matrix4().compose(g.userData.restPos.clone().add(s.p), s.q, new THREE.Vector3(1, 1, 1)).multiply(new THREE.Matrix4().extractRotation(g.userData.rest))); }
+        if (hasAvatar) { g.matrix.compose(g.userData.restPos.clone().add(s.p), s.q.clone().multiply(g.userData.restQ), g.userData.restS); }
         else { g.quaternion.copy(s.q); g.position.copy(g.userData.restPos).add(s.p); }
       }
     }

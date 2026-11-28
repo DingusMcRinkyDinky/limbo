@@ -30,6 +30,7 @@ class Node:
     limb: str | None = None        # classic limb driven by the .seq, if any
     points: list[Vec3] = field(default_factory=list)  # local points (metres) used for the lowest-point test
     frame: Quat = Q.IDENTITY       # parent's world rest rotation: sequence rotations are object-space deltas
+    pos_scale: float = 1.0         # parent's accumulated scale: an animated translation is in the parent's units
 
 
 @dataclass
@@ -59,16 +60,22 @@ def model_from_rwx(model: RwxModel, label: str = "") -> Model:
     nodes: list[Node] = []
     ids: dict[int, int] = {}
     clumps = list(model.root.iter_all())
+    acc: list[float] = []              # each clump's accumulated (uniform) scale, e.g. a "Scale .1" on the pelvis
     for c in clumps:
         ids[id(c)] = len(nodes)
-        tr = (c.matrix[12] * 10.0, c.matrix[13] * 10.0, c.matrix[14] * 10.0)
-        # rest rotation from the 3x3 part (row-vector form); identity for classic avatars
         r = c.matrix
-        rot = _quat_from_rowmajor3(r[0], r[1], r[2], r[4], r[5], r[6], r[8], r[9], r[10])
+        sc = math.sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2]) or 1.0   # clump matrices are rotation x uniform scale
+        parent = ids[id(c.parent)] if c.parent else None
+        ps = acc[parent] if parent is not None else 1.0
+        acc.append(ps * sc)
+        tr = (c.matrix[12] * 10.0 * ps, c.matrix[13] * 10.0 * ps, c.matrix[14] * 10.0 * ps)
+        # rest rotation from the 3x3 part (row-vector form), scale taken out; identity for classic avatars
+        rot = _quat_from_rowmajor3(r[0] / sc, r[1] / sc, r[2] / sc, r[4] / sc, r[5] / sc, r[6] / sc, r[8] / sc, r[9] / sc, r[10] / sc)
         limb = aw_names.TAG_TO_CLASSIC.get(c.tag) if c.tag is not None else None
-        pts = [(v[0] * 10.0, v[1] * 10.0, v[2] * 10.0) for v in c.vertices]
-        nodes.append(Node(name=f"tag{c.tag}" if c.tag is not None else "clump", parent=ids[id(c.parent)] if c.parent else None,
-                          rest_pos=tr, rest_rot=rot, limb=limb, points=pts))
+        k = 10.0 * acc[-1]
+        pts = [(v[0] * k, v[1] * k, v[2] * k) for v in c.vertices]
+        nodes.append(Node(name=f"tag{c.tag}" if c.tag is not None else "clump", parent=parent,
+                          rest_pos=tr, rest_rot=rot, limb=limb, points=pts, pos_scale=ps))
     m = Model(nodes=nodes, floor_y=0.0, height_m=model.height_m() or 0.0, label=label or "rwx")
     lows = [p[1] for p in _world_points(m, None, 0)]
     m.floor_y = min(lows) if lows else 0.0
@@ -223,7 +230,7 @@ def lowest_points(model: Model, anim: SeqAnimation | None, t_ms: float, trans_sc
         q_anim, t_anim = pose.get(n.limb, (Q.IDENTITY, (0.0, 0.0, 0.0))) if n.limb else (Q.IDENTITY, (0.0, 0.0, 0.0))
         if n.frame != Q.IDENTITY:
             q_anim = Q.mul(Q.conj(n.frame), Q.mul(q_anim, n.frame)); t_anim = Q.rotate(Q.conj(n.frame), t_anim)
-        local_pos = Q.vadd(n.rest_pos, Q.vscale(t_anim, trans_scale))
+        local_pos = Q.vadd(n.rest_pos, Q.vscale(t_anim, trans_scale * n.pos_scale))
         local_rot = Q.mul(q_anim, n.rest_rot)
         if n.parent is None:
             wr, wp = local_rot, local_pos
@@ -297,7 +304,7 @@ def _world_points(model: Model, anim: SeqAnimation | None, t_ms: float, trans_sc
         q_anim, t_anim = pose.get(n.limb, (Q.IDENTITY, (0.0, 0.0, 0.0))) if n.limb else (Q.IDENTITY, (0.0, 0.0, 0.0))
         if n.frame != Q.IDENTITY:
             q_anim = Q.mul(Q.conj(n.frame), Q.mul(q_anim, n.frame)); t_anim = Q.rotate(Q.conj(n.frame), t_anim)
-        local_pos = Q.vadd(n.rest_pos, Q.vscale(t_anim, trans_scale))
+        local_pos = Q.vadd(n.rest_pos, Q.vscale(t_anim, trans_scale * n.pos_scale))
         local_rot = Q.mul(q_anim, n.rest_rot)
         if n.parent is None:
             wr, wp = local_rot, local_pos
