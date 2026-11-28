@@ -342,3 +342,5 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 #actions .act input.num { width: 5em; padding: 1px 5px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); color: var(--fg); text-align: right; }
 #actions .act select { padding: 1px 4px; font-size: 12px; }
 #spin-list .hint { font-size: 12px; }
+#here-line.off { opacity: .45; }   /* not used while snapping */
+#snap-line label { font-weight: 600; color: var(--fg); }

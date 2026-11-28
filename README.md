@@ -158,13 +158,14 @@ scales the up/down motion by taste; `--guess-source` estimates the leg length th
 animation was made for (walks/idles only). The page checks the whole sequence and
 shows one verdict (through the floor / never touches / grounded) and the two
 extremes, the deepest and the highest moment, each with a button that jumps there. The page also guesses the bounce scale that keeps the
-feet steadiest ("Use guess" applies it). The floor is set in the viewport by two sentences. "Set floor [by joint | by geometry
-| by snapping footfalls] here": by joint puts a foot's ankle at the height it has
+feet steadiest ("Use guess" applies it). The floor is set in the Set floor window. A tick box, "Snap footfalls onto the floor", turns
+snapping on for the whole clip (its options follow below); otherwise "[by joint | by geometry]
+here" sets the floor once, from one moment: by joint puts a foot's ankle at the height it has
 above the floor when the avatar stands at rest (the foot as if flat, so a pitched toe
 may still dip and the result line says so); by geometry puts the lowest vertex on the
 floor (a pitched toe counts); "here" does it at the current moment by setting Set
 floor's own floor offset (shown in the window, with a reset), separate from the Lift
-slider. By snapping footfalls: "Each footfall of [either foot | the left foot | the right
+slider. Snapping: "Each footfall of [either foot | the left foot | the right
 foot], found where its joint comes within [3] cm of its lowest point in the clip, is
 snapped onto the floor by its [joint | geometry]; between footfalls the snap fades
 from one to the next"; footfalls are always found by the joint (the lowest moments

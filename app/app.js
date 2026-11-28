@@ -813,8 +813,8 @@
   let hereMoving = false;
   function syncHere() {
     const auto = isAuto(), moving = !!(playing || seamPlay), hint = $('here-hint');
-    $('setfloor').disabled = moving; $('setfloor').hidden = auto;   // snapping applies to the whole clip at once: no 'here'
-    if (auto) { hint.textContent = ''; return; }
+    $('setfloor').disabled = moving || auto;   // while snapping, 'here' is not used (its offset is kept for later)
+    if (auto) { hint.textContent = 'not used while snapping'; return; }
     if (moving) {
       hint.innerHTML = ''; const a = document.createElement('button'); a.className = 'linkbtn'; a.textContent = 'Skip to';
       a.title = 'open Skip to: jump to a foot\'s lowest point'; a.onclick = () => { if ($('t-skip').getAttribute('aria-pressed') !== 'true') $('t-skip').click(); };
@@ -1267,7 +1267,7 @@
       syncTools();
     });
   }
-  $('mode').addEventListener('change', syncTools);
+  $('mode').addEventListener('change', syncTools); $('snap-on').addEventListener('change', syncTools);
   function showMoment() {
     const c = V.P.selected; if (!c) return;
     $('lp-at').textContent = keyMode() ? '' : '(' + Math.round(t * 1000) + ' ms)';
@@ -1491,7 +1491,7 @@
   function scheduleLevel() { if (!$('level-on').checked && !$('bounce-on').checked && !$('level-toes').checked && !$('level-note').textContent) return; clearTimeout(levelTimer); levelTimer = setTimeout(autoLevel, 150); }
   for (const id of ['level-on', 'bounce-on', 'level-toes']) $(id).addEventListener('change', () => { if (playing) $('play').click(); autoLevel(); });
   for (const id of ['level-deg', 'level-ease', 'level-gap', 'a-threshold', 'bounce-cm', 'toes-sink']) $(id).addEventListener('input', scheduleLevel);
-  for (const id of ['a-part', 'mode', 'bounce-how']) $(id).addEventListener('change', scheduleLevel);
+  for (const id of ['a-part', 'snap-on', 'bounce-how']) $(id).addEventListener('change', scheduleLevel);
   function afterFeetChanged() {
     renderLimbList(); V.drawJoints(); drawTicks(); resetWorst(); renderSeam();
     if (plantOn()) computePlant(); scheduleVerdict(); scheduleHint();
@@ -1888,7 +1888,7 @@
   $('fitwalk').addEventListener('click', () => {
     const done = [];
     if (hintValue !== null && !$('usehint').disabled) { $('usehint').click(); done.push('bounce x' + hintValue.toFixed(2) + ' (the guess)'); }
-    if ($('mode').value !== 'snap') { $('mode').value = 'snap'; $('mode').dispatchEvent(new Event('change')); }
+    if (!$('snap-on').checked) { $('snap-on').checked = true; $('snap-on').dispatchEvent(new Event('change')); }
     done.push('footfalls snapped onto the floor');
     if (!$('level-toes').checked) { $('level-toes').checked = true; $('level-toes').dispatchEvent(new Event('change')); }
     done.push('toes kept out of the floor' + (num('toes-sink', 0) ? ' (sinking up to ' + num('toes-sink', 0) + ' cm)' : ''));
@@ -1896,18 +1896,17 @@
   });
   $('lift').addEventListener('input', e => { V.P.lift = parseFloat(e.target.value); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); scheduleVerdict(); });
 
-  function isAuto() { return $('mode').value === 'snap'; }
+  function isAuto() { return $('snap-on').checked; }   // snapping footfalls: its own switch
   function applyAuto() {
     const auto = isAuto();
-    $('auto-sentence').hidden = !auto; $('level-line').hidden = !auto; $('bounce-line').hidden = !auto; $('toes-line').hidden = !auto; $('g-floor').classList.toggle('wide', auto); $('snap-rec').hidden = !auto; syncHere();
+    $('auto-sentence').hidden = !auto; $('level-line').hidden = !auto; $('bounce-line').hidden = !auto; $('toes-line').hidden = !auto; $('g-floor').classList.toggle('wide', auto); $('here-line').classList.toggle('off', auto); $('mode').disabled = auto; syncHere();
     syncFloor(); computePlant(); resetWorst(); scheduleVerdict();
   }
   function applyPart() { readWords(); scheduleVerdict(); }
   for (const id of ['s-part', 's-extreme', 's-measure', 'a-part', 'a-measure', 'a-threshold']) $(id).addEventListener('change', () => { if (id === 's-part') applyPart(); else { readWords(); if (id.startsWith('a-')) computePlant(); scheduleVerdict(); } });
   let wasAuto = false;
-  $('mode').addEventListener('change', () => {
-    wasAuto = isAuto(); readWords(); applyAuto();
-  });
+  $('mode').addEventListener('change', () => { readWords(); applyAuto(); });
+  $('snap-on').addEventListener('change', () => { wasAuto = isAuto(); readWords(); applyAuto(); });
   $('skip').addEventListener('click', () => { readWords(); sequenceVerdict(); jumpTo(V.P.extreme === 'lowest' ? extremes.lowT : extremes.highT); renderResult(); });
   // how far the measured point is above the floor here, by Set floor's own measure and without the user's lift
   function floorGap() {
@@ -1922,22 +1921,22 @@
   $('floor-reset').addEventListener('click', () => { V.P.floorOff = 0; justSet = false; syncFloor(); resetWorst(); scheduleVerdict(); });
   // reset: back to the file's own floor (no snapping, no offset, no foot fixes); undo brings the settings back
   const FLOOR_BOXES = ['level-toes', 'bounce-on', 'level-on'];
-  function floorState() { return { mode: $('mode').value, off: V.P.floorOff, boxes: FLOOR_BOXES.map(id => $(id).checked) }; }
+  function floorState() { return { snap: $('snap-on').checked, mode: $('mode').value, off: V.P.floorOff, boxes: FLOOR_BOXES.map(id => $(id).checked) }; }
   function setFloorState(st) {
     V.P.floorOff = st.off; justSet = false;
-    if ($('mode').value !== st.mode) { $('mode').value = st.mode; $('mode').dispatchEvent(new Event('change')); }
+    $('mode').value = st.mode; if ($('snap-on').checked !== st.snap) { $('snap-on').checked = st.snap; $('snap-on').dispatchEvent(new Event('change')); } else applyAuto();
     FLOOR_BOXES.forEach((id, i) => { $(id).checked = st.boxes[i]; });
     autoLevel(); syncFloor(); syncHere(); resetWorst(); scheduleVerdict();
   }
   $('g-reset').addEventListener('click', () => {
-    S.floorUndo = floorState(); setFloorState({ mode: 'joint', off: 0, boxes: FLOOR_BOXES.map(() => false) }); $('g-undo').hidden = false;
+    S.floorUndo = floorState(); setFloorState({ snap: false, mode: 'joint', off: 0, boxes: FLOOR_BOXES.map(() => false) }); $('g-undo').hidden = false;
   });
   $('g-undo').addEventListener('click', () => { if (S.floorUndo) setFloorState(S.floorUndo); S.floorUndo = null; $('g-undo').hidden = true; });
-  for (const id of ['mode', 'setfloor', 'floor-reset', ...FLOOR_BOXES]) $(id).addEventListener(id === 'setfloor' || id === 'floor-reset' ? 'click' : 'change', e => { if (e.isTrusted) $('g-undo').hidden = true; });
+  for (const id of ['mode', 'snap-on', 'setfloor', 'floor-reset', ...FLOOR_BOXES]) $(id).addEventListener(id === 'setfloor' || id === 'floor-reset' ? 'click' : 'change', e => { if (e.isTrusted) $('g-undo').hidden = true; });
   // what Set floor is doing: its offset line, and an orange edge while it changes the clip
   function syncFloor() {
     const auto = isAuto(), off = V.P.floorOff;
-    $('floor-off').hidden = auto || Math.abs(off) < 1e-6;
+    $('floor-off').hidden = Math.abs(off) < 1e-6;
     $('floor-off-v').textContent = (off <= 0 ? 'up ' : 'down ') + Math.abs(off * 100).toFixed(1) + ' cm';   // lowering the avatar = raising its floor
     const changing = auto || Math.abs(off) >= 1e-6;
     $('g-floor').classList.toggle('changing', changing); $('t-floor').classList.toggle('changing', changing);
@@ -1998,7 +1997,7 @@
     heightEl.min = (Math.floor(bh * 0.5 / step) * step).toFixed(2); heightEl.max = (Math.ceil(bh * 1.5 / step) * step).toFixed(2); heightEl.step = String(step);
     heightEl.value = bh.toFixed(2); heightEl.dispatchEvent(new Event('input'));
     $('bob').value = '1'; $('bobv').textContent = 'x1.00'; $('lift').value = '0'; $('liftv').textContent = '+0.000 m';
-    $('mode').value = 'joint'; wasAuto = false; $('auto-sentence').hidden = true; $('level-line').hidden = true; $('bounce-line').hidden = true; $('toes-line').hidden = true; $('g-floor').classList.remove('wide'); $('snap-rec').hidden = true; $('level-note').textContent = ''; syncFloor(); syncHere();
+    $('mode').value = 'joint'; $('snap-on').checked = false; $('mode').disabled = false; $('here-line').classList.remove('off'); wasAuto = false; $('auto-sentence').hidden = true; $('level-line').hidden = true; $('bounce-line').hidden = true; $('toes-line').hidden = true; $('g-floor').classList.remove('wide'); $('level-note').textContent = ''; syncFloor(); syncHere();
     $('notes').textContent = (D.notes || []).join('\n');
     $('cap-sl').textContent = V.hasSource ? 'Second Life source' : '';
     $('overlay-label').hidden = !V.hasSource;   // only meaningful with a Second Life figure to overlay

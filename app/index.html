@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="cbc62eac31">
+<meta name="limbo-build" content="21672f79c7">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=cbc62eac31">
+<link rel="stylesheet" href="style.css?v=21672f79c7">
 </head>
 <body>
 <div id="app">
@@ -160,9 +160,7 @@
     <div id="floorbar" hidden>
       <div class="floatpanel toolwin" id="g-floor" hidden>
         <div class="fp-head" data-drag="g-floor" title="drag to move"><span>Set floor</span><span><button id="g-reset" class="linkbtn" title="back to the file's own floor: no snapping, no offset, no foot fixes">reset</button><button id="g-undo" class="linkbtn" hidden title="bring back what reset removed">undo</button><button id="g-orig" class="linkbtn" aria-pressed="false" title="show the clip without what Set floor does: its floor offset or snapping, and the foot fixes; your Lift and your own corrections stay (O)">show original</button><button class="linkbtn" data-close="t-floor">close</button></span></div>
-        <p class="sentence"><select id="mode" class="word"><option value="joint">by joint</option><option value="geometry">by geometry</option><option value="snap">by snapping footfalls</option></select>
-          <button id="setfloor" class="primary" title="set the lift so the measured point touches at the current moment">here</button>
-          <span class="hint" id="here-hint"></span><span id="floor-off" class="hint" hidden>Floor moved <b id="floor-off-v"></b> <button id="floor-reset" class="linkbtn" title="back to the file's own floor">reset</button></span><span class="hint" id="snap-rec" hidden>(recommended for walks)</span></p>
+        <p class="sentence" id="snap-line"><label title="keep the feet on the floor through the whole clip: each footfall is snapped onto it; works while playing"><input type="checkbox" id="snap-on"> Snap footfalls onto the floor</label> <span class="hint">(recommended for walks)</span></p>
         <p class="sentence" id="auto-sentence" hidden>Each footfall of
           <select id="a-part" class="word"><option value="either">either foot</option><option value="left">the left foot</option><option value="right">the right foot</option></select>,
           found where its joint <span class="scrub" data-scrub="a-threshold" data-step="0.1" data-default="3">comes within</span> <input id="a-threshold" class="word num" type="number" min="0" max="30" step="0.5" value="3"> cm of its lowest point in the clip,
@@ -180,6 +178,9 @@
           <span class="scrub" data-scrub="level-ease" data-step="0.08" data-int="1" data-default="1">easing out over</span> <input id="level-ease" class="word num" type="number" min="0" max="6" step="1" value="1" title="keys just outside a corrected stretch get part of its correction, so the foot does not snap back"> key,
           <span class="scrub" data-scrub="level-gap" data-step="0.08" data-int="1" data-default="1">filling gaps of up to</span> <input id="level-gap" class="word num" type="number" min="0" max="6" step="1" value="1" title="unlevelled keys between levelled ones, while the foot is still down, are levelled too"> key.</p>
         <p class="sentence"><span class="hint" id="level-note"></span></p>
+        <p class="sentence" id="here-line" title="set the floor once, from one moment: the measured point touches the floor there"><select id="mode" class="word"><option value="joint">by joint</option><option value="geometry">by geometry</option></select>
+          <button id="setfloor" class="primary" title="set the lift so the measured point touches at the current moment">here</button>
+          <span class="hint" id="here-hint"></span><span id="floor-off" class="hint" hidden>Floor moved <b id="floor-off-v"></b> <button id="floor-reset" class="linkbtn" title="back to the file's own floor">reset</button></span></p>
       </div>
       <div class="floatpanel toolwin" id="g-skip" hidden>
         <div class="fp-head" data-drag="g-skip" title="drag to move"><span>Skip to</span><button class="linkbtn" data-close="t-skip">close</button></div>
@@ -215,6 +216,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=cbc62eac31"></script>
+<script src="app.js?v=21672f79c7"></script>
 </body>
 </html>
