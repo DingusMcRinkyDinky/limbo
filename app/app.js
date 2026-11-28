@@ -898,15 +898,16 @@
     lane.setPointerCapture(e.pointerId);
     if (hit >= 0) {
       const orig = V.keyTimesOrig(c)[hit];
-      const mv = (ev) => { moveKey(c, orig, timeAt(ev.clientX) * 1000); };
-      const up = () => { lane.removeEventListener('pointermove', mv); lane.removeEventListener('pointerup', up);
+      const mv = (ev) => { moveKey(c, orig, timeAt(ev.clientX) * 1000); showTip(ev.clientX, 'key → ' + Math.round(V.unwarp(c, orig)) + ' ms'); };
+      showTip(e.clientX, 'key ' + Math.round(V.unwarp(c, orig)) + ' ms');
+      const up = () => { hideTip(); lane.removeEventListener('pointermove', mv); lane.removeEventListener('pointerup', up);
         if (document.activeElement) document.activeElement.blur(); seek(V.unwarp(c, orig) / 1000); showMoment(); drawTicks(); };   // the playhead follows the dragged key
       lane.addEventListener('pointermove', mv); lane.addEventListener('pointerup', up);
       return;
     }
-    const go = (ev) => { seek(timeAt(ev.clientX)); if (c) showMoment(); drawTicks(); };   // empty lane: scrub like the track
+    const go = (ev) => { seek(timeAt(ev.clientX)); if (c) showMoment(); drawTicks(); showTip(ev.clientX, timeTip()); };   // empty lane: scrub like the track
     go(e);
-    const up = () => { lane.removeEventListener('pointermove', go); lane.removeEventListener('pointerup', up); };
+    const up = () => { hideTip(); lane.removeEventListener('pointermove', go); lane.removeEventListener('pointerup', up); };
     lane.addEventListener('pointermove', go); lane.addEventListener('pointerup', up);
   });
   function updateRange(changed = true) {
@@ -1034,18 +1035,27 @@
     updateRange();
   }
   function seek(ts) { stopSeamModes(); t = Math.min(Math.max(ts, R.a), rangeEnd()); playing = false; $('play').textContent = 'Play'; }
-  function dragWith(el, onMove, onEnd) {
+  // a label above the timeline, centred on the pointer while dragging; its width is fixed for the clip (equal-width digits)
+  function showTip(clientX, text) {
+    const tip = $('scrubtip'), tr = $('track').getBoundingClientRect(), digits = String(Math.round(V.duration * 1000)).length;
+    tip.style.width = (2 * digits + 9) + 'ch'; tip.textContent = text; tip.hidden = false;
+    const w = tip.offsetWidth, x = Math.min(window.innerWidth - w - 6, Math.max(6, clientX - w / 2));
+    tip.style.left = x + 'px'; tip.style.top = (tr.top - tip.offsetHeight - 30) + 'px';
+  }
+  function hideTip() { $('scrubtip').hidden = true; }
+  const timeTip = () => Math.round(t * 1000) + ' / ' + Math.round(V.duration * 1000) + ' ms';
+  function dragWith(el, onMove, onEnd, label) {
     el.addEventListener('pointerdown', e => {
       if (!V.D || e.button !== 0) return; e.preventDefault(); e.stopPropagation();
-      el.setPointerCapture(e.pointerId); el.classList.add('drag'); onMove(e);
-      const mv = (ev) => onMove(ev), up = () => { el.classList.remove('drag'); el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); if (onEnd) onEnd(); };
+      el.setPointerCapture(e.pointerId); el.classList.add('drag'); onMove(e); if (label) showTip(e.clientX, label());
+      const mv = (ev) => { onMove(ev); if (label) showTip(ev.clientX, label()); }, up = () => { hideTip(); el.classList.remove('drag'); el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); if (onEnd) onEnd(); };
       el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
     });
   }
-  dragWith($('h-in'), e => setEdge('in', snap(timeAt(e.clientX), e.altKey)));
-  dragWith($('h-out'), e => setEdge('out', snap(timeAt(e.clientX), e.altKey)));
-  dragWith($('playhead'), e => seek(timeAt(e.clientX)), () => { justSet = false; renderResult(); });
-  dragWith($('track'), e => seek(timeAt(e.clientX)), () => { justSet = false; renderResult(); });
+  dragWith($('h-in'), e => setEdge('in', snap(timeAt(e.clientX), e.altKey)), null, () => 'start ' + Math.round(R.a * 1000) + ' ms');
+  dragWith($('h-out'), e => setEdge('out', snap(timeAt(e.clientX), e.altKey)), null, () => 'end ' + Math.round(rangeEnd() * 1000) + ' ms');
+  dragWith($('playhead'), e => seek(timeAt(e.clientX)), () => { justSet = false; renderResult(); }, timeTip);
+  dragWith($('track'), e => seek(timeAt(e.clientX)), () => { justSet = false; renderResult(); }, timeTip);
   function stepKey(ts, dir) {   // next keyframe after (dir 1) or before (dir -1) ts
     if (dir > 0) { for (const k of R.keys) if (k > ts + 1e-6) return k; return V.duration; }
     for (let i = R.keys.length - 1; i >= 0; i--) if (R.keys[i] < ts - 1e-6) return R.keys[i]; return 0;

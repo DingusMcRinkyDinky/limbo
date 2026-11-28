@@ -331,3 +331,7 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 #viewopts select { width: auto; max-width: 11em; padding: 2px 6px; font-size: 12px; }
 #tools { max-width: calc(100% - 300px); }
 #seam-panel.changing { box-shadow: 0 6px 24px rgba(0,0,0,.35), inset 3px 0 0 var(--aw); border-color: rgba(242,177,52,.5); }
+/* the time label that follows the pointer while dragging on the timeline */
+#scrubtip { position: fixed; z-index: 20; pointer-events: none; text-align: center; font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
+  padding: 4px 0; border-radius: 6px; background: rgba(12,15,22,.92); color: var(--fg); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.35); white-space: nowrap; }
+#scrubtip[hidden] { display: none; }
