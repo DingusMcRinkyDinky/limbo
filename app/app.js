@@ -610,7 +610,7 @@
     $('playhead').style.left = (Math.min(t, dur) / dur * 100) + '%';
     $('time').textContent = String(Math.round(t * 1000)).padStart(5, ' ') + ' / ' + Math.round(dur * 1000) + ' ms';
     V.layout(); V.update(t);
-    if (V.P.selected && !$('limb-panel').hidden) { const key = (playing ? 'p' : 's') + Math.round(t * 1000); if (key !== lastMomentKey) { lastMomentKey = key; showMoment(); } }
+    if (V.P.selected && !$('limb-panel').hidden) { const key = (playing ? 'p' : 's') + Math.round(t * 1000); if (key !== lastMomentKey) { lastMomentKey = key; showMoment(); if (panelTab === 'key') drawTicks(); } }
 
     const c = V.clearance();
     if (isFinite(c)) { worstLow = Math.min(worstLow, c); worstHigh = Math.max(worstHigh, c);
@@ -632,6 +632,12 @@
     g.fillStyle = 'rgba(141,153,171,.75)'; const dur = V.duration, seen = new Set();
     for (const k of R.keys) { const x = Math.round(k / dur * w); if (seen.has(x)) continue; seen.add(x); g.fillRect(x, 15, 1, 5); }
     const sel = V.P.selected; if (!sel) return;
+    if (!$('limb-panel').hidden) {   // what the open tab reaches
+      if (panelTab === 'global') { g.fillStyle = 'rgba(242,177,52,.16)'; g.fillRect(R.a / dur * w, 0, (rangeEnd() - R.a) / dur * w, h); }
+      else if (keyMode()) { const k = nearestKey(sel, t * 1000); if (k) { const lo = (k.aLo != null ? k.aLo : k.at) / 1000, hi = (k.aHi != null ? k.aHi : k.at) / 1000;
+        g.fillStyle = 'rgba(127,212,255,.2)'; g.fillRect(lo / dur * w, 0, (hi - lo) / dur * w, h); } }
+      else { const wd = num('lp-nw', 200) / 1000; g.fillStyle = 'rgba(127,212,255,.2)'; g.fillRect((t - wd) / dur * w, 0, 2 * wd / dur * w, h); }
+    }
     g.fillStyle = LIMB_COLOR;   // the selected limb's own keyframes, in the limb panel's colour
     for (const k of V.limbKeyTimes(sel)) g.fillRect(Math.round(k / dur * w) - 1, 11, 2, 10);
     const a = V.P.limbAdj[sel];
@@ -883,7 +889,7 @@
     $('lp-wr-neg').textContent = er[0]; $('lp-wr-pos').textContent = er[1]; $('lp-wp-neg').textContent = ep[0]; $('lp-wp-pos').textContent = ep[1];
     $('lp-wr').closest('p').hidden = !er[0]; $('lp-wp').closest('p').hidden = !ep[0];   // nothing to weight when the limb does not move that way
     $('lp-px').value = a.pos[0]; $('lp-py').value = a.pos[1]; $('lp-pz').value = a.pos[2];
-    renderLimbList(); V.drawJoints(); drawTicks(); showMoment();
+    renderLimbList(); V.drawJoints(); setTab(panelTab); showMoment();
   }
   function readPanel() {
     const prev = V.P.limbAdj[V.P.selected];
@@ -989,6 +995,16 @@
     for (const [c, a] of items) { const b = document.createElement('button'); b.textContent = c; b.title = describe({ ...a, _c: c }); if (c === V.P.selected) b.className = 'on'; b.onclick = () => selectLimb(c); el.append(b); }
   }
   window.addEventListener('limbo-pick', e => selectLimb(e.detail));
+  let panelTab = 'global';
+  function setTab(tab) {
+    panelTab = tab; const lp = $('limb-panel');
+    $('lp-tab-global').setAttribute('aria-selected', String(tab === 'global')); $('lp-tab-key').setAttribute('aria-selected', String(tab === 'key'));
+    lp.querySelectorAll('.lp-global').forEach(g => { g.hidden = tab !== 'global'; }); $('lp-moment').hidden = tab !== 'key';
+    lp.classList.toggle('tab-global', tab === 'global'); lp.classList.toggle('tab-key', tab === 'key');
+    drawTicks(); if (tab === 'key') showMoment();
+  }
+  $('lp-tab-global').addEventListener('click', () => setTab('global'));
+  $('lp-tab-key').addEventListener('click', () => setTab('key'));
   $('lp-f').addEventListener('input', e => { $('lp-fv').value = parseFloat(e.target.value).toFixed(2); applyPanel(); });
   $('lp-fv').addEventListener('change', e => { $('lp-f').value = Math.min(2, Math.max(0, num('lp-fv', 1))); applyPanel(); });
   for (const id of ['lp-about', 'lp-both', 'lp-tabout']) $(id).addEventListener('change', applyPanel);
