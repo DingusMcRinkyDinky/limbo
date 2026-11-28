@@ -607,7 +607,7 @@
     if (seamPlay) t = seamPlayTime(dt);
     else if (playing) { t += dt * speed; if (t > b) t = a + ((t - b) % Math.max(1e-6, b - a)); }
     if (t < a) t = a; if (t > b) t = b;
-    $('playhead').style.left = (Math.min(t, dur) / dur * 100) + '%';
+    $('playhead').style.left = (Math.min(t, dur) / dur * 100) + '%'; $('curve-head').style.left = (Math.min(t, dur) / dur * 100) + '%';
     $('time').textContent = String(Math.round(t * 1000)).padStart(5, ' ') + ' / ' + Math.round(dur * 1000) + ' ms';
     V.layout(); V.update(t);
     if (V.P.selected && !$('limb-panel').hidden) { const key = (playing ? 'p' : 's') + Math.round(t * 1000); if (key !== lastMomentKey) { lastMomentKey = key; showMoment(); if (panelTab === 'key') drawTicks(); } }
@@ -626,6 +626,7 @@
   function resetRange() { R.a = 0; R.b = null; R.keys = V.D ? V.keyTimes() : []; drawTicks(); updateRange(false); }
   function drawTicks() {
     const cv = $('ticks'), tr = $('track'); if (!V.D) return;
+    drawCurves();
     const w = tr.clientWidth, h = tr.clientHeight, dpr = window.devicePixelRatio || 1;
     cv.width = Math.max(1, Math.round(w * dpr)); cv.height = Math.round(h * dpr);
     const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
@@ -648,6 +649,42 @@
     }
   }
   new ResizeObserver(drawTicks).observe($('track'));
+  // the transport area's height drives where the floor bar sits
+  new ResizeObserver(() => document.documentElement.style.setProperty('--transport-h', $('transport').offsetHeight + 'px')).observe($('transport'));
+  // curves: the selected limb over the clip (tilt red, yaw green, roll blue; or position), keys as dots, the original faint
+  function drawCurves() {
+    const box = $('curves'), c = V.P.selected;
+    if (!V.D || !c) { box.hidden = true; return; }
+    box.hidden = false;
+    const cv = $('curve-cv'), w = box.clientWidth, h = box.clientHeight, dpr = window.devicePixelRatio || 1; if (w < 10) return;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    const dur = V.duration, N = Math.min(400, Math.max(60, Math.round(w / 2)));
+    const sample = (orig) => { const keep = V.P.showOriginal; V.P.showOriginal = orig; const out = [];
+      for (let i = 0; i <= N; i++) { const n = V.limbNow(c, dur * 1000 * i / N); out.push(n ? [n.fwd, n.turn, n.side, n.left, n.up, n.ahead] : null); }
+      V.P.showOriginal = keep; return out; };
+    const cur = sample(false); if (!cur[0]) { box.hidden = true; return; }
+    const adjusted = !!V.P.limbAdj[c], orig = adjusted ? sample(true) : null;
+    const range = (arr, i) => { let lo = Infinity, hi = -Infinity; for (const v of arr) { lo = Math.min(lo, v[i]); hi = Math.max(hi, v[i]); } return hi - lo; };
+    const rotSpan = Math.max(range(cur, 0), range(cur, 1), range(cur, 2)), posSpan = Math.max(range(cur, 3), range(cur, 4), range(cur, 5));
+    const usePos = rotSpan < 1 && posSpan > 0.5, idx = usePos ? [3, 4, 5] : [0, 1, 2];
+    const cols = ['#ef6b6b', '#6fcf73', '#6aa8ff'];   // x red, y green, z blue: tilt, yaw, roll / left, up, forward
+    let m = usePos ? 1 : 5; for (const arr of [cur, orig]) if (arr) for (const v of arr) for (const i of idx) m = Math.max(m, Math.abs(v[i]));
+    const X = (i) => i / N * w, Y = (v) => h / 2 - v / m * (h / 2 - 4);
+    g.fillStyle = 'rgba(10,13,19,.35)';   // outside the brackets
+    g.fillRect(0, 0, R.a / dur * w, h); g.fillRect(rangeEnd() / dur * w, 0, w - rangeEnd() / dur * w, h);
+    g.strokeStyle = 'rgba(141,153,171,.35)'; g.lineWidth = 1; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
+    const line = (arr, i, col, alpha, dash) => { g.strokeStyle = col; g.globalAlpha = alpha; g.setLineDash(dash); g.lineWidth = 1.5; g.beginPath();
+      arr.forEach((v, k) => { const x = X(k), y = Y(v[i]); if (k) g.lineTo(x, y); else g.moveTo(x, y); }); g.stroke(); g.globalAlpha = 1; g.setLineDash([]); };
+    if (orig) idx.forEach((i, j) => line(orig, i, cols[j], 0.35, [3, 3]));
+    idx.forEach((i, j) => line(cur, i, cols[j], 1, []));
+    g.fillStyle = LIMB_COLOR;   // the limb's keys, on its curves
+    for (const kt of V.limbKeyTimes(c)) { const n = V.limbNow(c, kt * 1000); if (!n) continue; const vals = [n.fwd, n.turn, n.side, n.left, n.up, n.ahead];
+      for (const i of idx) { g.beginPath(); g.arc(kt / dur * w, Y(vals[i]), 1.8, 0, 2 * Math.PI); g.fill(); } }
+    $('curve-legend').innerHTML = (usePos ? '<span style="color:#ef6b6b">left</span> <span style="color:#6fcf73">up</span> <span style="color:#6aa8ff">forward</span> · ±' + m.toFixed(1) + ' cm'
+                                          : '<span style="color:#6fcf73">yaw</span> <span style="color:#ef6b6b">tilt</span> <span style="color:#6aa8ff">roll</span> · ±' + m.toFixed(0) + '°') + (orig ? ' · faint: original' : '');
+  }
+  new ResizeObserver(() => drawCurves()).observe($('timeline'));
   const LIMB_COLOR = '#7fd4ff';
   // drag one of the selected limb's keys (cyan ticks) along the track to move it in time (keyframe mode)
   $('track').addEventListener('pointerdown', e => {
@@ -972,7 +1009,7 @@
     const a = readPanel(), mir = mirrorOf(c), both = mir && V.limbs.includes(mir) && $('lp-both').checked;
     if (isNeutral(a)) delete V.P.limbAdj[c]; else V.P.limbAdj[c] = a;
     if (both) { if (isNeutral(a)) delete V.P.limbAdj[mir]; else V.P.limbAdj[mir] = mirrored(a, c, mir); }
-    renderLimbList(); V.drawJoints(); resetWorst(); justSet = false; renderSeam();
+    renderLimbList(); V.drawJoints(); drawTicks(); resetWorst(); justSet = false; renderSeam();
     if (plantOn()) computePlant(); scheduleVerdict(); scheduleHint();
   }
   const describe = (a) => {
@@ -1038,7 +1075,7 @@
   $('lp-close').addEventListener('click', () => selectLimb(null));
   $('lp-orig').addEventListener('click', e => {
     V.P.showOriginal = !V.P.showOriginal; e.target.setAttribute('aria-pressed', String(V.P.showOriginal));
-    e.target.textContent = V.P.showOriginal ? 'showing original' : 'show original';
+    e.target.textContent = V.P.showOriginal ? 'showing original' : 'show original'; drawTicks();
     resetWorst(); if (plantOn()) computePlant(); scheduleVerdict();
   });
   (() => {   // drag the panel by its header

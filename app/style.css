@@ -104,11 +104,11 @@ button.small { padding: 2px 9px; font-size: 12px; }
 #ex-lowt, #ex-hight { width: 5ch; }
 #views { position: absolute; top: 14px; right: 14px; display: flex; gap: 6px; }
 #views button { padding: 4px 9px; background: rgba(27,34,48,.9); }
-#captions { position: absolute; left: 14px; right: 14px; bottom: 168px; display: flex; justify-content: space-between; pointer-events: none; font-size: 13px; }
+#captions { position: absolute; left: 14px; right: 14px; bottom: calc(var(--transport-h, 96px) + 72px); display: flex; justify-content: space-between; pointer-events: none; font-size: 13px; }
 #captions span:empty { display: none; }
 #captions span { padding: 3px 9px; border-radius: var(--radius); background: rgba(27,34,48,.75); }
 #captions .sl { color: var(--sl); } #captions .aw { color: var(--aw); }
-#floorbar { position: absolute; left: 14px; right: 14px; bottom: 104px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+#floorbar { position: absolute; left: 14px; right: 14px; bottom: calc(var(--transport-h, 96px) + 8px); display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
 
 #captions { display: none; }
 #floorbar[hidden] { display: none; }
@@ -257,3 +257,7 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .ax-x .scrub, label.ax-x { color: #ef6b6b !important; } .ax-x input.num { border-left: 3px solid #ef6b6b !important; }
 .ax-y .scrub, label.ax-y { color: #6fcf73 !important; } .ax-y input.num { border-left: 3px solid #6fcf73 !important; }
 .ax-z .scrub, label.ax-z { color: #6aa8ff !important; } .ax-z input.num { border-left: 3px solid #6aa8ff !important; }
+#curves { position: relative; height: 58px; margin-bottom: 2px; }
+#curve-cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+#curve-head { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(242,177,52,.8); pointer-events: none; }
+#curve-legend { position: absolute; left: 4px; top: 1px; font-size: 10px; color: var(--muted); pointer-events: none; }

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="88b2718617">
+<meta name="limbo-build" content="5ec99e91b4">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=88b2718617">
+<link rel="stylesheet" href="style.css?v=5ec99e91b4">
 </head>
 <body>
 <div id="app">
@@ -153,6 +153,9 @@
     <div id="transport">
       <button id="play">Pause</button>
       <div id="timeline">
+        <div id="curves" hidden title="the selected limb over the clip: tilt red, yaw green, roll blue (or its position); dots are its keys, faint lines the original">
+          <canvas id="curve-cv"></canvas><div id="curve-head"></div><span id="curve-legend"></span>
+        </div>
         <div id="track" title="drag the brackets to set the part that plays and is saved; drag anywhere else to move the playhead">
           <canvas id="ticks"></canvas>
           <div class="cut" id="cut-l"></div><div class="cut" id="cut-r"></div><div id="span"></div>
@@ -177,6 +180,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=88b2718617"></script>
+<script src="app.js?v=5ec99e91b4"></script>
 </body>
 </html>
