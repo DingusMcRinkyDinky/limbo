@@ -115,7 +115,8 @@ button.small { padding: 2px 9px; font-size: 12px; }
 #captions .sl { color: var(--sl); } #captions .aw { color: var(--aw); }
 #floorbar { position: absolute; left: 0; right: 0; top: 0; bottom: var(--transport-h, 96px); font-size: 13px; }   /* holds the floor and skip windows */
 #floorbar .toolwin { top: 46px; z-index: 4; max-width: calc(100% - 28px); }
-#g-floor { width: min(640px, calc(100% - 28px)); }
+#g-floor { width: max-content; }   /* just the choice and 'here' ... */
+#g-floor.wide { width: min(640px, calc(100% - 28px)); }   /* ... until snapping brings its sentences */
 #g-skip { width: max-content; }
 #g-skip .sentence { white-space: nowrap; }
 #g-skip #result { width: 0; min-width: calc(100% - 20px); }   /* the readout wraps to the sentence's width */
@@ -305,3 +306,4 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .limbpanel.still .lp-group, .limbpanel.still .lp-tabs, .limbpanel.still #lp-reset, .limbpanel.still #lp-level, .limbpanel.still #lp-both-label, .limbpanel.still #lp-nudges { display: none !important; }
 #lp-still { margin: 6px 12px 10px; }
 #level-note { display: block; line-height: 1.5; }
+.sentence:has(> #level-note:empty) { display: none; }   /* no summary yet: no empty row */

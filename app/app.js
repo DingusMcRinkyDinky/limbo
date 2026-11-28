@@ -1301,7 +1301,7 @@
   // Keys with a correction made by hand are left alone; unticking removes only the automatic ones.
   const levelSettings = () => ({ on: ($('level-on').checked || $('bounce-on').checked || $('level-toes').checked) && plantOn(), level: $('level-on').checked,
     bounce: $('bounce-on').checked, bounceCm: Math.max(0, num('bounce-cm', 2.5)), bounceHow: $('bounce-how').value, deg: Math.max(0, num('level-deg', 12)),
-    ease: Math.max(0, Math.round(num('level-ease', 1))), gap: Math.max(0, Math.round(num('level-gap', 1))), toes: $('level-toes').checked });
+    ease: Math.max(0, Math.round(num('level-ease', 1))), gap: Math.max(0, Math.round(num('level-gap', 1))), toes: $('level-toes').checked, sink: Math.max(0, num('toes-sink', 0)) / 100 });
   function clearAutoLevel() {
     for (const c of ['lfankle', 'rtankle']) { const a = V.P.limbAdj[c]; if (!a || !a.nudges) continue; a.nudges = a.nudges.filter(n => !n.auto); if (isNeutral(a)) delete V.P.limbAdj[c]; }
   }
@@ -1379,10 +1379,10 @@
         const geo = (ts) => { V.update(ts); return V.clearance(); };
         keys.forEach((x, i) => {
           if (lev[i] || manual[i] || !inside[i] || tilt0[i] >= 0) return;
-          const ts = x.ms / 1000; if (!(geo(ts) < -0.002)) return;
+          const ts = x.ms / 1000; if (!(geo(ts) < -L.sink - 0.002)) return;   // only where the toes are deeper than allowed
           const n = autoNudge(c, x.k); n.kind = 'toes';
           const p0 = V.jointPose(c, ts, 'ground'), roll = p0.rot[1], yaw = p0.rot[2];
-          const at = (T) => { V.solveCorrection(c, n, ts, { rot: [T, roll, yaw] }, 'ground'); return geo(ts); };
+          const at = (T) => { V.solveCorrection(c, n, ts, { rot: [T, roll, yaw] }, 'ground'); return geo(ts) + L.sink; };   // 0: the toes exactly as deep as allowed
           let lo = tilt0[i], hi = 0;
           if (at(hi) < 0) { /* even flat the toes are below: flat is the best there is */ }
           else { for (let it = 0; it < 16; it++) { const mid = (lo + hi) / 2; if (at(mid) < 0) lo = mid; else hi = mid; } at(hi); }
@@ -1418,7 +1418,7 @@
   let levelTimer = null;
   function scheduleLevel() { if (!$('level-on').checked && !$('bounce-on').checked && !$('level-toes').checked && !$('level-note').textContent) return; clearTimeout(levelTimer); levelTimer = setTimeout(autoLevel, 150); }
   for (const id of ['level-on', 'bounce-on', 'level-toes']) $(id).addEventListener('change', () => { if (playing) $('play').click(); autoLevel(); });
-  for (const id of ['level-deg', 'level-ease', 'level-gap', 'a-threshold', 'bounce-cm']) $(id).addEventListener('input', scheduleLevel);
+  for (const id of ['level-deg', 'level-ease', 'level-gap', 'a-threshold', 'bounce-cm', 'toes-sink']) $(id).addEventListener('input', scheduleLevel);
   for (const id of ['a-part', 'mode', 'bounce-how']) $(id).addEventListener('change', scheduleLevel);
   function afterFeetChanged() {
     renderLimbList(); V.drawJoints(); drawTicks(); resetWorst(); renderSeam();
@@ -1778,7 +1778,7 @@
   function isAuto() { return $('mode').value === 'snap'; }
   function applyAuto() {
     const auto = isAuto();
-    $('auto-sentence').hidden = !auto; $('level-line').hidden = !auto; $('bounce-line').hidden = !auto; $('toes-line').hidden = !auto; $('setfloor').disabled = auto;
+    $('auto-sentence').hidden = !auto; $('level-line').hidden = !auto; $('bounce-line').hidden = !auto; $('toes-line').hidden = !auto; $('g-floor').classList.toggle('wide', auto); $('setfloor').disabled = auto;
     V.P.liftActive = !auto;
     $('lift').disabled = auto; if (auto) $('lift').value = '0';
     $('liftv').textContent = auto ? 'set automatically' : sg(V.P.lift) + ' m';
@@ -1853,7 +1853,7 @@
     heightEl.min = (Math.floor(bh * 0.5 / step) * step).toFixed(2); heightEl.max = (Math.ceil(bh * 1.5 / step) * step).toFixed(2); heightEl.step = String(step);
     heightEl.value = bh.toFixed(2); heightEl.dispatchEvent(new Event('input'));
     $('bob').value = '1'; $('bobv').textContent = 'x1.00'; $('lift').value = '0'; $('liftv').textContent = '+0.000 m';
-    $('mode').value = 'joint'; wasAuto = false; $('auto-sentence').hidden = true; $('level-line').hidden = true; $('bounce-line').hidden = true; $('toes-line').hidden = true; $('level-note').textContent = ''; $('setfloor').disabled = false; $('lift').disabled = false; handLift = 0;
+    $('mode').value = 'joint'; wasAuto = false; $('auto-sentence').hidden = true; $('level-line').hidden = true; $('bounce-line').hidden = true; $('toes-line').hidden = true; $('g-floor').classList.remove('wide'); $('level-note').textContent = ''; $('setfloor').disabled = false; $('lift').disabled = false; handLift = 0;
     $('notes').textContent = (D.notes || []).join('\n');
     $('cap-sl').textContent = V.hasSource ? 'Second Life source' : '';
     $('overlay-label').hidden = !V.hasSource;   // only meaningful with a Second Life figure to overlay
