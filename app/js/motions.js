@@ -1,22 +1,35 @@
 /* limbo: Motion: added motion on joints, by shape or formula. */
 (function () {
   'use strict';
-  const { $, num, onEdit, edited } = limbo.Core;
+  const { $, num, onEdit, edited, KEY_PREFIX } = limbo.Core;
   const { S, R, rangeEnd } = limbo.State;
   const { V } = limbo.Viewer;
-  const { Tools } = limbo;   // the other parts this one uses
+  const { Picker, Tools } = limbo;   // the other parts this one uses
 
   // ---- Motion: add a rotation or offset to a joint, as a formula over a stretch of time ----
   // the shape choices write the formula; typing in the formula makes it 'custom'
   const SHAPES = { steady: (A) => `${A}*u`, wave: (A, N) => `${A}*sin(2*pi*${N}*u)`, bob: (A, N) => `${A}*(1-cos(2*pi*${N}*u))/2`, ease: (A) => `${A}*(1-cos(pi*u))/2` };
   const KIND_WORD = { rot: 'rotation', pos: 'offset' };
   let motionEdit = null, motionSeq = 0;
-  function motionJoints() {
-    const sel = $('m-joint'), keep = sel.value; sel.innerHTML = '';
-    const opt = (v, txt) => { const o = document.createElement('option'); o.value = v; o.textContent = txt; sel.append(o); };
-    if (V.limbs.includes('pelvis')) opt('pelvis', 'the whole avatar (pelvis)');
-    for (const c of V.limbs) if (c !== 'pelvis' && V.moves(c)) opt(c, c);
-    if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
+  // the joint: picked from the same searchable list as Locate frame's (with its own favourites)
+  let joint = 'pelvis';
+  const jointRows = () => [
+    ...(V.limbs.includes('pelvis') ? [{ id: 'pelvis', name: 'The whole avatar', tag: 'pelvis', section: 'The whole avatar' }] : []),
+    ...V.limbs.filter(c => c !== 'pelvis' && V.moves(c)).map(c => ({ id: c, name: Picker.nice(c), tag: c, section: 'Joints' })),
+  ];
+  const picker = Picker.make({
+    title: 'Which joint', sections: ['The whole avatar', 'Joints'], favKey: KEY_PREFIX + 'motion-favs', favDefault: [],
+    rows: jointRows, value: () => joint, pick: (id) => setJoint(id), changed: () => setJoint(joint),
+  });
+  Picker.opener($('m-joint'), picker);
+  function setJoint(id) {
+    joint = id;
+    const r = jointRows().find(x => x.id === id);
+    $('m-joint').textContent = (picker.isFav(id) ? '★ ' : '') + (r ? r.name : Picker.nice(id)) + ' ▾';
+  }
+  function motionJoints() {   // a new clip, or the tool opened: keep the joint if this clip has it
+    const rows = jointRows();
+    setJoint(rows.some(r => r.id === joint) ? joint : (rows[0] ? rows[0].id : 'pelvis'));
   }
   function syncMotionForm(fromShape = true) {
     const kind = $('m-kind').value, shape = $('m-shape').value, unit = kind === 'rot' ? '°' : 'cm';
@@ -51,7 +64,7 @@
   function afterMotions() { $('mo-undo').hidden = true; renderMotions(); edited('motions'); }
   function addMotion(m) { m.id = ++motionSeq; V.P.motions.push(m); afterMotions(); }
   function editMotion(m) {
-    motionEdit = m.id; motionJoints(); $('m-joint').value = m.joint; $('m-kind').value = m.kind; $('m-axis').value = m.axis;
+    motionEdit = m.id; motionJoints(); setJoint(m.joint); $('m-kind').value = m.kind; $('m-axis').value = m.axis;
     $('m-shape').value = m.shape || 'custom'; if (m.amount != null) $('m-amt').value = m.amount; if (m.reps != null) $('m-reps').value = m.reps; $('m-expr').value = m.expr;
     let keep = $('m-span').querySelector('option[value=keep]'); if (!keep) { keep = document.createElement('option'); keep.value = 'keep'; $('m-span').prepend(keep); }
     keep.textContent = `its own time (${Math.round(m.a * 1000)}–${Math.round(m.b * 1000)} ms)`; $('m-span').value = 'keep';
@@ -64,7 +77,7 @@
     if (!checkMotionExpr() || !V.D) return;
     const span = $('m-span').value, old = V.P.motions.find(m => m.id === motionEdit);
     const [a, b] = span === 'keep' && old ? [old.a, old.b] : (span === 'all' ? [0, V.duration] : [R.a, rangeEnd()]);
-    const m = { on: true, joint: $('m-joint').value, kind: $('m-kind').value, axis: $('m-axis').value, expr: $('m-expr').value.trim(), shape: $('m-shape').value, amount: num('m-amt', 10), reps: num('m-reps', 1), a, b };
+    const m = { on: true, joint, kind: $('m-kind').value, axis: $('m-axis').value, expr: $('m-expr').value.trim(), shape: $('m-shape').value, amount: num('m-amt', 10), reps: num('m-reps', 1), a, b };
     if (old) { Object.assign(old, m); cancelEdit(); afterMotions(); $('m-note').textContent = 'Last action: changed to ' + motionText(old) + '.'; }
     else { addMotion(m); $('m-note').textContent = 'Last action: added ' + motionText(m) + '.'; }
   });

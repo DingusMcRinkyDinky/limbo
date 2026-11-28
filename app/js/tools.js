@@ -86,16 +86,18 @@
     box.querySelectorAll('[data-m-hide]').forEach(e => { const h = $(e.dataset.mHide).hidden; if (e.hidden !== h) e.hidden = h; });
     box.querySelectorAll('[data-m-show]').forEach(e => { const h = !$(e.dataset.mShow).hidden; if (e.hidden !== h) e.hidden = h; });
   }
+  // the side panel button shares the bar's bottom line, so it is as tall as the bar
+  new ResizeObserver(() => $('app').style.setProperty('--bar-h', bar.offsetHeight + 'px')).observe(bar);
   setInterval(sync, 150);   // the windows' controls also change without events (a new clip, undo); a few reads, cheap
   // the user's change goes to the real control, as the user's own (its listeners may check for that)
-  const userEvent = (type) => new CustomEvent(type, { bubbles: true, detail: { user: true } });
+  const userEvent = (type, from) => new CustomEvent(type, { bubbles: true, detail: { user: true, from } });   // from: the bar's copy (a popup hangs under it)
   bar.addEventListener('change', e => {
     const m = e.target.closest('[data-m]'); if (!m) return; const o = $(m.dataset.m);
     if (m.type === 'checkbox') o.checked = m.checked; else o.value = m.value;
     if (m.tagName === 'INPUT' && m.type !== 'checkbox') o.dispatchEvent(userEvent('input'));
     o.dispatchEvent(userEvent('change')); sync();
   });
-  bar.addEventListener('click', e => { const m = e.target.closest('button[data-m]'); if (!m) return; $(m.dataset.m).dispatchEvent(userEvent('click')); sync(); });
+  bar.addEventListener('click', e => { const m = e.target.closest('button[data-m]'); if (!m) return; $(m.dataset.m).dispatchEvent(userEvent('click', m)); sync(); });
 
   Object.assign(limbo.Tools, { select, mark, setEnabled, sync });
   Object.defineProperties(limbo.Tools, {   // read only: change it with select

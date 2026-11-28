@@ -46,6 +46,8 @@ the » button at the bottom shows their names, and the top button hides the side
 give the view more room. The bar above the view holds the selected tool's everyday
 controls; its "More options…" (or similar) link opens the tool's full window, where every
 setting is spelled out. Undo, redo and the settings are at the right end of that bar.
+Messages ("Saved…", "Bridge applied…", an error) show for a few seconds just above the
+timeline; an error stays until you click it.
 
 The timeline under the view has three handles: the round playhead and two brackets
 that set the part that plays and is saved (they snap to keyframes; hold Alt for any
@@ -62,7 +64,8 @@ has there. The bridge is first a preview ("remove", "apply"); applying makes it 
 the clip: the clip is cut to the brackets, the bridge is added and the timeline grows;
 "undo bridge" restores the clip from before. Its "show original" plays the loop without
 the bridge. Adjust a limb, Set floor and Loop seam each have a "show original"; the
-banner at the top says what is hidden, and O flips the one in the window used last. Motion (a tool) adds rotations or offsets to a joint (or the whole avatar) over the
+banner at the top says what is hidden, and O flips the one in the window used last. Motion (a tool) adds rotations or offsets to a joint (or the whole avatar; the joint comes
+from the same searchable list as Locate frame's, with its own favourites) over the
 selected part or the whole clip, each defined by a formula in u (0 to 1 across the part)
 and t (seconds): pick a shape (a steady change, a wave, a bob, an ease in and out) with an
 amount and repeats and it writes the formula, or type your own (+ - * / ^, brackets, pi,

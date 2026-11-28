@@ -35,7 +35,7 @@ function and puts what it offers on the shared `limbo` object.
 
 | File | What it is |
 |---|---|
-| core.js | elements, status line, number formatting, browser storage |
+| core.js | elements, messages over the view (status), number formatting, browser storage |
 | splash.js | the start-up splash |
 | py.js | Python in the page (Pyodide) and the limbo package |
 | state.js | what is loaded (`S`) and the part that plays (`R`) |
@@ -47,6 +47,7 @@ function and puts what it offers on the shared `limbo` object.
 | windows.js | tool windows: opening, stacking, placing; Show original |
 | feet.js | the automatic foot fixes |
 | floor.js | Set floor: the floor at a moment, snapping, the bounce guess |
+| picker.js | the searchable joint list with favourites, shared by Locate frame and Motion (one popup) |
 | locate.js | Locate frame: lowest, highest and halfway moments of a foot or any joint |
 | settings.js | the settings window |
 | fitting.js | the Fit section: height, bounce, lift |

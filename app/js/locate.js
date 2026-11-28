@@ -1,10 +1,10 @@
 /* limbo: Locate frame: the moments a foot, the whole avatar or any joint is at its lowest, highest or halfway. */
 (function () {
   'use strict';
-  const { $, el, onEdit, KEY_PREFIX, store } = limbo.Core;
+  const { $, onEdit, KEY_PREFIX, store } = limbo.Core;
   const { R, rangeEnd } = limbo.State;
   const { V } = limbo.Viewer;
-  const { Playback, Tools, Windows } = limbo;   // the other parts this one uses
+  const { Playback, Picker, Tools, Windows } = limbo;   // the other parts this one uses
 
   // What can be found: the feet and the whole avatar (measured the way Set floor measures them), pairs of joints
   // (whichever of the two is lower, or higher), and any single joint (its own height above the floor).
@@ -17,12 +17,12 @@
     { id: 'ankles', name: 'Ankles, either foot', tag: 'lfankle rtankle', pair: ['lfankle', 'rtankle'] },
   ];
   const COND_WORD = { lowest: 'lowest', highest: 'highest', mid: 'halfway' };
-  const nice = (c) => { const m = /^(lf|rt)(.+)$/.exec(c); return m ? (m[1] === 'lf' ? 'Left ' : 'Right ') + m[2] : c.charAt(0).toUpperCase() + c.slice(1); };
+  const { nice } = Picker;
   const KEY = KEY_PREFIX + 'locate';
   const saved = store.get(KEY) || {};
-  let target = saved.target || 'either', favs = Array.isArray(saved.favs) ? saved.favs : ['toes', 'ankles'];
+  let target = saved.target || 'either';
   $('loc-cond').value = saved.cond || 'lowest'; $('loc-measure').value = saved.measure || 'joint';
-  const save = () => store.set(KEY, { target, favs, cond: $('loc-cond').value, measure: $('loc-measure').value });
+  const save = () => store.set(KEY, { target, cond: $('loc-cond').value, measure: $('loc-measure').value });
 
   const group = (id) => GROUPS.find(g => g.id === id);
   const available = (id) => { const g = group(id); return g ? (!g.pair || g.pair.every(c => V.limbs.includes(c))) : V.limbs.includes(id); };
@@ -213,49 +213,20 @@
   }
 
   // ---- choosing what to find: a searchable list with favourites ----
+  const picker = Picker.make({
+    title: 'What to find', sections: ['Feet and the whole avatar', 'Joints'],
+    favKey: KEY + '-favs', favDefault: Array.isArray(saved.favs) ? saved.favs : ['toes', 'ankles'],
+    rows: () => [...GROUPS.map(g => ({ id: g.id, name: g.name, tag: g.tag, section: 'Feet and the whole avatar' })),
+                 ...V.limbs.map(c => ({ id: c, name: nice(c), tag: c, section: 'Joints' }))].filter(r => available(r.id)),
+    value: () => target,
+    pick: (id) => { target = id; save(); renderTarget(); stale(); go(); },
+    changed: () => renderTarget(),
+  });
   function renderTarget() {
-    $('loc-target').textContent = (favs.includes(target) ? '★ ' : '') + nameOf(target) + ' ▾';
+    $('loc-target').textContent = (picker.isFav(target) ? '★ ' : '') + nameOf(target) + ' ▾';
     $('loc-by').hidden = !isFoot();
   }
-  function renderList() {
-    const q = $('loc-search').value.trim().toLowerCase(), list = $('loc-list'); list.innerHTML = '';
-    const rows = [...GROUPS.map(g => ({ id: g.id, name: g.name, tag: g.tag })), ...V.limbs.map(c => ({ id: c, name: nice(c), tag: c }))]
-      .filter(r => available(r.id) && (!q || (r.name + ' ' + r.tag).toLowerCase().includes(q)));
-    const section = (title, items) => {
-      if (!items.length) return;
-      list.append(el('div', { className: 'loc-head', textContent: title }));
-      for (const r of items) {
-        const fav = favs.includes(r.id);
-        const pick = el('button', { className: 'loc-pick' + (r.id === target ? ' on' : '') }, r.name, ' ', el('span', { className: 'loc-tag', textContent: r.tag }));
-        pick.addEventListener('click', () => choose(r.id));
-        const star = el('button', { className: 'loc-star', textContent: fav ? '★' : '☆', title: fav ? 'remove from favourites' : 'add to favourites' });
-        star.setAttribute('aria-pressed', String(fav)); star.setAttribute('aria-label', (fav ? 'Remove ' : 'Add ') + r.name + (fav ? ' from' : ' to') + ' favourites');
-        star.addEventListener('click', () => { favs = fav ? favs.filter(x => x !== r.id) : [...favs, r.id]; save(); renderList(); renderTarget(); });
-        list.append(el('div', { className: 'loc-row' }, pick, star));
-      }
-    };
-    const favRows = favs.map(id => rows.find(r => r.id === id)).filter(Boolean);
-    section('Favourites', favRows);
-    section('Feet and the whole avatar', rows.filter(r => group(r.id) && !favs.includes(r.id)));
-    section('Joints', rows.filter(r => !group(r.id) && !favs.includes(r.id)));
-    if (!list.children.length) list.append(el('div', { className: 'loc-head', textContent: 'Nothing matches.' }));
-  }
-  function openPop(on) {
-    const pop = $('loc-pop'); pop.hidden = !on; $('loc-target').setAttribute('aria-expanded', String(on));
-    if (!on) return;
-    $('loc-search').value = ''; renderList();
-    const r = $('loc-target').getBoundingClientRect();
-    pop.style.left = Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8)) + 'px'; pop.style.top = (r.bottom + 6) + 'px';
-    $('loc-search').focus();
-  }
-  function choose(id) { target = id; save(); openPop(false); renderTarget(); stale(); go(); $('loc-target').focus(); }
-  $('loc-target').addEventListener('click', () => openPop($('loc-pop').hidden));
-  $('loc-search').addEventListener('input', renderList);
-  $('loc-search').addEventListener('keydown', e => {
-    if (e.key === 'Enter') { const b = $('loc-list').querySelector('.loc-pick'); if (b) b.click(); }
-    if (e.key === 'Escape') { openPop(false); $('loc-target').focus(); }
-  });
-  document.addEventListener('pointerdown', e => { if (!$('loc-pop').hidden && !e.target.closest('#loc-pop, #loc-target')) openPop(false); }, true);
+  Picker.opener($('loc-target'), picker);
   for (const id of ['loc-cond', 'loc-measure']) $(id).addEventListener('change', () => { save(); stale(); go(); });
 
   // ---- keeping up: the results go stale with any edit; the details follow the playhead while shown ----

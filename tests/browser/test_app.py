@@ -116,9 +116,13 @@ def test_show_original_in_set_floor_hides_only_its_own_changes(app):
 
 # ---------------------------------------------------------------- Motion
 
+def _pick_joint(p, joint, button="#m-joint"):   # the searchable joint list: type the name, Enter
+    p.click(button); p.fill("#pick-search", joint); p.keyboard.press("Enter"); p.wait_for_timeout(100)
+
+
 def _add_motion(app, joint, kind, axis, expr):
     p = app.page
-    p.select_option("#m-joint", joint); p.select_option("#m-kind", kind); p.select_option("#m-axis", axis)
+    _pick_joint(p, joint); p.select_option("#m-kind", kind); p.select_option("#m-axis", axis)
     p.fill("#m-expr", expr); p.dispatch_event("#m-expr", "input"); p.select_option("#m-span", "all"); p.click("#m-add"); p.wait_for_timeout(300)
 
 
@@ -212,7 +216,7 @@ def test_undo_and_redo_step_back_through_every_kind_of_edit(app):
     # 2. Set floor: snapping on (a trusted click)
     app.tool("floor"); p.check("#snap-on"); p.wait_for_timeout(900)
     # 3. Motion: a wave on the head
-    app.tool("mot"); p.select_option("#m-joint", "head"); p.select_option("#m-span", "all"); p.click("#m-add"); p.wait_for_timeout(900)
+    app.tool("mot"); _pick_joint(p, "head"); p.select_option("#m-span", "all"); p.click("#m-add"); p.wait_for_timeout(900)
     assert hist()["undo"] >= 3, hist()
     assert app.js("limboDebug.V.P.motions.length") == 1
     p.mouse.click(700, 400) if False else None
@@ -299,7 +303,7 @@ def test_locate_frame_steps_through_every_time_and_finds_any_joint(app):
     p.click("#loc-next"); p.wait_for_timeout(400)
     assert " of " in p.inner_text("#loc-found")
     # any joint, from the search list
-    p.click("#loc-target"); p.fill("#loc-search", "lfwrist"); p.keyboard.press("Enter"); p.wait_for_timeout(1200)
+    p.click("#loc-target"); p.fill("#pick-search", "lfwrist"); p.keyboard.press("Enter"); p.wait_for_timeout(1200)
     assert p.inner_text("#loc-target").startswith("Left wrist")
     lows = app.js("""(() => { const V = limboDebug.V, h = []; for (let i = 0; i <= 210; i++) { V.update(i / 100); h.push(V.jointHeight('lfwrist')); } return Math.min(...h); })()""")
     t = float(p.inner_text("#time").split("/")[0]) / 1000

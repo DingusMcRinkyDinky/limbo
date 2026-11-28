@@ -1,13 +1,21 @@
 /* limbo: shared helpers: elements, status line, number formatting, browser storage. */
 (function () {
   'use strict';
-  const limbo = window.limbo = { Core: {}, Splash: {}, Py: {}, State: {}, Viewer: {}, Playback: {}, Timeline: {}, Seam: {}, Limbs: {}, Windows: {}, Feet: {}, Floor: {}, Locate: {}, Settings: {}, Fitting: {}, Motions: {}, Actions: {}, Clip: {}, Files: {}, Save: {}, Library: {}, Hist: {}, Tools: {}, Main: {} };   // one object per part, filled as each loads
+  const limbo = window.limbo = { Core: {}, Splash: {}, Py: {}, State: {}, Viewer: {}, Playback: {}, Timeline: {}, Seam: {}, Limbs: {}, Windows: {}, Feet: {}, Floor: {}, Picker: {}, Locate: {}, Settings: {}, Fitting: {}, Motions: {}, Actions: {}, Clip: {}, Files: {}, Save: {}, Library: {}, Hist: {}, Tools: {}, Main: {} };   // one object per part, filled as each loads
 
   const $ = (id) => document.getElementById(id);
   const PYODIDE_URL = new URL('vendor/pyodide/', location.href).href;
   const BUILD = (document.querySelector('meta[name="limbo-build"]') || {}).content || '';
   const versioned = (path) => BUILD ? path + '?v=' + BUILD : path;   // the build stamps bundle and data fetches so a cached copy never pairs with a new page
-  const status = (msg, isError) => { const el = $('status'); el.textContent = msg || ''; el.className = isError ? 'error' : ''; };
+  // a message over the view: it fades after a few seconds, unless something is still working (it ends in "…") or it
+  // is an error (it stays until clicked or replaced)
+  let statusTimer = null;
+  const status = (msg, isError) => {
+    const el = $('status'); clearTimeout(statusTimer);
+    el.textContent = msg || ''; el.className = isError ? 'error' : ''; el.title = isError ? 'click to dismiss' : '';
+    if (msg && !isError && !/…$/.test(msg)) statusTimer = setTimeout(() => { el.classList.add('gone'); statusTimer = setTimeout(() => { el.textContent = ''; el.className = ''; }, 450); }, 4000);
+  };
+  $('status').addEventListener('click', () => { if ($('status').classList.contains('error')) status(''); });
   const sg = (x) => (x >= 0 ? '+' : '\u2212') + Math.abs(x).toFixed(3);   // a signed length: +0.012 / −0.012
   const num = (id, dflt = 0) => { const v = parseFloat($(id).value); return isFinite(v) ? v : dflt; };   // a number field's value, or a default
   const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;

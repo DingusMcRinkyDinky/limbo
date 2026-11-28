@@ -90,8 +90,12 @@ button.small { padding: 2px 9px; font-size: 12px; }
 #notes-box { margin-top: 8px; font-size: 12px; color: var(--muted); }
 #notes-box summary { cursor: pointer; }
 #notes { white-space: pre-wrap; margin-top: 4px; overflow-wrap: anywhere; }   /* grows with its text; the sidebar scrolls if needed */
-#status { position: fixed; left: 20px; bottom: 14px; color: var(--muted); font-size: 12px; max-width: calc(var(--sidebar) - 40px); }
-#status.error { color: var(--bad); }
+/* messages ("Saved…", "Bridge applied…"): a note over the view, just above the timeline; it fades after a few
+   seconds, except while something is still working ("Loading…") or for an error (click it to dismiss) */
+#status { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); width: max-content; max-width: min(560px, calc(100vw - 32px)); padding: 6px 12px;
+  background: var(--panel); border: 1px solid #3a475c; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.4); color: var(--fg); font-size: 12px; transition: opacity .4s; }
+#status:empty, #status.gone { opacity: 0; pointer-events: none; }
+#status.error { color: var(--bad); cursor: pointer; }
 .warn { color: var(--aw); }
 
 /* viewport is the hero */
@@ -386,16 +390,16 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 
 
 /* the tool column: icons, names on request (the » button), a tooltip on hover */
-#rail { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 0 4px 6px; width: 44px; overflow: hidden auto;
-  /* its two edges start below the side panel button, which belongs to the top band with the options bar */
-  background: linear-gradient(var(--line), var(--line)) left 0 top 44px / 1px 100% no-repeat,
-              linear-gradient(var(--line), var(--line)) right 0 top 44px / 1px 100% no-repeat, #182030; }
-#app.side-off #rail { background: linear-gradient(var(--line), var(--line)) right 0 top 44px / 1px 100% no-repeat, #182030; }   /* no edge at the window's edge */
+#rail { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 0 4px 6px; width: 44px; overflow: hidden auto; border-right: 1px solid var(--line);
+  /* the side panel's edge starts below the side panel button, which belongs to the top band with the options bar */
+  background: linear-gradient(var(--line), var(--line)) left 0 top var(--bar-h, 44px) / 1px 100% no-repeat, #182030; }
+#app.side-off #rail { background: #182030; }   /* no edge at the window's edge */
 /* the side panel button: the side panel's colour, joined to the options bar and sharing its bottom line */
-#rail #r-side, #rail #r-side:hover { height: 44px; min-height: 44px; margin: 0 -4px 4px; padding-left: 10px; background: var(--panel); border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+#rail #r-side, #rail #r-side:hover { height: var(--bar-h, 44px); min-height: var(--bar-h, 44px);   /* as tall as the options bar (it wraps when narrow) */
+   margin: 0 -4px 4px; padding-left: 10px; background: var(--panel); border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
 #rail #r-side:hover { color: var(--fg); }
 @media (max-width: 860px) {   /* the side panel sits above: a plain button */
-  #rail { padding-top: 6px; background: #182030; border-right: 1px solid var(--line); }
+  #rail { padding-top: 6px; background: #182030; }
   #rail #r-side, #rail #r-side:hover { height: 36px; min-height: 36px; margin: 0; padding-left: 6px; border: 0; border-radius: 7px; background: transparent; }
   #rail #r-side:hover { background: #263043; }
 }
@@ -450,19 +454,19 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .fitwalk-row { margin: 8px 0 0; }
 
 /* Locate frame: what to find, picked from a searchable list with favourites */
-#optbar .word-btn { background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; color: var(--aw); font-weight: 600; white-space: nowrap; }
+#optbar .word-btn, .sentence .word-btn { background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; color: var(--aw); font-weight: 600; white-space: nowrap; }
 #optbar .loc-steps { display: inline-flex; gap: 3px; }
 #optbar .loc-steps button { min-width: 30px; }
-#loc-pop { position: fixed; z-index: 40; width: 320px; max-height: min(480px, calc(100vh - 120px)); display: flex; flex-direction: column; background: var(--panel); border: 1px solid #3a475c; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.5); overflow: hidden; }
-#loc-pop[hidden] { display: none; }
-#loc-search { margin: 8px; padding: 6px 9px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; }
-#loc-list { overflow: auto; padding: 0 0 6px; border-top: 1px solid var(--line); }
-#loc-list .loc-head { padding: 8px 12px 2px; color: var(--muted); font-size: 12px; }
-#loc-list .loc-row { display: flex; align-items: center; padding: 0 4px 0 6px; }
-#loc-list .loc-row:hover { background: #263043; }
-#loc-list .loc-pick { flex: 1; text-align: left; background: none; border: 0; padding: 5px 6px; }
-#loc-list .loc-pick.on { color: var(--aw); }
-#loc-list .loc-tag { color: var(--muted); font-size: 11px; margin-left: 4px; }
-#loc-list .loc-star { background: none; border: 0; padding: 3px 7px; color: var(--muted); font-size: 15px; }
-#loc-list .loc-star[aria-pressed="true"] { color: var(--aw); }
+#pick-pop { position: fixed; z-index: 40; width: 320px; max-height: min(480px, calc(100vh - 120px)); display: flex; flex-direction: column; background: var(--panel); border: 1px solid #3a475c; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.5); overflow: hidden; }
+#pick-pop[hidden] { display: none; }
+#pick-search { margin: 8px; padding: 6px 9px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; }
+#pick-list { overflow: auto; padding: 0 0 6px; border-top: 1px solid var(--line); }
+#pick-list .pick-head { padding: 8px 12px 2px; color: var(--muted); font-size: 12px; }
+#pick-list .pick-row { display: flex; align-items: center; padding: 0 4px 0 6px; }
+#pick-list .pick-row:hover { background: #263043; }
+#pick-list .pick-pick { flex: 1; text-align: left; background: none; border: 0; padding: 5px 6px; }
+#pick-list .pick-pick.on { color: var(--aw); }
+#pick-list .pick-tag { color: var(--muted); font-size: 11px; margin-left: 4px; }
+#pick-list .pick-star { background: none; border: 0; padding: 3px 7px; color: var(--muted); font-size: 15px; }
+#pick-list .pick-star[aria-pressed="true"] { color: var(--aw); }
 #g-skip { width: min(560px, calc(100% - 28px)); }
