@@ -44,3 +44,7 @@ limbo serve          # the browser app, locally
 - [The browser app in detail](docs/GUIDE.md)
 - [The command line in detail](docs/CLI.md)
 - [Plan and findings](PLAN.md)
+
+## Licence
+
+limbo's own code is [MIT](LICENSE). The Active Worlds avatars, sequences and images it loads, including the OCM files bundled in `app/`, belong to their makers.

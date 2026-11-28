@@ -359,3 +359,7 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 #g-set select { font-size: 12px; }
 #tools button#t-set { font-size: 14px; padding: 2px 9px; }
 #views #turn-btn[aria-pressed="true"] { border-color: var(--aw); color: var(--aw); }
+/* the licence line at the foot of the sidebar */
+#side .foot { margin: 22px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); line-height: 1.6; }
+#side .foot a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
+#side .foot a:hover { color: var(--fg); }
