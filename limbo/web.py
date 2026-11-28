@@ -307,3 +307,18 @@ def export_sl(limbs_json, duration_ms: int, fmt: str, avatar_id: str | None = No
     if fmt == "bvh":
         return write_bvh(clip).encode("ascii")
     return write_anim(clip)
+
+
+def unzip_text(data) -> str:
+    """The first file of a zip (or a gzip, or plain bytes) as text: object-path registries
+    such as avatars.zip -> avatars.dat."""
+    raw = _bytes(data)
+    if raw[:2] == b"\x1f\x8b":
+        import gzip
+        return gzip.decompress(raw).decode("latin-1")
+    if raw[:2] == b"PK":
+        import io, zipfile
+        with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+            names = [n for n in zf.namelist() if not n.endswith("/")]
+            return zf.read(names[0]).decode("latin-1") if names else ""
+    return raw.decode("latin-1")

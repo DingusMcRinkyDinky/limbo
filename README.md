@@ -21,8 +21,13 @@ no network is used at all. The local server exists only because browsers refuse 
 load WebAssembly from a bare `file://` page. The same folder can be put on any
 static web host for others to use.
 
-In the app: drop a `.anim`, `.bvh` or `.seq`, or pick one of the free Active
-Worlds sequences, choose an avatar (nine from the official set are bundled, the hoverbike and
+In the app: drop a `.anim`, `.bvh` or `.seq`, or pick an avatar and a sequence from the
+Active Worlds object paths hosted at
+[limbo-objects](https://github.com/DingusMcRinkyDinky/limbo-objects) (the official path and
+the megapath): the pickers follow the object path's `avatars.dat`, with its sections (the
+browser's submenus), each avatar's own motions and gesture groups, and a search box; a
+"Bundled" tab offers the few files that ship with limbo, for use without a network. Then
+choose an avatar (nine from the official set are bundled, the hoverbike and
 two skinned ones among them, or add your own `.rwx` or `.x`), adjust the fit, and save as Active Worlds `.seq` (text,
 binary or DirectX) or as Second Life `.anim` or `.bvh`. A `.seq` loaded on the
 Active Worlds side can be saved to Second Life, which undoes the avatar fit.

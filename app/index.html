@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="debe5e2ca7">
+<meta name="limbo-build" content="092435b3bf">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=debe5e2ca7">
+<link rel="stylesheet" href="style.css?v=092435b3bf">
 </head>
 <body>
 <div id="app">
@@ -17,7 +17,8 @@
     <section class="step" id="step-source">
       <h2>Animation</h2>
       <div class="inline">
-        <select id="seq-select" title="free sequences that ship with Active Worlds"><option value="">Official sequences…</option></select>
+        <button id="seq-pick" class="picker" title="pick a sequence: this avatar's own, or any from the Active Worlds object paths">Pick a sequence…</button>
+        <select id="seq-select" hidden><option value="">Official sequences…</option></select>
         <label class="drop" id="drop-source" title="or drop a file on this button">Add .anim, .bvh or .seq<input type="file" id="file-source" accept=".anim,.bvh,.seq,.zip"></label>
       </div>
 
@@ -31,7 +32,8 @@
     <section class="step" id="step-avatar">
       <h2>Avatar</h2>
       <div class="inline">
-        <select id="avatar-select"><option value="">Stick figure (no avatar)</option></select>
+        <button id="avatar-pick" class="picker" title="pick an avatar from the Active Worlds object paths">Stick figure</button>
+        <select id="avatar-select" hidden><option value="">Stick figure (no avatar)</option></select>
         <label class="drop" id="drop-avatar" title="or drop a file on this button">Add .rwx or .x<input type="file" id="file-avatar" accept=".rwx,.x,.assbin,.zip"></label>
       </div>
       <div class="meta" id="avatar-meta"></div>
@@ -128,6 +130,11 @@
       <p class="sp-row" id="sp-fix"></p>
     </div>
     <div id="orig-banner" hidden>Showing the original: your limb adjustments are hidden <button id="orig-back">show them again</button></div>
+    <div id="picker" class="floatpanel" hidden>
+      <div class="fp-head"><span id="pk-title"></span><button id="pk-close" class="linkbtn">close</button></div>
+      <div class="pk-top"><span class="lp-tabs" id="pk-sources"></span><input id="pk-search" type="search" placeholder="search…" autocomplete="off"></div>
+      <div id="pk-list"></div>
+    </div>
     <div id="captions"><span class="sl" id="cap-sl"></span><span class="aw" id="cap-aw"></span></div>
     <div id="floorbar" hidden>
       <div class="group">
@@ -181,6 +188,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=debe5e2ca7"></script>
+<script src="app.js?v=092435b3bf"></script>
 </body>
 </html>

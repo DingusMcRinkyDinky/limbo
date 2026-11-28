@@ -266,3 +266,23 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
   color: #1b1407; background: repeating-linear-gradient(135deg, #f2b134 0 10px, #e6a21f 10px 20px); box-shadow: 0 4px 16px rgba(0,0,0,.4); }
 #orig-banner[hidden] { display: none; }
 #orig-banner button { margin-left: 8px; background: #1b1407; color: #f2b134; border: 0; border-radius: 999px; padding: 2px 10px; cursor: pointer; font-weight: 600; }
+
+/* pickers: a button in the sidebar opens a searchable list with the object path's sections */
+.picker { width: 100%; text-align: left; padding: 6px 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); color: var(--fg); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picker::after { content: " ▾"; color: var(--muted); }
+#picker { top: 14px; left: 14px; width: min(440px, calc(100% - 28px)); max-height: calc(100% - 28px); display: flex; flex-direction: column; z-index: 8; }
+#picker[hidden] { display: none; }
+.pk-top { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.pk-top .lp-tabs { margin-left: 0; }
+.pk-top .lp-tabs button[aria-selected="true"] { background: rgba(242,177,52,.18); color: var(--aw); font-weight: 600; }
+#pk-search { flex: 1; min-width: 120px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; color: var(--fg); }
+#pk-list { overflow: auto; padding: 4px 6px 10px; }
+#pk-list details { margin: 2px 0; }
+#pk-list summary { cursor: pointer; padding: 4px 6px; color: var(--muted); font-size: 12px; font-weight: 600; user-select: none; }
+#pk-list summary .n { font-weight: 400; }
+#pk-list details details { margin-left: 12px; }
+#pk-list button.item { display: flex; justify-content: space-between; gap: 10px; width: 100%; text-align: left; background: none; border: 0; border-radius: 6px; padding: 3px 8px 3px 18px; color: var(--fg); cursor: pointer; font-size: 13px; }
+#pk-list button.item:hover, #pk-list button.item:focus-visible { background: var(--panel-2); outline: none; }
+#pk-list button.item .sub { color: var(--muted); font-size: 12px; }
+#pk-list button.item.on { color: var(--aw); }
+#pk-list .note { color: var(--muted); font-size: 12px; padding: 6px 8px; }
