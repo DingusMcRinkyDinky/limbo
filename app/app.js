@@ -241,8 +241,9 @@
     // degrees (rotation, about the axis in the joint's parent frame) or cm (offset); u runs 0..1 from a to b (held at 0
     // before a and at 1 after b), t is the time in seconds
     const AXIS = { up: [0, 1, 0], left: [1, 0, 0], fwd: [0, 0, 1] };
+    const ROT_SIGN = { up: 1, left: -1, fwd: 1 };   // so a rotation about up / left / fwd adds to yaw / tilt / roll as the fields show them
     function compileExpr(src) {   // a small formula reader: numbers, u, t, pi, e, + - * / ^, brackets, and a few functions
-      const toks = [], re = /\s*(?:(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+)|([A-Za-z_]\w*)|(\*\*|[-+*\/^(),]))/y; let i = 0; src = String(src);
+      const toks = [], re = /\s*(?:(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+)|([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)|(\*\*|[-+*\/^(),]))/y; let i = 0; src = String(src);
       while (i < src.length) {
         if (/^\s*$/.test(src.slice(i))) break;
         re.lastIndex = i; const m = re.exec(src); if (!m) throw new Error('cannot read "' + src.slice(i).trim().slice(0, 10) + '"');
@@ -253,10 +254,10 @@
       const FN = { sin: Math.sin, cos: Math.cos, tan: Math.tan, abs: Math.abs, sqrt: Math.sqrt, exp: Math.exp, log: Math.log, floor: Math.floor, round: Math.round, min: Math.min, max: Math.max, pow: Math.pow, sign: Math.sign };
       const CONST = { pi: Math.PI, e: Math.E };
       const close = () => { const c = next(); if (!c || c.op !== ')') throw new Error('a bracket is not closed'); };
-      function sum() { let x = product(); while (peek() && (peek().op === '+' || peek().op === '-')) { const o = next().op, y = product(), x0 = x; x = o === '+' ? (u, t) => x0(u, t) + y(u, t) : (u, t) => x0(u, t) - y(u, t); } return x; }
-      function product() { let x = unary(); while (peek() && (peek().op === '*' || peek().op === '/')) { const o = next().op, y = unary(), x0 = x; x = o === '*' ? (u, t) => x0(u, t) * y(u, t) : (u, t) => x0(u, t) / y(u, t); } return x; }
-      function unary() { if (peek() && (peek().op === '-' || peek().op === '+')) { const o = next().op, x = unary(); return o === '-' ? (u, t) => -x(u, t) : x; } return power(); }
-      function power() { const x = atom(); if (peek() && peek().op === '^') { next(); const y = unary(); return (u, t) => Math.pow(x(u, t), y(u, t)); } return x; }
+      function sum() { let x = product(); while (peek() && (peek().op === '+' || peek().op === '-')) { const o = next().op, y = product(), x0 = x; x = o === '+' ? (u, t, c) => x0(u, t, c) + y(u, t, c) : (u, t, c) => x0(u, t, c) - y(u, t, c); } return x; }
+      function product() { let x = unary(); while (peek() && (peek().op === '*' || peek().op === '/')) { const o = next().op, y = unary(), x0 = x; x = o === '*' ? (u, t, c) => x0(u, t, c) * y(u, t, c) : (u, t, c) => x0(u, t, c) / y(u, t, c); } return x; }
+      function unary() { if (peek() && (peek().op === '-' || peek().op === '+')) { const o = next().op, x = unary(); return o === '-' ? (u, t, c) => -x(u, t, c) : x; } return power(); }
+      function power() { const x = atom(); if (peek() && peek().op === '^') { next(); const y = unary(); return (u, t, c) => Math.pow(x(u, t, c), y(u, t, c)); } return x; }
       function atom() {
         const tk = next(); if (!tk) throw new Error('the formula ends too early');
         if (tk.n != null) return () => tk.n;
@@ -264,22 +265,40 @@
         if (tk.id) {
           const id = tk.id.toLowerCase();
           if (id === 'u') return (u) => u; if (id === 't') return (u, t) => t; if (id in CONST) return () => CONST[id];
+          if (VALUE_NAMES.includes(id)) return (u, t, c) => c(null, id);   // this joint's own value at that moment
+          if (id.includes('.')) {   // another joint's: lfknee.tilt
+            const [j, comp] = id.split('.');
+            if (!VALUE_NAMES.includes(comp)) throw new Error('"' + tk.id + '": after the dot use ' + VALUE_NAMES.join(', '));
+            if (!seqByClassic[j]) throw new Error('unknown joint "' + j + '" (this sequence moves: ' + Object.keys(seqByClassic).filter(moves).slice(0, 8).join(', ') + ', ...)');
+            return (u, t, c) => c(j, comp);
+          }
           if (id in FN) { const o = next(); if (!o || o.op !== '(') throw new Error(id + ' needs brackets: ' + id + '(...)');
-            const args = [sum()]; while (peek() && peek().op === ',') { next(); args.push(sum()); } close(); const f = FN[id]; return (u, t) => f(...args.map(g => g(u, t))); }
-          throw new Error('unknown word "' + tk.id + '" (use u, t, pi, sin, cos, abs, min, max, ...)');
+            const args = [sum()]; while (peek() && peek().op === ',') { next(); args.push(sum()); } close(); const f = FN[id]; return (u, t, c) => f(...args.map(g => g(u, t, c))); }
+          throw new Error('unknown word "' + tk.id + '" (use u, t, tilt, roll, yaw, left, up, fwd, pi, sin, cos, abs, min, max, ...)');
         }
         throw new Error('unexpected "' + tk.op + '"');
       }
       const f = sum(); if (k < toks.length) { const x = toks[k]; throw new Error('unexpected "' + (x.op || x.id || x.n) + '" (an operator missing?)'); }
       return f;
     }
+    const VALUE_NAMES = ['tilt', 'roll', 'yaw', 'left', 'up', 'fwd'];   // degrees, then cm
+    // a joint's value at a moment, as the sequence has it with the limb adjustments (Motion not included: no feedback)
+    function jointValue(joint, comp, ts) {
+      const l = seqByClassic[joint]; if (!l || !l.keys.length) return 0;
+      const tw = warp(joint, ts * 1000), smp = sampleSeq(l.keys, tw);
+      if (comp === 'tilt' || comp === 'roll' || comp === 'yaw') { const r = poseEuler(scaleRotLimb(joint, smp.q, false, tw)); return r[{ tilt: 0, roll: 1, yaw: 2 }[comp]]; }
+      const pp = adjPosLimb(joint, smp.p, false, tw); return { left: pp.x, up: pp.y, fwd: pp.z }[comp] * 100;
+    }
     const fnCache = new Map();
     function fnOf(expr) { if (!fnCache.has(expr)) { let f = null; try { f = compileExpr(expr); } catch (e) { f = null; } fnCache.set(expr, f); } return fnCache.get(expr); }
     function motionsFor(classic, kind) { return P.motions.filter(m => m.on && m.joint === classic && m.kind === kind && fnOf(m.expr)); }
-    function motionValue(m, ts) { const u = Math.min(1, Math.max(0, (ts - m.a) / Math.max(1e-6, m.b - m.a))); const v = fnOf(m.expr)(u, ts); return isFinite(v) ? v : 0; }
+    function motionValue(m, ts) {
+      const u = Math.min(1, Math.max(0, (ts - m.a) / Math.max(1e-6, m.b - m.a)));
+      const v = fnOf(m.expr)(u, ts, (j, comp) => jointValue(j || m.joint, comp, ts)); return isFinite(v) ? v : 0;
+    }
     function motionRot(classic, ts) {
       let q = null;
-      for (const m of motionsFor(classic, 'rot')) { const r = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...AXIS[m.axis]), motionValue(m, ts) * Math.PI / 180); q = q ? r.multiply(q) : r; }
+      for (const m of motionsFor(classic, 'rot')) { const r = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...AXIS[m.axis]), ROT_SIGN[m.axis] * motionValue(m, ts) * Math.PI / 180); q = q ? r.multiply(q) : r; }
       return q;
     }
     function motionPos(classic, ts) {

@@ -61,7 +61,11 @@ banner at the top says what is hidden, and O flips the one in the window used la
 selected part or the whole clip, each defined by a formula in u (0 to 1 across the part)
 and t (seconds): pick a shape (a steady change, a wave, a bob, an ease in and out) with an
 amount and repeats and it writes the formula, or type your own (+ - * / ^, brackets, pi,
-sin, cos, abs, min, max, sqrt, ...). Each is listed with an on/off box, edit and remove;
+sin, cos, abs, min, max, sqrt, ...). A formula can use the joint's own values at that
+moment, tilt, roll, yaw (degrees) and left, up, fwd (cm), as the sequence has them with
+the limb adjustments but before Motion, and another joint's as head.tilt, pelvis.up and
+the like: 0.5*tilt makes a joint swing half as far again, 0.3*pelvis.up adds a little of
+the hips' bob to the head. Each is listed with an on/off box, edit and remove;
 the window has reset with undo and its own "show original"; saving bakes them in with a
 key every 1/30 s. Actions (a tool) are one-click changes: "Fit as a walk" (bounce from
 its guess, snapping footfalls, toes kept out of the floor). A click on the view starts and stops playback; a drag turns the camera.
