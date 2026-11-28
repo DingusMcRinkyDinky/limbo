@@ -1,10 +1,10 @@
 /* limbo: Adjust a limb: the limb panel, whole-clip changes and per-key corrections. */
 (function () {
   'use strict';
-  const { $, num, r1, r2 } = limbo.Core;
+  const { $, num, r1, r2, onEdit, edited } = limbo.Core;
   const { S, R, rangeEnd } = limbo.State;
   const { V } = limbo.Viewer;
-  const { Playback, Timeline, Seam, Feet, Floor } = limbo;   // the other parts this one uses
+  const { Playback, Timeline, Floor } = limbo;   // the other parts this one uses
 
   const mirrorOf = (c) => c.startsWith('lf') ? 'rt' + c.slice(2) : (c.startsWith('rt') ? 'lf' + c.slice(2) : null);
   const NEUTRAL = { f: 1, fax: null, about: 'avg', wr: 0, rot: [0, 0, 0], tf: 1, tfax: null, tabout: 'avg', wp: 0, pos: [0, 0, 0], nudges: [], retimes: [] };
@@ -19,7 +19,7 @@
     wr: mirrorWeight(c, mir, 'rot', a.wr || 0), wp: mirrorWeight(c, mir, 'pos', a.wp || 0),
     nudges: (a.nudges || []).map(n => { const { mir: own, ...m } = n;   // own: the mirror limb's correction, solved for its own pose
       return own ? { ...m, rot: [...own.rot], pos: [...own.pos] } : { ...m, rot: [n.rot[0], -n.rot[1], -n.rot[2]], pos: n.pos ? [-n.pos[0], n.pos[1], n.pos[2]] : n.pos }; }),
-    retimes: ((V.P.limbAdj[mir] || {}).retimes || []) });
+    retimes: ((V.P.limbAdj[mir] || {}).retimes || []) });   // left-right reversed; moved keys stay the mirror's own
   function selectLimb(c) {
     $('lp-undo').hidden = true; $('lp-level').hidden = !/^(lf|rt)ankle$/.test(c || '');
     V.P.selected = c; const lp = $('limb-panel'); lp.hidden = !c; if (!c) { V.drawJoints(); Timeline.drawTicks(); return; }
@@ -76,8 +76,7 @@
     if (to !== orig) a.retimes.push({ orig, to });
     if (isNeutral(a)) delete V.P.limbAdj[c]; else V.P.limbAdj[c] = a;
     if (V.P.selected === c) $('lp-kt').value = to;
-    renderLimbList(); V.drawJoints(); Timeline.drawTicks(); Floor.poseChanged(); Seam.renderSeam();
-    if (Floor.plantOn()) Floor.computePlant(); Floor.scheduleVerdict(); Floor.scheduleHint();
+    edited('adjust');
   }
   function showMoment() {
     const c = V.P.selected; if (!c) return;
@@ -102,7 +101,7 @@
   }
   // the This-key fields: [input, 'rot' | 'pos', index]; rot = [tilt, roll, yaw], pos = [left, up, forward]
   const FIELDS = [['lp-nf', 'rot', 0], ['lp-ns', 'rot', 1], ['lp-nt', 'rot', 2], ['lp-nx', 'pos', 0], ['lp-ny', 'pos', 1], ['lp-nz', 'pos', 2]];
-  const MIRROR_SIGN = { rot: [1, -1, -1], pos: [-1, 1, 1] };
+  const MIRROR_SIGN = { rot: [1, -1, -1], pos: [-1, 1, 1] };   // left and right reversed
   const corrText = (n) => `tilt ${r1(n.rot[0])}°, roll ${r1(n.rot[1])}°, yaw ${r1(n.rot[2])}°` + (n.pos && n.pos.some(v => Math.abs(v) >= 0.05) ? `, moved ${r1(n.pos[0])} / ${r1(n.pos[1])} / ${r1(n.pos[2])} cm left / up / fwd` : '');
   // set (or remove) the correction at this key (or moment). edit: { frame, make(pose, forMirror) -> target }: the correction
   // is solved so the joint's actual pose becomes the target; with 'also' ticked the mirror limb is solved for its own pose
@@ -141,10 +140,9 @@
     install();
     if (light) return;
     $('lp-undo').hidden = true;
-    renderLimbList(); V.drawJoints(); Timeline.drawTicks(); Floor.poseChanged();
-    if (Floor.plantOn()) Floor.computePlant(); Floor.scheduleVerdict(); Floor.scheduleHint();
+    edited('adjust');
     const n = nudgeHere(V.P.limbAdj[c]); $('lp-ndel').hidden = !n; $('lp-ncorr').textContent = n ? 'correction here: ' + corrText(n) : 'no correction here';
-    renderNudges(); V.update(Playback.t); Feet.scheduleLevel();
+    renderNudges(); V.update(Playback.t);
   }
   // one field typed or dragged: that number becomes the joint's actual value, the others stay as they are
   function editField(id) {
@@ -188,8 +186,7 @@
     const a = readPanel(), mir = mirrorOf(c), both = mir && V.limbs.includes(mir) && $('lp-both').checked;
     if (isNeutral(a)) delete V.P.limbAdj[c]; else V.P.limbAdj[c] = a;
     if (both) { if (isNeutral(a)) delete V.P.limbAdj[mir]; else V.P.limbAdj[mir] = mirrored(a, c, mir); }
-    renderLimbList(); V.drawJoints(); Timeline.drawTicks(); Floor.poseChanged(); Seam.renderSeam();
-    if (Floor.plantOn()) Floor.computePlant(); Floor.scheduleVerdict(); Floor.scheduleHint(); $('lp-undo').hidden = true; Feet.scheduleLevel();
+    $('lp-undo').hidden = true; edited('adjust');
   }
   const describe = (a) => {
     const bits = [];
@@ -282,7 +279,7 @@
     const u = S.undoReset; if (!u) return; S.undoReset = null;
     for (const [x, a] of Object.entries(u.before)) { if (a) V.P.limbAdj[x] = a; else delete V.P.limbAdj[x]; }
     selectLimb(u.c);
-    renderLimbList(); V.drawJoints(); Timeline.drawTicks(); Floor.resetWorst(); Seam.renderSeam(); if (Floor.plantOn()) Floor.computePlant(); Floor.scheduleVerdict(); Floor.scheduleHint(); showMoment();
+    edited('adjust'); showMoment();
   });
   $('lp-close').addEventListener('click', () => selectLimb(null));
   (() => {   // drag the panel by its header
@@ -314,6 +311,13 @@
   });
   // the rotation scale's number box drives its slider
   $('lp-fv').addEventListener('input', () => { $('lp-f').value = Math.min(2, Math.max(0, num('lp-fv', 1))); applyPanel(); });
+
+  onEdit((kind) => {
+    if (['adjust', 'feet', 'restore'].includes(kind)) { renderLimbList(); V.drawJoints(); }
+    if (kind === 'restore' && V.P.selected) selectLimb(V.P.limbAdj[V.P.selected] || V.limbs.includes(V.P.selected) ? V.P.selected : null);
+    if (kind === 'feet' && V.P.selected) selectLimb(V.P.selected);   // the panel shows the new corrections
+    if (['feet', 'original', 'restore'].includes(kind) && V.P.selected && panelTab === 'key') showMoment();
+  });
 
   Object.assign(limbo.Limbs, { NEUTRAL, NUDGE_SNAP, applyPanel, describe, isNeutral, keyMode, levelKey, limbKeysMs, moveKey, nearestKey, renderLimbList, selectLimb, showMoment });
   Object.defineProperties(limbo.Limbs, {   // read only

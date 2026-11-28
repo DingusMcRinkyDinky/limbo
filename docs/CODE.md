@@ -15,6 +15,11 @@ function and puts what it offers on the shared `limbo` object.
 - A part does not change another part's variables. It calls a function of that part instead.
   Variables a part shares are read-only for the others; `tools/check.sh` fails if a part
   writes into another (`node tools/parts.js --check`).
+- After an edit, the part that made it only says what kind of edit it was:
+  `edited('adjust')` (or `'feet'`, `'motions'`, `'fit'`, `'range'`, `'bridge'`, `'original'`,
+  `'restore'`). Each part that shows or derives something listens with `onEdit` and
+  refreshes itself: Floor re-checks the verdict and where the feet land, Timeline redraws
+  the key marks, and so on. The foot fixes re-run on edits but never on their own `'feet'`.
 - Nothing runs before every part has loaded: Main starts the frame loop and the start-up.
 
 ## The parts

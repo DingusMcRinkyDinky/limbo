@@ -1,10 +1,10 @@
 /* limbo: Loop seam: where the end meets the start, and bridges. */
 (function () {
   'use strict';
-  const { $, status } = limbo.Core;
+  const { $, status, onEdit, edited } = limbo.Core;
   const { S, R, rangeEnd } = limbo.State;
   const { V } = limbo.Viewer;
-  const { Playback, Limbs, Floor, Clip } = limbo;   // the other parts this one uses
+  const { Playback, Limbs, Clip } = limbo;   // the other parts this one uses
 
   function seamButton(state, title) {   // 'bridge': a bridge is previewed or applied (changing the clip); 'warn': the loop jumps
     const bt = $('t-seam'); bt.classList.toggle('changing', state === 'bridge'); bt.classList.toggle('warn', state === 'warn'); $('seam-panel').classList.toggle('changing', state === 'bridge');
@@ -23,7 +23,7 @@
     const js = br.jumps, top = js.slice(0, 3).map(j => `${j.limb} ${j.deg.toFixed(1)}°`).join(', ');
     seamButton(applied ? 'bridge' : (js[0].deg > 5 ? 'warn' : ''), `looping jumps in ${js.length} limb${js.length > 1 ? 's' : ''}: ${top}` + (br.ahead && br.agree ? `; looks like a missing step of about ${br.ms} ms` : ''));
   }
-  function afterBridge() { renderSeam(); Floor.resetWorst(); Floor.scheduleVerdict(); }
+  function afterBridge() { edited('bridge'); }
   function applyBridge() {   // make the previewed bridge part of the clip: cut to the brackets, add the bridge, timeline grows
     const br = V.P.bridge; if (!br || !V.D) return;
     const op = { a: br.a, b: br.b, ms: br.ms, before: structuredClone({ limbAdj: V.P.limbAdj, motions: V.P.motions }) }; (S.ops = S.ops || []).push(op);
@@ -99,6 +99,11 @@
       pn.style.left = Math.min(Math.max(0, e.clientX - d.x), st.width - pn.offsetWidth) + 'px'; pn.style.top = Math.min(Math.max(0, e.clientY - d.y), st.height - 60) + 'px'; });
     h.addEventListener('pointerup', () => { d = null; });
   })();
+
+  onEdit((kind) => {
+    if (['adjust', 'feet', 'bridge', 'restore'].includes(kind)) renderSeam();
+    if (kind === 'original' && (seamPlay || !$('seam-panel').hidden)) renderSeamPanel();
+  });
 
   Object.assign(limbo.Seam, { renderSeam, renderSeamPanel, seamPlayTime, stopSeamModes });
   Object.defineProperties(limbo.Seam, {   // read only

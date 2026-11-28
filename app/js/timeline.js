@@ -1,10 +1,10 @@
 /* limbo: the timeline: track, range handles, key ticks, key lane, curves, scrubbing. */
 (function () {
   'use strict';
-  const { $, num } = limbo.Core;
+  const { $, num, onEdit, edited } = limbo.Core;
   const { R, rangeEnd, MIN_SPAN } = limbo.State;
   const { V } = limbo.Viewer;
-  const { Playback, Seam, Limbs, Feet, Floor } = limbo;   // the other parts this one uses
+  const { Playback, Seam, Limbs, Floor } = limbo;   // the other parts this one uses
 
   function resetRange() { R.a = 0; R.b = null; R.keys = V.D ? V.keyTimes() : []; drawTicks(); updateRange(false); }
   function drawTicks() {
@@ -117,7 +117,7 @@
     Seam.renderSeam();
     $('h-in').setAttribute('aria-valuenow', Math.round(a * 1000)); $('h-out').setAttribute('aria-valuenow', Math.round(b * 1000));
     if (Playback.t < a || Playback.t > b) Playback.setTime(Math.min(Math.max(Playback.t, a), b));
-    if (changed) { Floor.resetWorst(); Floor.scheduleVerdict(); Floor.scheduleHint(); Feet.scheduleLevel(); }
+    if (changed) edited('range');
   }
   function timeAt(clientX) { const r = $('track').getBoundingClientRect(); return Math.min(1, Math.max(0, (clientX - r.left) / r.width)) * V.duration; }
   function snap(ts, free) {
@@ -196,6 +196,11 @@
     mv(e);
   }, true);
   $('r-reset').addEventListener('click', () => { R.a = 0; R.b = null; updateRange(); });
+
+  onEdit((kind) => {
+    if (kind === 'restore') updateRange();
+    if (['adjust', 'feet', 'original', 'restore'].includes(kind)) drawTicks();
+  });
 
   Object.assign(limbo.Timeline, { drawTicks, resetRange, seek, setEdge, updateRange });
 })();

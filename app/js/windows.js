@@ -1,9 +1,9 @@
 /* limbo: tool windows: buttons, stacking, placing, positions; Show original. */
 (function () {
   'use strict';
-  const { $, status, POS_KEY, store } = limbo.Core;
+  const { $, status, POS_KEY, store, edited } = limbo.Core;
   const { V } = limbo.Viewer;
-  const { Timeline, Seam, Limbs, Floor } = limbo;   // the other parts this one uses
+  const { Seam, Floor } = limbo;   // the other parts this one uses
 
   // tools: the floor and skip bars open from buttons in the top-left corner (remembered in this browser)
   function syncTools() {
@@ -71,8 +71,7 @@
       auto && 'what Set floor does is hidden: its floor offset or snapping, and the foot fixes; your Lift and your own corrections stay',
       bridge && 'the loop bridge is hidden: a previewed one is skipped, an applied one is cut off when playing to the end, so you see the seam as it was',
       mots && 'the motions added in Motion are hidden'].filter(Boolean).join('; ');
-    if (Seam.seamPlay || !$('seam-panel').hidden) Seam.renderSeamPanel();
-    Timeline.drawTicks(); Floor.resetWorst(); if (Floor.plantOn()) Floor.computePlant(); Floor.scheduleVerdict(); if (V.P.selected && Limbs.panelTab === 'key') Limbs.showMoment();
+    edited('original');
   }
   function setOriginal(which) { V.P.showOriginal = which === 'limbs' || which === 'both'; V.P.hideAuto = V.P.hideFloor = which === 'auto' || which === 'both'; V.P.hideBridge = false; V.P.hideMotions = false; syncOriginal(); }
   $('orig-back').addEventListener('click', () => setOriginal(null));

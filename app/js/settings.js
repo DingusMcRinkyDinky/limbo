@@ -1,10 +1,9 @@
 /* limbo: settings: display options, saved settings. */
 (function () {
   'use strict';
-  const { $, SETTINGS_KEY, store } = limbo.Core;
+  const { $, SETTINGS_KEY, store, edited } = limbo.Core;
   const { S } = limbo.State;
   const { V } = limbo.Viewer;
-  const { Floor } = limbo;   // the other parts this one uses
 
   for (const id of ['overlay', 'bones', 'texture']) $(id).addEventListener('change', () => V.layout());
   $('skelplace').addEventListener('change', () => { V.P.skelDistManual = null; V.layout(); });
@@ -12,7 +11,7 @@
   $('skeldist').addEventListener('dblclick', () => { V.P.skelDistManual = null; V.layout(); });
   $('turn').addEventListener('change', e => { V.P.turn = e.target.checked; $('turn-btn').setAttribute('aria-pressed', String(e.target.checked)); V.layout(); });
   $('turn-btn').addEventListener('click', () => { $('turn').checked = !$('turn').checked; $('turn').dispatchEvent(new Event('change')); });
-  $('lock').addEventListener('change', e => { V.P.lock = e.target.checked; syncLockNote(); Floor.resetWorst(); Floor.scheduleVerdict(); });
+  $('lock').addEventListener('change', e => { V.P.lock = e.target.checked; syncLockNote(); edited('fit'); });
   function syncLockNote() {
     const mode = $('lock-mode').value, tr = S.travel;
     $('lock-note').textContent = mode === 'auto' ? ($('lock').checked ? `(locked now: the clip travels ${tr ? tr.net.toFixed(2) + ' m' : ''} one way)` : '(not locked now: the clip stays on the spot)') : '';

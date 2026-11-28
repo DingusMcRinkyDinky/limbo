@@ -1,10 +1,10 @@
 /* limbo: history: undo and redo of every edit. */
 (function () {
   'use strict';
-  const { $, status } = limbo.Core;
+  const { $, status, edited } = limbo.Core;
   const { S, R } = limbo.State;
   const { V } = limbo.Viewer;
-  const { Timeline, Seam, Limbs, Feet, Floor, Motions, Clip } = limbo;   // the other parts this one uses
+  const { Clip } = limbo;   // the other parts this one uses
 
   // The final pose is a stack of layers (the clip's keys and applied bridges; limb adjustments and corrections; Motion;
   // the fit and Set floor). The history watches that state rather than the code that changes it: after each action
@@ -48,9 +48,7 @@
     }
     V.P.floorOff = st.floorOff; V.P.limbAdj = st.limbAdj; V.P.motions = st.motions; V.P.bridge = st.bridge;
     R.a = st.range[0]; R.b = st.range[1];
-    Timeline.updateRange(); Floor.syncFloor(); Floor.syncHere(); Motions.renderMotions(); Limbs.renderLimbList(); Seam.renderSeam();
-    if (V.P.selected) { Limbs.selectLimb(V.P.limbAdj[V.P.selected] || V.limbs.includes(V.P.selected) ? V.P.selected : null); if (V.P.selected && Limbs.panelTab === 'key') Limbs.showMoment(); }
-    Timeline.drawTicks(); Floor.resetWorst(); if (Floor.plantOn()) Floor.computePlant(); Floor.scheduleVerdict(); Feet.scheduleLevel();
+    edited('restore');
     hist.last = json; syncHistButtons();
   }
   function histUndo() { histRecord(); if (!hist.undo.length) return; const prev = hist.undo.pop(); hist.redo.push(hist.last); histRestore(prev); status('Undone.'); }

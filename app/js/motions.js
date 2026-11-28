@@ -1,10 +1,9 @@
 /* limbo: Motion: added motion on joints, by shape or formula. */
 (function () {
   'use strict';
-  const { $, num } = limbo.Core;
+  const { $, num, onEdit, edited } = limbo.Core;
   const { S, R, rangeEnd } = limbo.State;
   const { V } = limbo.Viewer;
-  const { Feet, Floor } = limbo;   // the other parts this one uses
 
   // ---- Motion: add a rotation or offset to a joint, as a formula over a stretch of time ----
   // the shape choices write the formula; typing in the formula makes it 'custom'
@@ -48,7 +47,7 @@
     const n = V.P.motions.filter(m => m.on).length;
     $('t-mot').classList.toggle('changing', n > 0); $('g-mot').classList.toggle('changing', n > 0); $('t-mot').textContent = n ? `Motion (${n})` : 'Motion';
   }
-  function afterMotions() { $('mo-undo').hidden = true; renderMotions(); Floor.resetWorst(); if (Floor.plantOn()) Floor.computePlant(); Floor.scheduleVerdict(); Feet.scheduleLevel(); }
+  function afterMotions() { $('mo-undo').hidden = true; renderMotions(); edited('motions'); }
   function addMotion(m) { m.id = ++motionSeq; V.P.motions.push(m); afterMotions(); }
   function editMotion(m) {
     motionEdit = m.id; motionJoints(); $('m-joint').value = m.joint; $('m-kind').value = m.kind; $('m-axis').value = m.axis;
@@ -71,6 +70,8 @@
   $('mo-reset').addEventListener('click', () => { if (!V.P.motions.length) return; S.motUndo = V.P.motions; V.P.motions = []; cancelEdit(); afterMotions(); $('mo-undo').hidden = false; $('m-note').textContent = 'Last action: removed every added motion.'; });
   $('mo-undo').addEventListener('click', () => { if (S.motUndo) V.P.motions = S.motUndo; S.motUndo = null; afterMotions(); $('m-note').textContent = 'Last action: brought the motions back.'; });
   $('t-mot').addEventListener('click', () => { motionJoints(); syncMotionForm(true); });
+
+  onEdit((kind) => { if (kind === 'restore') renderMotions(); });
 
   Object.assign(limbo.Motions, { motionJoints, motionText, renderMotions, reset });
 })();

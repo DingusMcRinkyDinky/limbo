@@ -236,3 +236,17 @@ def test_undo_takes_back_an_applied_bridge(app):
     assert app.js("Math.round(limboDebug.V.duration * 1000)") > 2100
     p.click("#h-undo"); p.wait_for_timeout(3000)
     assert app.js("Math.round(limboDebug.V.duration * 1000)") == 2100
+
+
+# ---------------------------------------------------------------- the edit signal
+
+def test_foot_fixes_settle_after_an_edit(app):
+    """Every fix on, then a limb change: the fixes re-run once and settle (they never set themselves off)."""
+    p = app.page; app.pause(); app.tool("floor")
+    p.check("#snap-on"); p.check("#level-toes"); p.check("#level-heels"); p.check("#bounce-on"); p.check("#level-on"); p.wait_for_timeout(4000)
+    app.js("limboDebug.selectLimb('lfknee')"); p.click("#lp-tab-global"); p.wait_for_timeout(200)
+    p.fill("#lp-fv", "1.2"); p.dispatch_event("#lp-fv", "change"); p.wait_for_timeout(5000)
+    adj = lambda: app.js("JSON.stringify(limboDebug.V.P.limbAdj)")
+    a = adj(); p.wait_for_timeout(2500); b = adj()
+    assert a == b, "the automatic foot fixes keep changing after they should have settled"
+    assert '"auto":true' in a

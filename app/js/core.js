@@ -8,13 +8,21 @@
   const BUILD = (document.querySelector('meta[name="limbo-build"]') || {}).content || '';
   const versioned = (path) => BUILD ? path + '?v=' + BUILD : path;   // the build stamps bundle and data fetches so a cached copy never pairs with a new page
   const status = (msg, isError) => { const el = $('status'); el.textContent = msg || ''; el.className = isError ? 'error' : ''; };
-  const sg = (x) => (x >= 0 ? '+' : '\u2212') + Math.abs(x).toFixed(3);   // left-right reversed; moved keys stay the mirror's own
-  const num = (id, dflt = 0) => { const v = parseFloat($(id).value); return isFinite(v) ? v : dflt; };   // left and right reversed
+  const sg = (x) => (x >= 0 ? '+' : '\u2212') + Math.abs(x).toFixed(3);   // a signed length: +0.012 / −0.012
+  const num = (id, dflt = 0) => { const v = parseFloat($(id).value); return isFinite(v) ? v : dflt; };   // a number field's value, or a default
   const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
   // settings kept in this browser: skeleton and how it stands, joint axes, overlay, lock in place, window positions
   const SETTINGS_KEY = 'limbo-settings', POS_KEY = 'limbo-window-positions';
   const store = { get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* not kept */ } }, del(k) { try { localStorage.removeItem(k); } catch (e) { /* nothing */ } } };
+  // After an edit, the part that made it says what kind it was; each part that shows or derives something from it
+  // refreshes itself. Kinds: 'adjust' (the user's limb changes and corrections), 'feet' (the automatic foot fixes),
+  // 'motions', 'fit' (height, bounce, lift, lock), 'range' (the part that plays), 'bridge', 'original' (a Show
+  // original switch), 'restore' (undo or redo: anything may have changed). The foot fixes re-run on the user's
+  // edits but never on 'feet', so they cannot set themselves off.
+  const editListeners = [];
+  const onEdit = (fn) => { editListeners.push(fn); };
+  const edited = (kind) => { for (const fn of editListeners) fn(kind); };
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
-  Object.assign(limbo.Core, { $, el, status, num, sg, r1, r2, versioned, store, SETTINGS_KEY, POS_KEY, BUILD, PYODIDE_URL });
+  Object.assign(limbo.Core, { onEdit, edited, $, el, status, num, sg, r1, r2, versioned, store, SETTINGS_KEY, POS_KEY, BUILD, PYODIDE_URL });
 })();

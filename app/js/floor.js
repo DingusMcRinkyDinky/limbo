@@ -1,7 +1,7 @@
 /* limbo: Set floor and Locate frame: the floor, snapping, the verdict on how feet meet the floor. */
 (function () {
   'use strict';
-  const { $ } = limbo.Core;
+  const { $, onEdit } = limbo.Core;
   const { S, R, rangeEnd } = limbo.State;
   const { V } = limbo.Viewer;
   const { Playback, Feet, Fitting } = limbo;   // the other parts this one uses
@@ -17,11 +17,10 @@
     hintAt = performance.now(); hintT = Playback.t;
     readWords(); const ch = floorGap(); if (!isFinite(ch)) { hint.textContent = ''; return; }
     hint.textContent = Math.abs(ch) < 0.0005 ? 'on the floor here' : 'moves the floor ' + (ch > 0 ? 'up ' : 'down ') + Math.abs(ch * 100).toFixed(1) + ' cm';
-  }   // for troubleshooting from the console
+  }
   function resetWorst() { worstLow = Infinity; worstHigh = -Infinity; }
   function noteClearance(c) { if (isFinite(c)) { worstLow = Math.min(worstLow, c); worstHigh = Math.max(worstHigh, c); } }   // each frame: how high the foot is
   function timeMovedByHand() { justSet = false; renderResult(); }   // the "floor set here" note no longer applies
-  function poseChanged() { resetWorst(); justSet = false; }        // a limb changed: the verdict starts over
   const pillValue = (id) => { const b = document.querySelector('#' + id + ' button[aria-pressed="true"]'); return b ? b.dataset.value : null; };
   function setPill(id, value) { document.querySelectorAll('#' + id + ' button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.value === value))); }
   const plantOn = () => isAuto();
@@ -253,7 +252,16 @@
   $('skip').addEventListener('click', () => { justSet = false; });
   for (const id of ['s-part', 's-extreme', 's-measure', 'mode', 'lift']) $(id).addEventListener(id === 'lift' ? 'input' : 'change', () => { justSet = false; });
 
-  Object.assign(limbo.Floor, { applyAuto, computeHint, computePlant, isAuto, plantOn, renderResult, resetWorst, noteClearance, timeMovedByHand, poseChanged, resetForNewClip, scheduleHint, scheduleVerdict, sequenceVerdict, syncFloor, syncHere, updateHereHint });
+  onEdit((kind) => {
+    if (kind === 'restore') { syncFloor(); syncHere(); }
+    if (kind === 'adjust') justSet = false;
+    resetWorst();
+    if (['adjust', 'feet', 'motions', 'original', 'restore'].includes(kind) && plantOn()) computePlant();   // the pose changed: where the feet land
+    scheduleVerdict();
+    if (['adjust', 'feet', 'fit', 'range'].includes(kind)) scheduleHint();
+  });
+
+  Object.assign(limbo.Floor, { applyAuto, computeHint, isAuto, plantOn, resetWorst, noteClearance, timeMovedByHand, resetForNewClip, sequenceVerdict, syncFloor, syncHere, updateHereHint });
   Object.defineProperties(limbo.Floor, {   // read only
     hintValue: { get: () => hintValue, enumerable: true },
   });

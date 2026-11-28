@@ -1,10 +1,10 @@
 /* limbo: automatic foot fixes: toes, heels, bounces, levelling. */
 (function () {
   'use strict';
-  const { $, num, r2 } = limbo.Core;
+  const { $, num, r2, onEdit, edited } = limbo.Core;
   const { R, rangeEnd } = limbo.State;
   const { V } = limbo.Viewer;
-  const { Playback, Timeline, Seam, Limbs, Floor } = limbo;   // the other parts this one uses
+  const { Playback, Limbs, Floor } = limbo;   // the other parts this one uses
 
   // level the feet at their footfalls, kept up to date while ticked: keys where a foot is down and already nearly flat
   // get a correction (marked auto) that makes the sole level; keys just outside ease out; short gaps are filled.
@@ -171,11 +171,10 @@
   for (const id of ['level-deg', 'level-ease', 'level-gap', 'a-threshold', 'bounce-cm', 'toes-sink']) $(id).addEventListener('input', scheduleLevel);
   for (const id of ['a-part', 'snap-on', 'bounce-how']) $(id).addEventListener('change', scheduleLevel);
   function afterFeetChanged() {
-    Limbs.renderLimbList(); V.drawJoints(); Timeline.drawTicks(); Floor.resetWorst(); Seam.renderSeam();
-    if (Floor.plantOn()) Floor.computePlant(); Floor.scheduleVerdict(); Floor.scheduleHint();
-    if (V.P.selected) { Limbs.selectLimb(V.P.selected); if (Limbs.panelTab === 'key') Limbs.showMoment(); }
-    V.update(Playback.t);
+    edited('feet'); V.update(Playback.t);
   }
+
+  onEdit((kind) => { if (['adjust', 'motions', 'range', 'restore'].includes(kind)) scheduleLevel(); });   // never on 'feet'
 
   Object.assign(limbo.Feet, { autoLevel, scheduleLevel });
 })();
