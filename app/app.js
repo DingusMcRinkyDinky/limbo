@@ -69,7 +69,7 @@
         if (p === 'reset') { const [l, r] = figuresX(), wide = (r - l) + Math.max(0.8, skelPlacement()[1]);   // step back until the whole row fits
           presets.r = Math.max(4.2, wide / (2 * Math.tan(camera.fov * Math.PI / 360) * Math.max(0.5, camera.aspect)) * 1.25); }
       }
-      orbit.theta = presets.theta; orbit.phi = presets.phi; if (presets.r) orbit.r = presets.r; if (presets.target) orbit.target.fromArray(presets.target); placeCamera();
+      orbit.theta = presets.theta + (P.turn ? Math.PI : 0); orbit.phi = presets.phi; if (presets.r) orbit.r = presets.r; if (presets.target) orbit.target.fromArray(presets.target); placeCamera();   // 'front' is the avatar's front, turned or not
     }
     let drag = null;
     renderer.domElement.addEventListener('contextmenu', e => e.preventDefault());
@@ -482,7 +482,7 @@
       const g = gizmo.rect; if (!g) return null; const r = renderer.domElement.getBoundingClientRect();
       const lx = clientX - r.left - g.x, ly = clientY - r.top - g.top; if (lx < 0 || ly < 0 || lx > g.S || ly > g.S) return null;
       let best = null, bd = 40;
-      for (const e of gizmo.ends) { const v = e.pos.clone().project(gizmo.cam), px = (v.x + 1) / 2 * g.S, py = (1 - v.y) / 2 * g.S, d = Math.hypot(px - lx, py - ly); if (d < bd) { bd = d; best = e.txt; } }
+      for (const e of gizmo.ends) { const v = e.pos.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), P.turn ? Math.PI : 0).project(gizmo.cam), px = (v.x + 1) / 2 * g.S, py = (1 - v.y) / 2 * g.S, d = Math.hypot(px - lx, py - ly); if (d < bd) { bd = d; best = e.txt; } }
       return best || 'inside';
     }
     function pickJoint(clientX, clientY) {   // the joint dot under the pointer: anywhere on the dot plus a small margin; nearest centre wins
@@ -566,17 +566,17 @@
       const label = (txt, col) => { const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
         g.font = '700 46px sans-serif'; g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 64, 34);
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false })); sp.scale.set(0.95, 0.48, 1); return sp; };
-      const ends = [];
+      const ends = [], axes = new THREE.Group(); sc.add(axes);   // axes: turned with the avatar ('turn 180°')
       sc.add(new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), new THREE.MeshBasicMaterial({ color: 0xd8dde6 })));
       for (const [dir, col, hex, txt] of [[[1, 0, 0], '#ef6b6b', 0xef6b6b, 'left'], [[0, 1, 0], '#6fcf73', 0x6fcf73, 'up'], [[0, 0, 1], '#6aa8ff', 0x6aa8ff, 'fwd']]) {
         const v = new THREE.Vector3(...dir), mat = new THREE.MeshBasicMaterial({ color: hex });
         const arm = new THREE.Group(); arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v);   // solid shaft and arrow head along the axis
         const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.72, 12), mat); shaft.position.y = 0.36;
         const head = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.3, 16), mat); head.position.y = 0.87;
-        arm.add(shaft, head); sc.add(arm);
-        const l = label(txt, col); l.position.copy(v.clone().multiplyScalar(1.3)); sc.add(l); ends.push({ txt, pos: l.position.clone() });
+        arm.add(shaft, head); axes.add(arm);
+        const l = label(txt, col); l.position.copy(v.clone().multiplyScalar(1.3)); axes.add(l); ends.push({ txt, pos: l.position.clone() });
       }
-      return { sc, cam, ends, rect: null };
+      return { sc, cam, ends, axes, rect: null };
     })();
     function render() {
       drawJoints(); if (P.showJoints || P.jointsOnly) { awRoot && awRoot.updateMatrixWorld(true); sizeJointDots(); }
@@ -586,6 +586,7 @@
       const cx = tb ? tb.getBoundingClientRect().left + tb.offsetWidth / 2 - cr.left : W - S / 2 - 14;
       const x = Math.round(cx - S / 2), y = H - S - 34;   // right under the view buttons (the square may overhang the edge; the arrows stay inside)
       gizmo.rect = { x, top: H - y - S, S };
+      gizmo.axes.rotation.y = P.turn ? Math.PI : 0;
       gizmo.cam.position.copy(camera.position).sub(orbit.target).normalize().multiplyScalar(4); gizmo.cam.up.copy(camera.up); gizmo.cam.lookAt(0, 0, 0);
       renderer.autoClear = false; renderer.setScissorTest(true); renderer.setScissor(x, y, S, S); renderer.setViewport(x, y, S, S);
       renderer.clearDepth(); renderer.render(gizmo.sc, gizmo.cam);
