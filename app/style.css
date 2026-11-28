@@ -106,7 +106,6 @@ button.small { padding: 2px 9px; font-size: 12px; }
 #tools[hidden] { display: none; }
 #tools button { padding: 4px 9px; font-size: 12px; background: rgba(27,34,48,.9); }
 #tools button[aria-pressed="true"] { border-color: var(--accent, #f2b134); color: var(--accent, #f2b134); }
-#floorbar .group[hidden] { display: none; }
 #views { position: absolute; top: 10px; right: 40px; z-index: 2; display: flex; gap: 4px; }
 #views button { padding: 3px 8px; font-size: 12px; }
 #views button { padding: 4px 9px; background: rgba(27,34,48,.9); }
@@ -114,13 +113,16 @@ button.small { padding: 2px 9px; font-size: 12px; }
 #captions span:empty { display: none; }
 #captions span { padding: 3px 9px; border-radius: var(--radius); background: rgba(27,34,48,.75); }
 #captions .sl { color: var(--sl); } #captions .aw { color: var(--aw); }
-#floorbar { position: absolute; left: 14px; right: 14px; bottom: calc(var(--transport-h, 96px) + 8px); display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+#floorbar { position: absolute; left: 0; right: 0; top: 0; bottom: var(--transport-h, 96px); font-size: 13px; }   /* holds the floor and skip windows */
+#floorbar .toolwin { top: 46px; width: min(420px, calc(100% - 28px)); z-index: 4; }
+.toolwin[hidden] { display: none; }
+.toolwin .sentence { margin: 6px 10px; line-height: 2.1; }
+.toolwin #result { margin: 4px 10px 8px; }
 
 #captions { display: none; }
 #floorbar[hidden] { display: none; }
-#floorbar .group { background: rgba(27,34,48,.92); border: 1px solid var(--line); border-radius: 14px; padding: 4px 6px; max-width: 110ch; width: fit-content; user-select: none; }
 #floorbar { pointer-events: none; }
-#floorbar .group { pointer-events: auto; }
+#floorbar .toolwin { pointer-events: auto; }
 #here-hint { color: var(--muted); margin-left: 6px; }
 .sentence { margin: 0; padding: 4px 8px; color: var(--fg); line-height: 2; }
 .sentence b { color: var(--aw); font-weight: 600; }
@@ -165,7 +167,7 @@ button.small { padding: 2px 9px; font-size: 12px; }
 #time { margin-right: auto; }
 #track { position: relative; height: 22px; cursor: pointer; touch-action: none; user-select: none; }
 #track::before { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 2px; background: var(--line); }
-#lane { position: relative; }
+#lane { position: relative; margin-bottom: 8px; }   /* room between the keys and the playhead handle */
 #lane-head { position: absolute; top: 0; bottom: 0; width: 1px; margin-left: -0.5px; background: rgba(232,236,242,.8); pointer-events: none; }
 #keylane { display: block; width: 100%; height: 16px; cursor: pointer; touch-action: none; border-radius: 3px; background: rgba(27,34,48,.6); }
 #ticks { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }

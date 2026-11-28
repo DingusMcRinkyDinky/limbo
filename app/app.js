@@ -1049,7 +1049,7 @@
     retimes: ((V.P.limbAdj[mir] || {}).retimes || []) });   // left-right reversed; moved keys stay the mirror's own
   const num = (id, dflt = 0) => { const v = parseFloat($(id).value); return isFinite(v) ? v : dflt; };
   function selectLimb(c) {
-    $('lp-undo').hidden = true;
+    $('lp-undo').hidden = true; $('lp-level').hidden = !/^(lf|rt)ankle$/.test(c || '');
     V.P.selected = c; const lp = $('limb-panel'); lp.hidden = !c; if (!c) { V.drawJoints(); drawTicks(); return; }
     const a = { ...NEUTRAL, ...(V.P.limbAdj[c] || {}) }, mir = mirrorOf(c), hasMir = mir && V.limbs.includes(mir);
     $('lp-name').textContent = c; $('lp-both-label').hidden = !hasMir; $('lp-mirror').textContent = mir || '';
@@ -1109,7 +1109,31 @@
   function syncTools() {
     for (const [btn, grp] of [['t-floor', 'g-floor'], ['t-skip', 'g-skip']]) $(grp).hidden = $(btn).getAttribute('aria-pressed') !== 'true';
     $('t-floor').textContent = $('mode').value === 'snap' ? 'Set floor (snapping)' : 'Set floor';
+    placeWindows();
   }
+  // the floor and skip windows stack under their buttons; the limb panel opens beside them (or below, if there is no room);
+  // a window that was dragged stays where it was put
+  function placeWindows() {
+    let y = 46, right = 0;
+    for (const w of [$('g-floor'), $('g-skip')]) {
+      if (w.hidden || w.dataset.moved) continue;
+      w.style.left = '14px'; w.style.top = y + 'px'; y += w.offsetHeight + 6; right = Math.max(right, 14 + w.offsetWidth);
+    }
+    const lp = $('limb-panel'); if (lp.hidden || lp.dataset.moved) return;
+    const st = $('stage').getBoundingClientRect();
+    if (!right) { lp.style.left = ''; lp.style.top = ''; }
+    else if (right + 8 + lp.offsetWidth <= st.width - 14) { lp.style.left = (right + 8) + 'px'; lp.style.top = '46px'; }
+    else { lp.style.left = '14px'; lp.style.top = y + 'px'; }
+  }
+  for (const id of ['g-floor', 'g-skip', 'limb-panel']) new ResizeObserver(() => placeWindows()).observe($(id));
+  document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => $(b.dataset.close).click()));
+  document.querySelectorAll('.fp-head[data-drag]').forEach(h => {
+    const w = $(h.dataset.drag); let d = null;
+    h.addEventListener('pointerdown', e => { if (e.target.tagName === 'BUTTON') return; d = { x: e.clientX - w.offsetLeft, y: e.clientY - w.offsetTop }; h.setPointerCapture(e.pointerId); });
+    h.addEventListener('pointermove', e => { if (!d) return; const st = $('stage').getBoundingClientRect(); w.dataset.moved = '1';
+      w.style.left = Math.min(Math.max(0, e.clientX - d.x), st.width - w.offsetWidth) + 'px'; w.style.top = Math.min(Math.max(0, e.clientY - d.y), st.height - 60) + 'px'; });
+    h.addEventListener('pointerup', () => { d = null; });
+  });
   for (const [btn, key] of [['t-floor', 'limbo-tool-floor'], ['t-skip', 'limbo-tool-skip']]) {
     try { if (localStorage.getItem(key) === '1') $(btn).setAttribute('aria-pressed', 'true'); } catch (e) { /* no storage: start closed */ }
     $(btn).addEventListener('click', () => {
@@ -1126,7 +1150,7 @@
     $('lp-move').hidden = playing || !keyMode();
     if (keyMode()) { const k = nearestKey(c, t * 1000); $('lp-keyat').textContent = k ? 'key at ' + k.at + ' ms' + (Math.abs(k.at - t * 1000) > 1 ? ' (nearest)' : '') : 'no keys';
       if (k && document.activeElement !== $('lp-kt')) { $('lp-kt').value = k.at; $('lp-kt').min = k.aLo != null ? k.aLo + 1 : 0; $('lp-kt').max = k.aHi != null ? k.aHi - 1 : Math.round(V.duration * 1000); } }
-    $('lp-level').hidden = !/^(lf|rt)ankle$/.test(c); if (c !== S.levelFor) { $('lp-levelnote').textContent = ''; S.levelFor = c; }
+    if (c !== S.levelFor) { $('lp-levelnote').textContent = ''; S.levelFor = c; }
     $('lp-paused').hidden = playing; $('lp-npos').hidden = playing; $('lp-nfoot').hidden = playing; $('lp-playing').hidden = !playing;
     const n = nudgeHere(V.P.limbAdj[c]);
     if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#lp-paused')) { renderNudges(); return; }
@@ -1220,7 +1244,7 @@
     $('lp-reset').title = tab === 'global' ? "undo this limb's whole-clip changes (the keys keep their corrections)" : "remove this key's correction and put the key back at its own time";
   }
   $('lp-tab-global').addEventListener('click', () => setTab('global'));
-  $('lp-level').addEventListener('click', () => { if (playing) $('play').click(); levelFoot(); });
+  $('lp-level').addEventListener('click', () => { if (playing) $('play').click(); if (panelTab !== 'key') setTab('key'); levelFoot(); });
   $('lp-tab-key').addEventListener('click', () => setTab('key'));
   $('lp-f').addEventListener('input', e => { $('lp-fv').value = parseFloat(e.target.value).toFixed(2); applyPanel(); });
   $('lp-fv').addEventListener('change', e => { $('lp-f').value = Math.min(2, Math.max(0, num('lp-fv', 1))); applyPanel(); });
@@ -1291,7 +1315,7 @@
   (() => {   // drag the panel by its header
     const lp = $('limb-panel'), h = $('lp-drag'); let d = null;
     h.addEventListener('pointerdown', e => { if (e.target.tagName === 'BUTTON') return; d = { x: e.clientX - lp.offsetLeft, y: e.clientY - lp.offsetTop }; h.setPointerCapture(e.pointerId); });
-    h.addEventListener('pointermove', e => { if (!d) return; const st = $('stage').getBoundingClientRect();
+    h.addEventListener('pointermove', e => { if (!d) return; const st = $('stage').getBoundingClientRect(); lp.dataset.moved = '1';
       lp.style.left = Math.min(Math.max(0, e.clientX - d.x), st.width - lp.offsetWidth) + 'px'; lp.style.top = Math.min(Math.max(0, e.clientY - d.y), st.height - 60) + 'px'; });
     h.addEventListener('pointerup', () => { d = null; });
   })();
