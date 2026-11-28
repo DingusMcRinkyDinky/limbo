@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="8dd86ddc96">
+<meta name="limbo-build" content="6a97951233">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=8dd86ddc96">
+<link rel="stylesheet" href="style.css?v=6a97951233">
 </head>
 <body>
 <div id="app">
@@ -74,7 +74,13 @@
     <div id="empty"><div><b>Nothing loaded yet.</b><br>Add an animation on the left. The viewer shows the Second Life figure in teal and the Active Worlds result in amber.</div></div>
     <div id="verdict"></div>
     <div id="tools" hidden>
-      <button id="t-floor" aria-pressed="false" title="set where the floor is: at a moment, or by snapping footfalls">Set floor</button><button id="t-skip" aria-pressed="false" title="skip to a foot's lowest or highest point, and see how high it is">Skip to</button>
+      <button id="t-floor" aria-pressed="false" title="set where the floor is: at a moment, or by snapping footfalls">Set floor</button><button id="t-skip" aria-pressed="false" title="skip to a foot's lowest or highest point, and see how high it is">Skip to</button><button id="t-seam" aria-pressed="false" title="where the clip loops: does the end meet the start; inspect it, bridge a missing step">Loop seam</button>
+      <span id="viewopts"><label id="overlay-label" title="draw the Second Life source on top of the avatar"><input id="overlay" type="checkbox"> overlay</label>
+        <label title="the avatar's skeleton: a dot per joint with its axes; click one to adjust that limb"><input id="bones" type="checkbox" checked> skeleton</label>
+        <label title="where the skeleton stands; auto: behind wide T-pose avatars, beside the others"><select id="skelplace"><option value="on" selected>on the avatar</option><option value="auto">beside or behind (auto)</option><option value="beside">beside</option><option value="behind">behind</option><option value="only" title="hide the avatar's surface and show only its skeleton">only</option></select></label>
+        <label id="skeldist-label" title="distance between the avatar and its skeleton; double-click for the automatic distance">distance <input id="skeldist" type="range" min="0.2" max="4" step="0.05" value="1" style="width:80px"><span id="skeldistv"></span></label>
+        <label title="turn the avatar half a turn, if a file follows the other convention"><input id="turn" type="checkbox"> turn 180°</label>
+        <label id="lock-label" title="drop the sideways and forward pelvis travel so the avatar stays on the spot"><input id="lock" type="checkbox"> lock in place</label></span>
     </div>
     <div id="views">
       <button data-view="front">front</button><button data-view="side">side</button><button data-view="top">top</button><button data-view="feet">feet</button><button data-view="reset">reset</button>
@@ -128,7 +134,8 @@
       <div id="lp-list"></div>
     </div>
     <div id="seam-panel" class="floatpanel" hidden>
-      <div class="fp-head" id="sp-drag" title="drag to move"><span>Loop seam</span><button id="sp-close" class="linkbtn">close</button></div>
+      <div class="fp-head" id="sp-drag" title="drag to move"><span>Loop seam</span><span><button id="sp-orig" class="linkbtn" aria-pressed="false" title="show the loop without the bridge: a previewed one is skipped, an applied one is cut off when playing to the end (O)">show original</button><button id="sp-close" class="linkbtn">close</button></span></div>
+      <p class="sp-row" id="seam"></p>
       <p class="sp-row">Show <button id="sp-end" class="small">end pose</button><button id="sp-start" class="small">start pose</button>
         <label><input type="checkbox" id="sp-alt"> alternate</label> <button id="sp-play" class="small" aria-pressed="false">play the seam slowly</button>
         <span class="scrub" data-scrub="sp-win" data-step="2" data-default="150">±</span><input id="sp-win" class="num" type="number" min="20" max="1000" step="10" value="150"> ms
@@ -177,7 +184,7 @@
       </div>
     </div>
     <div id="transport">
-      <button id="play">Pause</button>
+      <button id="play" class="primary">Pause</button>
       <div id="timeline">
         <div id="curves" hidden title="the selected limb over the clip: tilt red, yaw green, roll blue (or its position); dots are its keys, faint lines the original">
           <canvas id="curve-cv"></canvas><div id="curve-head"></div><span id="curve-legend"></span>
@@ -190,22 +197,16 @@
           <div class="bracket out" id="h-out" tabindex="0" role="slider" aria-label="end of the part that plays and is saved" title="end: snaps to keyframes, hold Alt for any time"></div>
           <div id="playhead" tabindex="0" role="slider" aria-label="playhead"></div>
         </div>
-        <div id="range-line">Plays <input id="r-in" class="ms" type="number" min="0" step="1"> to <input id="r-out" class="ms" type="number" min="0" step="1"> of <span id="r-dur"></span> ms<button id="r-reset" class="linkbtn" hidden>play all</button><span id="seam"></span></div>
       </div>
+      <label id="speed-label">speed <input id="speed" type="range" min="0.1" max="2" step="0.1" value="1" style="width:70px"><span id="speedv">1.0x</span></label>
+      <div id="range-line">Plays <input id="r-in" class="ms" type="number" min="0" step="1"> to <input id="r-out" class="ms" type="number" min="0" step="1"> of <span id="r-dur"></span> ms<button id="r-reset" class="linkbtn" hidden>play all</button></div>
       <span id="time"></span>
-      <label>speed <input id="speed" type="range" min="0.1" max="2" step="0.1" value="1" style="width:70px"><span id="speedv">1.0x</span></label>
-      <label id="overlay-label" title="draw the Second Life source on top of the avatar"><input id="overlay" type="checkbox"> overlay</label>
-      <label title="the avatar's skeleton: a dot per joint with its axes; click one to adjust that limb"><input id="bones" type="checkbox" checked> skeleton</label>
-      <label title="where the skeleton stands; auto: behind wide T-pose avatars, beside the others"><select id="skelplace"><option value="on" selected>on the avatar</option><option value="auto">beside or behind (auto)</option><option value="beside">beside</option><option value="behind">behind</option><option value="only" title="hide the avatar's surface and show only its skeleton">only</option></select></label>
-      <label id="skeldist-label" title="distance between the avatar and its skeleton; double-click for the automatic distance">distance <input id="skeldist" type="range" min="0.2" max="4" step="0.05" value="1" style="width:80px"><span id="skeldistv"></span></label>
-      <label title="turn the avatar half a turn, if a file follows the other convention"><input id="turn" type="checkbox"> turn 180°</label>
-      <label id="lock-label" title="drop the sideways and forward pelvis travel so the avatar stays on the spot"><input id="lock" type="checkbox"> lock in place</label>
     </div>
   </main>
 </div>
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=8dd86ddc96"></script>
+<script src="app.js?v=6a97951233"></script>
 </body>
 </html>

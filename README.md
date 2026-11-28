@@ -45,16 +45,19 @@ under `.x` names but are really Assimp binary dumps (`.assbin`), which are read 
 The timeline under the view has three handles: the round playhead and two brackets
 that set the part that plays and is saved (they snap to keyframes; hold Alt for any
 time, or type the times). Saving cuts the clip there, with exact keys at the cuts and
-time starting at 0; the line under the track lists the limbs whose pose jumps where the
-loop restarts. When the motion runs on through the loop point but a step is missing (the
-limbs skip ahead and agree on how much time is missing), it says so and offers to bridge
-it: a short stretch after the end in which every limb moves on into the start pose at the
-speed it has there. The bridge is first a preview ("inspect", "remove", "apply"); applying
-makes it part of the clip: the clip is cut to the brackets, the bridge is added and the
-timeline grows; "undo bridge" restores the clip from before. "inspect" opens a Loop seam
-panel: jump to the end or start pose, let it alternate between them, or play the seam
-slowly (how far each side and how slowly can be set); it lists every jumping limb with its own estimate of the missing time, and the
-bridge length can be set by hand, starting from the suggestion. A click on the view starts and stops playback; a drag turns the camera.
+time starting at 0. The Loop seam tool (top left, next to Set floor and Skip to) says
+whether the end pose meets the start pose; its button turns yellow when the loop jumps
+and gets an orange edge while a bridge is previewed or applied. Its window lists every
+jumping limb with its own estimate of the missing time; jump to the end or start pose,
+let it alternate between them, or play the seam slowly (how far each side and how slowly
+can be set). When the motion runs on through the loop point but a step is missing (the
+limbs skip ahead and agree on how much time is missing), it offers a bridge: a short
+stretch after the end in which every limb moves on into the start pose at the speed it
+has there. The bridge is first a preview ("remove", "apply"); applying makes it part of
+the clip: the clip is cut to the brackets, the bridge is added and the timeline grows;
+"undo bridge" restores the clip from before. Its "show original" plays the loop without
+the bridge. Adjust a limb, Set floor and Loop seam each have a "show original"; the
+banner at the top says what is hidden, and O flips the one in the window used last. A click on the view starts and stops playback; a drag turns the camera.
 
 The avatar's skeleton is drawn on it (a dot per joint with small red, green and blue
 axis arrows; "on the avatar" puts it on the avatar instead; "joints only" hides the

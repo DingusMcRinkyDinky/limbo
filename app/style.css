@@ -169,7 +169,7 @@ button.small { padding: 2px 9px; font-size: 12px; }
 
 /* timeline: start and end brackets, playhead, keyframe ticks */
 #timeline { order: -1; flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-#time { margin-right: auto; }
+#time { margin-left: auto; }   /* the play controls on the left, the time at the far right */
 #track { position: relative; height: 22px; cursor: pointer; touch-action: none; user-select: none; }
 #track::before { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 2px; background: var(--line); }
 #lane { position: relative; margin-bottom: 8px; }   /* room between the keys and the playhead handle */
@@ -188,7 +188,7 @@ button.small { padding: 2px 9px; font-size: 12px; }
 #playhead:focus-visible { box-shadow: 0 0 0 3px rgba(242,177,52,.35); }
 #range-line { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 #range-line input.ms { width: 9.5ch; padding: 0 3px; font: inherit; color: var(--fg); background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; }
-#seam { margin-left: 10px; }
+#seam { margin: 8px 10px 4px; }
 #seam.jump { color: #f0c36a; }
 .linkbtn { background: none; border: 0; padding: 0 0 0 10px; color: var(--muted); text-decoration: underline dotted; cursor: pointer; font: inherit; }
 .linkbtn:hover { color: var(--fg); }
@@ -233,7 +233,7 @@ button.small { padding: 2px 9px; font-size: 12px; }
 #lp-keynav .linkbtn { padding: 0 6px; text-decoration: none; }
 .scrub { cursor: ew-resize; user-select: none; touch-action: none; border-bottom: 1px dotted transparent; }
 .scrub:hover, .scrub.drag { color: var(--aw); border-bottom-color: currentColor; }
-#seam-panel { left: auto; right: 14px; width: min(450px, calc(100% - 28px)); }
+#seam-panel { width: min(450px, calc(100% - 28px)); }
 .sp-row { margin: 8px 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sp-row label { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
 #sp-play[aria-pressed="true"] { border-color: var(--aw); color: var(--aw); }
@@ -316,3 +316,18 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 #floor-off b { color: var(--fg); font-weight: 600; }
 #g-floor.changing { box-shadow: 0 6px 24px rgba(0,0,0,.35), inset 3px 0 0 var(--aw); border-color: rgba(242,177,52,.5); }   /* Set floor is changing the clip */
 #tools button.changing { box-shadow: inset 3px 0 0 var(--aw); }   /* the tool is changing the clip */
+
+/* the bottom bar: Play (fixed width), speed and the playing range next to it, the time at the right */
+#play { width: 6.2em; text-align: center; }
+#transport > #range-line { font-size: 13px; }
+/* view options beside the tool buttons */
+#tools { flex-wrap: wrap; align-items: center; max-width: calc(100% - 330px); }
+#viewopts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-left: 10px; padding: 3px 10px; border-radius: 999px; background: rgba(27,34,48,.85); font-size: 12px; }
+#viewopts label { display: flex; align-items: center; gap: 5px; color: var(--muted); white-space: nowrap; }
+#viewopts label[hidden] { display: none; }
+#viewopts input[type=range] { flex: none; }
+#tools button.warn:not(.changing) { color: #f0c36a; }   /* the loop jumps */
+#viewopts label.off { opacity: .4; }
+#viewopts select { width: auto; max-width: 11em; padding: 2px 6px; font-size: 12px; }
+#tools { max-width: calc(100% - 300px); }
+#seam-panel.changing { box-shadow: 0 6px 24px rgba(0,0,0,.35), inset 3px 0 0 var(--aw); border-color: rgba(242,177,52,.5); }
