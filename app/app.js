@@ -1711,8 +1711,17 @@
   }
   // choosing: library and bundled entries go through the hidden selects the rest of the page reads
   function setOption(sel, value, label) { let o = [...sel.options].find(x => x.value === value); if (!o) { o = document.createElement('option'); o.value = value; sel.appendChild(o); } o.textContent = label; sel.value = value; }
+  // a bundled avatar that is also on the official path gets that path's full list of motions and gestures
+  async function officialEntryFor(a) {
+    try {
+      const reg = await loadRegistry(LIB_SOURCES[0]), g = (a.geometry || '').toLowerCase();
+      for (const sec of reg.sections) for (const x of sec.avatars) if (x.geometry.toLowerCase() === g) return { src: 'aw', ...x, name: a.name };
+    } catch (e) { /* offline: keep the bundled list */ }
+    return null;
+  }
   async function chooseAvatar(src, a) {
     S.avatarEntry = { src: src.id, ...a };
+    if (src.id === 'bundled') { const off = await officialEntryFor(a); if (off) S.avatarEntry = off; }
     const value = src.id === 'bundled' ? 'bundled:' + a.geometry : 'lib:' + src.id + ':' + a.geometry.replace(/\.[^.]+$/, '');
     setOption($('avatar-select'), value, a.name); $('avatar-pick').textContent = a.name; closePicker(); await onAvatarChange();
   }
@@ -1761,7 +1770,8 @@
         const asrc = LIB_SOURCES.find(x => x.id === a.src) || src;
         const imp = a.imp.filter(([k, v]) => match(k, v)).map(([k, v]) => itemBtn(k, v, false, () => chooseSeq(asrc, asrc.id === 'bundled' ? v + '.seq' : v, a.name + ': ' + k)));
         const groups = {}; for (const [g, k, v] of a.exp) if (match(k, v, g)) (groups[g || 'gestures'] = groups[g || 'gestures'] || []).push(itemBtn(k, v, false, () => chooseSeq(asrc, v, a.name + ': ' + k)));
-        const kids = [...imp, ...Object.entries(groups).map(([g, bs]) => section(g, bs.length, !!q, bs))];
+        const nGroups = Object.keys(groups).length;
+        const kids = [...imp, ...Object.entries(groups).map(([g, bs]) => section(g, bs.length, !!q || nGroups === 1 || bs.length <= 6, bs))];   // short groups start open
         if (kids.length) list.append(section('This avatar: ' + a.name, imp.length + Object.values(groups).reduce((n, b) => n + b.length, 0), true, kids));
       }
       const all = reg.seqs.filter(n => match(n, reg.seqLabels && reg.seqLabels[n]));
@@ -1783,6 +1793,7 @@
     $('avatar-meta').textContent = $('avatar-select').value ? 'Loads with the first animation.' : 'A stick figure of the Second Life skeleton stands in for the avatar.';
     if (embedded) { S.direction = 'embedded'; show(embedded); $('cap-aw').textContent = embedded.avatar ? 'Active Worlds result on the avatar' : 'Active Worlds result on a stick figure'; return; }
     const first = S.bundledAvatars && S.bundledAvatars[0];
+    if (first) officialEntryFor({ name: first.label, geometry: first.file }).then(off => { if (off && S.avatarEntry && S.avatarEntry.geometry === first.file) S.avatarEntry = off; });
     if (first && first.walk) await loadBundledSeq(first.walk + '.seq');
     if (!S.source) await showIdle();
   });
