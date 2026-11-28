@@ -54,7 +54,8 @@ standing pose, then tilted by fixed angles; and moves [×1] times as far around 
 or standing place, then shifted by fixed centimetres. Each scale can also be set per axis (yaw, tilt, roll; left, up,
 forward) by unticking "same for all axes". A weight slider under each scale moves the scaling toward
 one end of the limb's main swing (forward or back, left or right; the middle scales evenly).
-While paused, "At this moment" corrects the limb at one moment: smooth (fading out over
+The two scale groups are global (the whole clip). While paused, "At this moment" rotates
+and/or offsets the limb at one moment: smooth (fading out over
 ±N ms, ignoring where the keys are) or keyframe (on one of the limb's keys, blending to the
 neighbouring keys, so only that key changes). Keyframe mode is the default; in it a key can
 also be moved in time (typed, by dragging "Move this key to", or by dragging its tick),

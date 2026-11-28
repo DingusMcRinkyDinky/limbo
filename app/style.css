@@ -240,3 +240,4 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .limbpanel .fp-head span:first-child { color: #7fd4ff; }
 .floatpanel.limbpanel #lp-name { color: #7fd4ff; }
 .lp-group label.link { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; margin-left: 6px; }
+#lp-nfoot:empty { display: none; }
