@@ -746,18 +746,22 @@
       for (const [c, g] of Object.entries(awNodes)) restAv[c] = { q: Ai.clone().multiply(g.getWorldQuaternion(new THREE.Quaternion())), p: awRoot.worldToLocal(g.getWorldPosition(new THREE.Vector3())) };
       return restAv;
     }
-    const eulerOf = (q) => { const e = new THREE.Euler().setFromQuaternion(q, 'ZXY'), d = 180 / Math.PI; return [-e.x * d, e.z * d, e.y * d]; };   // [tilt, roll, yaw], as offsetQ takes them
+    const eulerOf = (q) => { const e = new THREE.Euler().setFromQuaternion(q, 'ZXY'), d = 180 / Math.PI; return [-e.x * d, e.z * d, e.y * d]; };   // [tilt, roll, yaw], as offsetQ takes them (corrections)
+    // a pose's angles: the heading (yaw) outermost, so turning the whole avatar changes only the yaw; tilt is the pitch
+    // along the way the joint points, roll the lean across it; tilt 0 and roll 0 = level whatever the heading
+    const poseEuler = (q) => { const e = new THREE.Euler().setFromQuaternion(q, 'YXZ'), d = 180 / Math.PI; return [-e.x * d, e.z * d, e.y * d]; };
+    const poseQ = (r) => new THREE.Quaternion().setFromEuler(new THREE.Euler(-r[0] * Math.PI / 180, r[2] * Math.PI / 180, r[1] * Math.PI / 180, 'YXZ'));
     function jointPose(c, ts, frame = 'ground') {
       const node = awNodes[c], l = seqByClassic[c]; if (!node) return null;
       const rest = restPoses()[c]; update(ts); awRoot.updateMatrixWorld(true);
       if (frame === 'parent') {
         const s = l ? poseAt(l, ts * 1000) : { q: new THREE.Quaternion(), p: new THREE.Vector3() };
-        return { dq: s.q.clone(), rot: eulerOf(s.q), pos: [s.p.x * 100, s.p.y * 100, s.p.z * 100], M: new THREE.Quaternion() };
+        return { dq: s.q.clone(), rot: poseEuler(s.q), pos: [s.p.x * 100, s.p.y * 100, s.p.z * 100], M: new THREE.Quaternion() };
       }
       const Ai = awRoot.getWorldQuaternion(new THREE.Quaternion()).invert();
       const dq = Ai.clone().multiply(node.getWorldQuaternion(new THREE.Quaternion())).multiply(rest.q.clone().invert());
       const p = awRoot.worldToLocal(node.getWorldPosition(new THREE.Vector3())).sub(rest.p);
-      return { dq, rot: eulerOf(dq), pos: [p.x * 100, p.y * 100, p.z * 100], M: Ai.clone().multiply(node.parent.getWorldQuaternion(new THREE.Quaternion())) };
+      return { dq, rot: poseEuler(dq), pos: [p.x * 100, p.y * 100, p.z * 100], M: Ai.clone().multiply(node.parent.getWorldQuaternion(new THREE.Quaternion())) };
     }
     // change correction n (one of limb c's, full strength at ts) so the joint's actual pose there becomes target
     // ({ rot: [tilt, roll, yaw] degrees, pos: [left, up, forward] cm }; a missing part is left as it is)
@@ -768,7 +772,7 @@
     function solveCorrectionNow(c, n, ts, target, frame) {
       if (target.rot) for (let it = 0; it < 4; it++) {
         const cur = jointPose(c, ts, frame); if (!cur) return;
-        const res = offsetQ(target.rot).multiply(cur.dq.clone().invert());          // what is still missing, in the chosen frame
+        const res = poseQ(target.rot).multiply(cur.dq.clone().invert());            // what is still missing, in the chosen frame
         const D = cur.M.clone().invert().multiply(res).multiply(cur.M);               // ... as a turn in the correction's own frame
         n.rot = eulerOf(D.multiply(offsetQ(n.rot)));
         if (2 * Math.acos(Math.min(1, Math.abs(res.w))) < 1e-5) break;
@@ -979,7 +983,8 @@
   function afterBridge() { renderSeam(); resetWorst(); scheduleVerdict(); }
   function applyBridge() {   // make the previewed bridge part of the clip: cut to the brackets, add the bridge, timeline grows
     const br = V.P.bridge; if (!br || !V.D) return;
-    const op = { a: br.a, b: br.b, ms: br.ms }; (S.ops = S.ops || []).push(op);
+    const op = { a: br.a, b: br.b, ms: br.ms, before: structuredClone({ limbAdj: V.P.limbAdj, spins: V.P.spins }) }; (S.ops = S.ops || []).push(op);
+    V.P.spins = V.P.spins.map(sp => ({ ...sp, a: Math.max(0, sp.a - op.a), b: Math.min(op.b - op.a, sp.b - op.a) })).filter(sp => sp.b > sp.a);
     for (const a of Object.values(V.P.limbAdj)) if (a.nudges) a.nudges = a.nudges.map(n => ({ ...n, t: n.t - Math.round(op.a * 1000), lo: n.lo != null ? n.lo - Math.round(op.a * 1000) : n.lo, hi: n.hi != null ? n.hi - Math.round(op.a * 1000) : n.hi }))
       .filter(n => n.t >= 0 && n.t <= Math.round((op.b - op.a) * 1000));
     for (const a of Object.values(V.P.limbAdj)) if (a.retimes) a.retimes = a.retimes.map(r => ({ orig: r.orig - Math.round(op.a * 1000), to: r.to - Math.round(op.a * 1000) })).filter(r => r.orig >= 0 && r.orig <= Math.round((op.b - op.a) * 1000));
@@ -987,7 +992,8 @@
   }
   function undoBridge() {
     if (!S.ops || !S.ops.length || !S.baseD) return;
-    S.ops.pop(); V.load(structuredClone(S.baseD)); let D = V.D;
+    const op = S.ops.pop(); if (op.before) { V.P.limbAdj = op.before.limbAdj; V.P.spins = op.before.spins; }
+    V.load(structuredClone(S.baseD)); let D = V.D;
     for (const op of S.ops) { D = bakeOne(D, op); V.load(D); }
     show(D, true); status('Bridge undone.');
   }
@@ -1246,7 +1252,7 @@
   let zTop = 10;
   function raise(w) { if (w && w.style.zIndex != zTop) w.style.zIndex = ++zTop; }
   document.querySelectorAll('.floatpanel').forEach(w => w.addEventListener('pointerdown', () => raise(w), true));
-  new MutationObserver(ms => { for (const m of ms) if (!m.target.hidden) raise(m.target); })
+  new MutationObserver(ms => { for (const m of ms) if (!m.target.hidden && m.target.classList.contains('floatpanel')) raise(m.target); })   // windows only: a raised container would trap its windows in its own layer
     .observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });   // top to bottom: the one opened last goes on top
   function placeWindows() {
     const tl = $('tools'); let y = tl.hidden ? 46 : tl.offsetTop + tl.offsetHeight + 6, right = 0;
@@ -1881,7 +1887,7 @@
       const row = document.createElement('div'); row.className = 'hint';
       row.append(`Turns ${sp.deg}° about ${sp.axis}, ${Math.round(sp.a * 1000)}–${Math.round(sp.b * 1000)} ms `);
       const x = document.createElement('button'); x.className = 'linkbtn'; x.textContent = 'remove';
-      x.onclick = () => { V.P.spins.splice(i, 1); afterSpins(); }; row.append(x); el.append(row);
+      x.onclick = () => { V.P.spins.splice(i, 1); afterSpins(); $('fitwalk-note').textContent = `Last action: removed the turn of ${sp.deg}° about ${sp.axis} (${Math.round(sp.a * 1000)}–${Math.round(sp.b * 1000)} ms).`; }; row.append(x); el.append(row);
     });
   }
   function afterSpins() { $('t-act').classList.toggle('changing', V.P.spins.length > 0); $('t-act').textContent = V.P.spins.length ? 'Actions (turn)' : 'Actions'; renderSpins(); resetWorst(); if (plantOn()) computePlant(); scheduleVerdict(); scheduleLevel(); }
@@ -1889,7 +1895,7 @@
     const deg = num('spin-deg', 360); if (!deg) return;
     const whole = $('spin-span').value === 'all', a = whole ? 0 : R.a, b = whole ? V.duration : rangeEnd();
     V.P.spins.push({ deg, axis: $('spin-axis').value, a, b }); afterSpins();
-    $('fitwalk-note').textContent = `Added: the avatar turns ${deg}° about ${$('spin-axis').value} from ${Math.round(a * 1000)} to ${Math.round(b * 1000)} ms.` + (Math.abs(deg % 360) > 1e-6 ? ' (Not a whole turn: the loop will jump back where it restarts.)' : '');
+    $('fitwalk-note').textContent = `Last action: added a turn of ${deg}° about ${$('spin-axis').value}, ${Math.round(a * 1000)}–${Math.round(b * 1000)} ms.` + (Math.abs(deg % 360) > 1e-6 ? ' Not a whole turn: the loop will jump back where it restarts.' : '');
   });
   // Fit as a walk: the usual steps in one go, each left as an ordinary setting to adjust afterwards
   $('fitwalk').addEventListener('click', () => {
@@ -1899,7 +1905,7 @@
     done.push('footfalls snapped onto the floor');
     if (!$('level-toes').checked) { $('level-toes').checked = true; $('level-toes').dispatchEvent(new Event('change')); }
     done.push('toes kept out of the floor' + (num('toes-sink', 0) ? ' (sinking up to ' + num('toes-sink', 0) + ' cm)' : ''));
-    $('fitwalk-note').textContent = 'Done: ' + done.join(', ') + '. All of it can be changed in the sliders and in Set floor.';
+    $('fitwalk-note').textContent = 'Last action: Fit as a walk (' + done.join(', ') + '). Each can be changed in the sliders and in Set floor.';
   });
   $('lift').addEventListener('input', e => { V.P.lift = parseFloat(e.target.value); $('liftv').textContent = sg(V.P.lift) + ' m'; resetWorst(); scheduleVerdict(); });
 
@@ -1986,6 +1992,7 @@
   }
   function show(D, fromBake = false) {
     const sameSource = S.shownSource && S.source && S.shownSource === S.source.id;
+    const keepOff = fromBake ? V.P.floorOff : 0;   // Set floor's offset survives a bridge (same avatar); another avatar measures afresh
     if (!fromBake) {
       if (!sameSource) S.ops = [];
       S.baseD = structuredClone(D);
@@ -2001,9 +2008,16 @@
     // the slider spans half to one and a half times the avatar's own height, so a cat or a giant starts at x1.00
     const bh = baseHeight(), step = bh < 0.5 ? 0.01 : 0.05;
     heightEl.min = (Math.floor(bh * 0.5 / step) * step).toFixed(2); heightEl.max = (Math.ceil(bh * 1.5 / step) * step).toFixed(2); heightEl.step = String(step);
-    heightEl.value = bh.toFixed(2); heightEl.dispatchEvent(new Event('input'));
-    $('bob').value = '1'; $('bobv').textContent = 'x1.00'; $('lift').value = '0'; $('liftv').textContent = '+0.000 m';
-    $('mode').value = 'joint'; $('snap-on').checked = false; $('mode').disabled = false; $('here-line').classList.remove('off'); wasAuto = false; $('auto-sentence').hidden = true; $('level-line').hidden = true; $('bounce-line').hidden = true; $('toes-line').hidden = true; $('g-floor').classList.remove('wide'); $('level-note').textContent = ''; syncFloor(); syncHere();
+    if (!fromBake) heightEl.value = bh.toFixed(2);   // a bridge keeps the avatar, so its height setting too
+    heightEl.dispatchEvent(new Event('input'));
+    if (sameClip || fromBake) {   // the same animation (another avatar, or a bridge applied or undone): the fit and Set floor stay as set
+      $('bob').dispatchEvent(new Event('input')); $('lift').dispatchEvent(new Event('input')); V.P.floorOff = keepOff; syncFloor(); syncHere();
+    } else {
+      $('bob').value = '1'; $('bobv').textContent = 'x1.00'; $('lift').value = '0'; $('liftv').textContent = '+0.000 m';
+      $('mode').value = 'joint'; $('snap-on').checked = false; $('mode').disabled = false; $('here-line').classList.remove('off'); wasAuto = false; $('auto-sentence').hidden = true; $('level-line').hidden = true; $('bounce-line').hidden = true; $('toes-line').hidden = true; $('g-floor').classList.remove('wide'); $('level-note').textContent = '';
+      for (const id of ['level-toes', 'bounce-on', 'level-on']) $(id).checked = false;
+      syncFloor(); syncHere();
+    }
     $('notes').textContent = (D.notes || []).join('\n');
     $('cap-sl').textContent = V.hasSource ? 'Second Life source' : '';
     $('overlay-label').hidden = !V.hasSource;   // only meaningful with a Second Life figure to overlay
@@ -2023,12 +2037,13 @@
       t = 0; resetRange();
     } else if (fromBake) {
       const sel = V.P.selected; V.P.bridge = null; t = 0; resetRange(); selectLimb(sel && V.limbs.includes(sel) ? sel : null);
+      renderSpins(); $('t-act').classList.toggle('changing', V.P.spins.length > 0); $('t-act').textContent = V.P.spins.length ? 'Actions (turn)' : 'Actions';
     } else {
       const keepA = R.a, keepB = R.b, sel = V.P.selected; resetRange();
       R.a = Math.min(keepA, V.duration); R.b = keepB == null ? null : Math.min(keepB, V.duration); updateRange(false);
       selectLimb(sel && V.limbs.includes(sel) ? sel : null);
     }
-    renderLimbList(); resetWorst(); applyAuto(); setTimeout(() => { sequenceVerdict(); computeHint(); }, 60);
+    renderLimbList(); resetWorst(); applyAuto(); if (sameClip || fromBake) scheduleLevel(); setTimeout(() => { sequenceVerdict(); computeHint(); }, 60);
   }
 
   // ------------------------------------------------------------------ files

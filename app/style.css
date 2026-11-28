@@ -341,5 +341,6 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 #here-hint { display: inline-block; min-width: 29ch; font-variant-numeric: tabular-nums; }   /* a fixed slot: the window does not hop as the numbers change */
 /* the Actions window */
 #g-act { width: min(560px, calc(100% - 28px)); }
-#g-act .act-list { margin: 0 10px; font-size: 12px; }
+#g-act .act-list { margin: 0 10px 0 19px; font-size: 12px; }   /* lined up with the sentences' text */
+#g-act .act-list:not(:empty) { margin-bottom: 6px; }
 #g-act #spin-deg { width: 4.5em; }
