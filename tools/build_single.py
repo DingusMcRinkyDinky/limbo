@@ -88,11 +88,14 @@ def main() -> int:
     three_js = script_safe((VENDOR / "three.min.js").read_text(encoding="utf-8"))
     asm_js = script_safe((VENDOR / "pyodide" / "pyodide.asm.js").read_text(encoding="utf-8"))
     pyodide_js = script_safe((VENDOR / "pyodide" / "pyodide.js").read_text(encoding="utf-8"))
-    app_js = script_safe((APP / "app.js").read_text(encoding="utf-8"))
+    order = (APP / "js" / "ORDER.txt").read_text(encoding="utf-8").split()
+    app_js = "\n".join(script_safe((APP / "js" / f).read_text(encoding="utf-8")) for f in order)
 
-    html = html.replace('<link rel="stylesheet" href="vendor/fonts.css">\n<link rel="stylesheet" href="style.css">',
-                        f"<style>\n{fonts_css}\n{css}\n</style>")
-    html = html.replace('<script src="vendor/three.min.js"></script>\n<script src="app.js"></script>',
+    html, n = re.subn(r'<link rel="stylesheet" href="vendor/fonts\.css">\n<link rel="stylesheet" href="style\.css(\?v=[0-9a-f]+)?">',
+                      lambda m: f"<style>\n{fonts_css}\n{css}\n</style>", html)
+    assert n == 1, "stylesheet links not found"   # (a lambda: the CSS must not be read as a pattern)
+    html = re.sub(r'<script src="js/[a-z]+\.js(\?v=[0-9a-f]+)?"></script>\n?', '', html)
+    html = html.replace('<script src="vendor/three.min.js"></script>\n',
                         "\n".join(blob_tags) + shim
                         + f"<script>{three_js}</script>\n<script>{asm_js}</script>\n<script>{pyodide_js}</script>\n<script>{app_js}</script>")
     assert 'href="vendor/' not in html and 'src="vendor/' not in html, "unresolved vendor reference"

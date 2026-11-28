@@ -297,7 +297,9 @@ model, which makes it a good in-world calibration case for the floor reference
 ## Roadmap (2026-11-28, agreed order pending)
 
 1. Code health, before anything big. (Done so far: a browser test suite, tools/check.sh;
-   one history with undo and redo for every edit.) app/app.js is one 2,600-line closure where parts
+   one history with undo and redo for every edit; app.js split into 22 parts in app/js,
+   docs/CODE.md, tools/parts.js. Next: remove the 25 places where one part changes another's
+   variables, then the after-an-edit fan-out as events.) app/app.js is one 2,600-line closure where parts
    reach into each other (floor, corrections, motions, bridges, windows), so a change in
    one place has broken another several times. Split it into modules with small, named
    interfaces (viewer, timeline and key lane, windows and tools, floor and foot fixes,
@@ -332,7 +334,8 @@ model, which makes it a good in-world calibration case for the floor reference
    cause, apply option a or b (likely: leave Active Worlds-only joints out of .anim; .bvh
    keeps them).
 5. Textures: classic .rwx textures and masks; the megapath's zipped textures.
-6. Loose ends: the "Using N images" note is overwritten; check the OCM micro avatars
+6. Loose ends: the single-file build (tools/build_single.py) builds again but stops at
+   'Starting the converter' when opened from disk (start-up expects the online library); the "Using N images" note is overwritten; check the OCM micro avatars
    (m_ versions) after the frame fix; more Actions (fits for idles, dances).
 7. Later, not soon: configurable keybindings and gestures.
 

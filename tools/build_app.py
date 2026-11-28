@@ -17,11 +17,12 @@ def main():
             zf.write(p, p.relative_to(ROOT).as_posix())
     # stamp script/style URLs so browsers never pair a new page with a cached old script
     import hashlib, re
-    stamp = hashlib.sha1(OUT.read_bytes() + (ROOT / "app" / "app.js").read_bytes() + (ROOT / "app" / "style.css").read_bytes()).hexdigest()[:10]
+    parts = sorted((ROOT / "app" / "js").glob("*.js"))
+    stamp = hashlib.sha1(OUT.read_bytes() + b"".join(p.read_bytes() for p in parts) + (ROOT / "app" / "style.css").read_bytes()).hexdigest()[:10]
     index = ROOT / "app" / "index.html"
     html = index.read_text(encoding="utf-8")
     html = re.sub(r'(href="style\.css)(\?v=[0-9a-f]+)?"', rf'\1?v={stamp}"', html)
-    html = re.sub(r'(src="app\.js)(\?v=[0-9a-f]+)?"', rf'\1?v={stamp}"', html)
+    html = re.sub(r'(src="js/[a-z]+\.js)(\?v=[0-9a-f]+)?"', rf'\1?v={stamp}"', html)
     html = re.sub(r'<meta name="limbo-build" content="[0-9a-f]*">', f'<meta name="limbo-build" content="{stamp}">', html)
     index.write_text(html, encoding="utf-8")
     print(OUT, OUT.stat().st_size, "bytes; stamp", stamp)

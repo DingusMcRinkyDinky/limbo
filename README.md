@@ -45,6 +45,7 @@ limbo serve          # the browser app, locally
 
 - [The browser app in detail](docs/GUIDE.md)
 - [The command line in detail](docs/CLI.md)
+- [How the browser app's code is laid out](docs/CODE.md)
 - [Plan and findings](PLAN.md)
 
 ## Licence

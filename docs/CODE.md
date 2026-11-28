@@ -1,0 +1,50 @@
+# The browser app's code
+
+The app is plain JavaScript with no build step: `app/index.html` loads the parts in
+`app/js/` in the order of `app/js/ORDER.txt`. Each part is one file that wraps itself in a
+function and puts what it offers on the shared `limbo` object.
+
+## The rules between parts
+
+- A part names the other parts it uses at its top: `const { Floor, Timeline } = limbo;`.
+  Every use of another part is then written out as `Floor.computePlant()`, so a reader sees
+  at a glance where a part reaches outside itself.
+- A few things everyone uses are taken directly: `$`, `el`, `status` and the number helpers
+  (Core), `S` and `R` (State), `V` (the viewer).
+- What a part offers is listed at its end: `Object.assign(limbo.Floor, { ... })`.
+- A part does not change another part's variables. It calls a function of that part instead.
+  (The split from the single file left 25 such places; they are being removed.)
+- Nothing runs before every part has loaded: Main starts the frame loop and the start-up.
+
+## The parts
+
+| File | What it is |
+|---|---|
+| core.js | elements, status line, number formatting, browser storage |
+| splash.js | the start-up splash |
+| py.js | Python in the page (Pyodide) and the limbo package |
+| state.js | what is loaded (`S`) and the part that plays (`R`) |
+| viewer.js | the 3D view: avatar, skeleton, posing, corrections, Motion, measuring |
+| playback.js | the playhead, speed, the frame loop |
+| timeline.js | track, range handles, key ticks, key lane, curves |
+| seam.js | Loop seam and bridges |
+| limbs.js | Adjust a limb |
+| windows.js | tool buttons and windows, Show original |
+| feet.js | the automatic foot fixes |
+| floor.js | Set floor, Locate frame, the floor verdict |
+| settings.js | the settings window |
+| fitting.js | the Fit section: height, bounce, lift |
+| motions.js | the Motion tool |
+| actions.js | the Actions tool |
+| clip.js | showing a conversion; cutting and bridging |
+| files.js | reading and dropping files, converting |
+| save.js | saving |
+| library.js | the object library and the picker |
+| hist.js | undo and redo |
+| main.js | start-up |
+
+## Tools for working on it
+
+- `tools/check.sh`: all tests, the Python ones and the browser ones (headless Chromium).
+- `node tools/parts.js` (after `npm install` once): what each part uses from the others,
+  and every place one changes another's variable. `--uses` lists the names.
