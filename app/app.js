@@ -366,7 +366,7 @@
       const ax = $('axes').checked, bn = $('bones').checked;
       srcRoot.traverse(o => { if (o.userData.isAxes) o.visible = ax; });
       awRoot.traverse(o => { if (o.userData.isAxes) o.visible = o.userData.pivot ? false : ax; });
-      P.showJoints = bn; P.jointsOnly = $('skelonly').checked; P.skelPlace = $('skelplace').value; syncSkelDist(); checkerU.uChecker.value = $('checker').checked ? 1 : 0;
+      P.showJoints = bn; P.jointsOnly = bn && $('skelplace').value === 'only'; P.skelPlace = $('skelplace').value === 'only' ? 'on' : $('skelplace').value; syncSkelDist(); checkerU.uChecker.value = $('checker').checked ? 1 : 0;
       awRoot.traverse(o => { if ((o.isMesh || o.isSkinnedMesh) && !o.userData.isJoint && o.geometry !== jointGeom) o.visible = !P.jointsOnly; });
       drawJoints();
     }
@@ -1356,7 +1356,7 @@
   $('play').addEventListener('click', () => { stopSeamModes(); playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; });
 
   $('speed').addEventListener('input', e => { speed = parseFloat(e.target.value); $('speedv').textContent = speed.toFixed(1) + 'x'; });
-  for (const id of ['overlay', 'axes', 'bones', 'skelonly', 'checker']) $(id).addEventListener('change', () => V.layout());
+  for (const id of ['overlay', 'axes', 'bones', 'checker']) $(id).addEventListener('change', () => V.layout());
   $('skelplace').addEventListener('change', () => { V.P.skelDistManual = null; V.layout(); });
   $('skeldist').addEventListener('input', e => { V.P.skelDistManual = parseFloat(e.target.value); V.layout(); });
   $('skeldist').addEventListener('dblclick', () => { V.P.skelDistManual = null; V.layout(); });
