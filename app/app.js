@@ -1593,6 +1593,7 @@
       let v = d.v + (e.clientX - d.x) * step * k;
       if (inp.min !== '') v = Math.max(parseFloat(inp.min), v); if (inp.max !== '') v = Math.min(parseFloat(inp.max), v);
       v = parseFloat(v.toFixed(Math.max(decimals, e.shiftKey ? decimals + 1 : decimals)));
+      if (w.dataset.int) v = Math.round(v);   // whole numbers (keys)
       if (String(v) !== inp.value) { inp.value = v; d.moved = true; fire('input'); }
     });
     const end = () => { if (!d) return; w.classList.remove('drag'); if (d.moved) fire('change'); d = null; };

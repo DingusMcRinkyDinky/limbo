@@ -308,4 +308,7 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 #level-note { display: block; line-height: 1.5; }
 .sentence:has(> #level-note:empty) { display: none; }   /* no summary yet: no empty row */
 #orig-banner { white-space: nowrap; }   /* one line: it must not cover the windows below */
-#toes-sink { width: 4.5em; }   /* a few centimetres at most */
+#toes-sink { width: 3.8em; }   /* a few centimetres at most */
+#level-ease, #level-gap { width: 3.2em; }
+#level-deg { width: 3.8em; }
+#bounce-cm { width: 3.8em; }
