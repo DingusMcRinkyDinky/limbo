@@ -1,0 +1,112 @@
+# The browser app in detail
+
+Everything the page can do, in one place. Back to the [overview](../README.md).
+
+## Browser app (offline, both directions)
+
+```sh
+.venv/bin/python tools/fetch_vendor.py   # once: downloads Pyodide, three.js and the font into app/vendor (15 MB)
+.venv/bin/python tools/build_app.py      # packs the Python package into app/limbo.zip
+limbo serve                           # opens http://127.0.0.1:8765/ in your browser
+```
+
+The app runs entirely in the browser: the Python package runs as WebAssembly
+through Pyodide, nothing is uploaded anywhere, and once `app/vendor` is in place
+no network is used at all. The local server exists only because browsers refuse to
+load WebAssembly from a bare `file://` page. The same folder can be put on any
+static web host for others to use.
+
+In the app: drop a `.anim`, `.bvh` or `.seq`, or pick an avatar and a sequence from the
+Active Worlds object paths hosted at
+[limbo-objects](https://github.com/DingusMcRinkyDinky/limbo-objects) (the official path and
+the megapath): the pickers follow the object path's `avatars.dat`, with its sections (the
+browser's submenus), each avatar's own motions and gesture groups, and a search box. Everything fetched from the library is kept in the browser's own storage, so
+each file comes over the network once. Skinned avatars (.x) wear their own images from the
+object path (Texture: its own images / checkered / none, under the avatar); the bundled
+OCM avatars carry their images; a model you add can bring its own: drop its images
+together with it, or a zip of the model with its images (those are used first, and only
+missing ones are looked up online). .rwx textures are not read yet. An "OCM (bundled)" tab offers the OCM material
+that ships with limbo (it is on neither path). "This
+avatar" lists everything the object path's `avatars.dat` assigns to the chosen avatar
+(motions such as walk and wait, and gestures in their groups). Then
+choose an avatar (nine from the official set are bundled, the hoverbike and
+two skinned ones among them, or add your own `.rwx` or `.x`), adjust the fit, and save as Active Worlds `.seq` (text,
+binary or DirectX) or as Second Life `.anim` or `.bvh`. A `.seq` loaded on the
+Active Worlds side can be saved to Second Life, which undoes the avatar fit.
+
+Avatars: classic tagged RenderWare `.rwx`, and skinned DirectX `.x` in all its forms
+(text, binary and both compressed variants). Sequences: text, binary and DirectX `.seq`
+(as exported from Blender for skinned avatars). Some OCM avatars and sequences
+(arcticice.net/Mirror) are bundled for now, among them a horse, a cat, dances and a sit. The official skinned avatars are served
+under `.x` names but are really Assimp binary dumps (`.assbin`), which are read too.
+The timeline under the view has three handles: the round playhead and two brackets
+that set the part that plays and is saved (they snap to keyframes; hold Alt for any
+time, or type the times). Saving cuts the clip there, with exact keys at the cuts and
+time starting at 0. The Loop seam tool (top left, next to Set floor and Skip to) says
+whether the end pose meets the start pose; its button turns yellow when the loop jumps
+and gets an orange edge while a bridge is previewed or applied. Its window lists every
+jumping limb with its own estimate of the missing time; jump to the end or start pose,
+let it alternate between them, or play the seam slowly (how far each side and how slowly
+can be set). When the motion runs on through the loop point but a step is missing (the
+limbs skip ahead and agree on how much time is missing), it offers a bridge: a short
+stretch after the end in which every limb moves on into the start pose at the speed it
+has there. The bridge is first a preview ("remove", "apply"); applying makes it part of
+the clip: the clip is cut to the brackets, the bridge is added and the timeline grows;
+"undo bridge" restores the clip from before. Its "show original" plays the loop without
+the bridge. Adjust a limb, Set floor and Loop seam each have a "show original"; the
+banner at the top says what is hidden, and O flips the one in the window used last. Motion (a tool) adds rotations or offsets to a joint (or the whole avatar) over the
+selected part or the whole clip, each defined by a formula in u (0 to 1 across the part)
+and t (seconds): pick a shape (a steady change, a wave, a bob, an ease in and out) with an
+amount and repeats and it writes the formula, or type your own (+ - * / ^, brackets, pi,
+sin, cos, abs, min, max, sqrt, ...). A formula can use the joint's own values at that
+moment, tilt, roll, yaw (degrees) and left, up, fwd (cm), as the sequence has them with
+the limb adjustments but before Motion, and another joint's as head.tilt, pelvis.up and
+the like: 0.5*tilt makes a joint swing half as far again, 0.3*pelvis.up adds a little of
+the hips' bob to the head. Each is listed with an on/off box, edit and remove;
+the window has reset with undo and its own "show original"; saving bakes them in with a
+key every 1/30 s. Actions (a tool) are one-click changes: "Fit as a walk" (bounce from
+its guess, snapping footfalls, toes kept out of the floor). A click on the view starts and stops playback; a drag turns the camera.
+
+The avatar's skeleton is drawn on it (a dot per joint with small red, green and blue
+axis arrows; "on the avatar" puts it on the avatar instead; "joints only" hides the
+surface); with a Second Life file the three stand in a row: source, avatar, skeleton.
+Clicking a dot opens the limb panel, and the selected joint gets three rings in the axis
+colours. The panel has two tabs: "Whole clip" (amber, the whole timeline tinted) and
+"This key" (cyan, only that key's reach tinted); fields are coloured by axis (red
+side-to-side: tilt, left; green up: yaw, up; blue front-to-back: roll, forward). Above
+the timeline, the selected limb's tilt, yaw and roll are drawn as curves with its keys
+as dots and the original faint behind any adjustment. PageUp and PageDown step to the
+previous or next key (the selected limb's, or any key), wrapping round; the scroll wheel
+zooms. While "show original" is on, a striped banner at the top says so. A small direction gizmo
+in the top-right corner turns with the camera (red left, green up, blue forward); clicking
+a label looks along that axis, and the view buttons sit under it.
+"texture: checkered" draws a checker pattern stuck to the surface, so turning parts such
+as eyes show.
+Clicking a dot opens a small panel over the view: the limb (and, ticked by default, its
+mirror, with left and right reversed) turns [×0.6] times as far around its average or
+standing pose, then tilted by fixed angles; and moves [×1] times as far around its average
+or standing place, then shifted by fixed centimetres. Each scale can also be set per axis (yaw, tilt, roll; left, up,
+forward) by unticking "same for all axes". A weight slider under each scale moves the scaling toward
+one end of the limb's main swing (forward or back, left or right; the middle scales evenly).
+The two scale groups are global (the whole clip). While paused, "At this moment" rotates
+and/or offsets the limb at one moment: smooth (fading out over
+±N ms, ignoring where the keys are) or keyframe (on one of the limb's keys, blending to the
+neighbouring keys, so only that key changes). Keyframe mode is the default; in it a key can
+also be moved in time (typed, by dragging "Move this key to", or by dragging its tick),
+between its neighbours, for that limb only. The selected limb's keys show as cyan ticks on
+the timeline, matching the panel's cyan edge, and its corrections as diamonds. "show original" flips the view to the
+unadjusted clip. Every value can also be changed by dragging its word (yaw, tilt, Scale, …)
+left or right; Shift is finer, Ctrl coarser, double-click resets.
+Switching to another avatar keeps the adjustments and the cut; a new animation starts clean. Adjusted limbs are listed in the panel,
+drawn in blue, and baked into the saved file.
+
+Nothing is dropped between the two worlds: Second Life joints without a limb on
+the avatar (fingers, face, chest and collars when the avatar lacks them) travel in
+the `.seq` under their Second Life names, which Active Worlds ignores, and come back
+exactly when saving to Second Life; limbs only Active Worlds has (hair, props) are
+written into the Second Life file under their own names. Whether the Second Life
+uploader accepts such names is still to be tested.
+
+Skinned avatars are drawn as a mesh that bends with the bones. They stand in a T-pose,
+the classic ones with arms down, so a sequence made for one kind holds the arms wrong
+on the other.
