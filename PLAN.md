@@ -346,6 +346,32 @@ model, which makes it a good in-world calibration case for the floor reference
    (m_ versions) after the frame fix; more Actions (fits for idles, dances).
 7. Later, not soon: configurable keybindings and gestures.
 
+## Operations and where they go (agreed 2026-11-29)
+
+Four kinds, so new operations land somewhere sensible:
+1. Time: the clip's length and order (reverse; back and forth, i.e. double the clip and
+   play the copy backwards, so half a bounce becomes the whole bounce; repeat; trim to the
+   selected part; speed or a set length; hold a pose).
+2. Whole body: mirror left and right, turn, move, Set floor.
+3. One joint: Adjust a limb, Motion.
+4. Keys: add, remove, thin out, smooth (the Keys tool).
+Loop seam changes time and pose together, so it stays a special case for now. If more of
+that kind come (a fifth group, maybe "Joins": things that join motion to motion), they go
+together. In the interface a kind can be one tool: Time as a tool whose bar lists its
+operations, each working on the selected part, or the whole clip when nothing is selected.
+
+Ideas, not agreed:
+- Time: start the loop at another moment (on a footfall, say); snap keys to a frame rate.
+- Whole body: lock in place or add travel; bigger or smaller steps; calm hip jitter.
+- One joint: copy a limb's motion to its twin, mirrored (and optionally half a cycle
+  later); let a joint trail the body by a few frames (the head, the arms: overlap); scale
+  a joint's motion up or down around its average (exaggerate, calm); keep a joint still;
+  back to its rest pose; pin a hand or foot to a spot.
+- Keys: reduce keys within a tolerance; copy and paste a pose; a small pose library.
+- Joins (time and pose): half a walk cycle to a whole one (one step, then the same step
+  mirrored half a cycle later); ease in from and out to a rest pose at the ends; blend into
+  another clip or join two; take the upper body from another clip.
+
 ## Verification so far (2026-11-27)
 
 - 25 unit tests: byte-stable `.anim` roundtrip; BVH path matches the uploader's
