@@ -308,3 +308,4 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 #level-note { display: block; line-height: 1.5; }
 .sentence:has(> #level-note:empty) { display: none; }   /* no summary yet: no empty row */
 #orig-banner { white-space: nowrap; }   /* one line: it must not cover the windows below */
+#toes-sink { width: 4.5em; }   /* a few centimetres at most */
