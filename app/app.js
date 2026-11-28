@@ -809,18 +809,16 @@
   function shownBridge() { return V.P.hideBridge ? null : V.P.bridge; }
   function appliedTail() { return V.P.hideBridge && S.ops && S.ops.length && R.b == null ? S.ops[S.ops.length - 1].ms / 1000 : 0; }
   function playEnd() { const br = shownBridge(); return br ? rangeEnd() + br.ms / 1000 : Math.max(R.a + 0.01, rangeEnd() - appliedTail()); }
-  // 'here' works on the moment shown: while the clip plays it is greyed and the hint says to pause (or use Skip to)
-  let hereMoving = false;
-  function syncHere() {
-    const auto = isAuto(), moving = !!(playing || seamPlay), hint = $('here-hint');
-    $('setfloor').disabled = moving || auto;   // while snapping, 'here' is not used (its offset is kept for later)
-    if (auto) { hint.textContent = 'not used while snapping'; return; }
-    if (moving) {
-      hint.innerHTML = ''; const a = document.createElement('button'); a.className = 'linkbtn'; a.textContent = 'Skip to';
-      a.title = 'open Skip to: jump to a foot\'s lowest point'; a.onclick = () => { if ($('t-skip').getAttribute('aria-pressed') !== 'true') $('t-skip').click(); };
-      hint.append('Pause where the foot is down, or use ', a); return;
-    }
-    renderResult();
+  // 'here' works on the moment shown (playing or not); the preview beside it follows that moment, live
+  function syncHere() { const auto = isAuto(); $('setfloor').disabled = auto; updateHereHint(true); }
+  let hintAt = 0, hintT = -1;
+  function updateHereHint(force = false) {
+    const hint = $('here-hint');
+    if (isAuto()) { hint.textContent = 'not used while snapping'; return; }
+    if ($('g-floor').hidden || (!force && (t === hintT || performance.now() - hintAt < 80))) return;
+    hintAt = performance.now(); hintT = t;
+    readWords(); const ch = floorGap(); if (!isFinite(ch)) { hint.textContent = ''; return; }
+    hint.textContent = Math.abs(ch) < 0.0005 ? 'on the floor here' : 'moves the floor ' + (ch > 0 ? 'up ' : 'down ') + Math.abs(ch * 100).toFixed(1) + ' cm';
   }
   function frame(now) {
     requestAnimationFrame(frame);
@@ -828,7 +826,6 @@
     if (!V.D) return;
     const dur = V.duration;
     const a = R.a, b = playEnd();   // a previewed bridge plays after the end bracket
-    const moving = !!(playing || seamPlay); if (moving !== hereMoving) { hereMoving = moving; syncHere(); }
     if (seamPlay) t = seamPlayTime(dt);
     else if (playing) { t += dt * speed; if (t > b) t = a + ((t - b) % Math.max(1e-6, b - a)); }
     if (t < a) t = a; if (t > b) t = b;
@@ -841,6 +838,7 @@
     if (isFinite(c)) { worstLow = Math.min(worstLow, c); worstHigh = Math.max(worstHigh, c);
     }
     V.render();
+    updateHereHint();   // after drawing: it measures at the same moment and leaves the pose as it was
   }
   requestAnimationFrame(frame);
 
@@ -1793,13 +1791,9 @@
     const clip = ' Over the clip: lowest ' + rel(low) + ' at ' + ms(lowT) + tie('lowTies') + ', highest ' + rel(high) + ' at ' + ms(highT) + tie('highTies') + '.';
     const auto = isAuto();
     el.innerHTML = here + geo + clip + (auto ? ' Footfalls are being snapped onto the floor.' : '');
-    if (!auto && !(playing || seamPlay)) {   // the preview for the moment shown (while playing, syncHere says to pause)
-      const ch = floorGap();
-      $('here-hint').textContent = justSet || Math.abs(ch) < 0.0005 ? '' : 'moves the floor ' + Math.abs(ch * 100).toFixed(1) + ' cm ' + (ch > 0 ? 'up' : 'down');
-    }
+    updateHereHint(true);
     el.className = low < -0.005 ? 'bad' : (low > 0.02 ? 'hover' : 'ok');
     el.querySelectorAll('a.jump').forEach(a => a.addEventListener('click', () => jumpTo(parseFloat(a.dataset.t))));
-    $('setfloor').title = 'put ' + subj.replace(/<\/?b>/g, '') + ' on ' + refName() + ' at ' + Math.round(t * 1000) + ' ms';
   }
   function jumpTo(ts) { t = ts; playing = false; $('play').textContent = 'Play'; }
 
@@ -1923,9 +1917,8 @@
   }
   $('setfloor').addEventListener('click', () => {
     readWords(); const c = floorGap(); if (!isFinite(c)) return;
-    V.P.floorOff -= c; justSet = true; syncFloor(); resetWorst(); scheduleVerdict();
+    V.P.floorOff -= c; justSet = true; syncFloor(); updateHereHint(true); resetWorst(); scheduleVerdict();
   });
-  $('floor-reset').addEventListener('click', () => { V.P.floorOff = 0; justSet = false; syncFloor(); resetWorst(); scheduleVerdict(); });
   // reset: back to the file's own floor (no snapping, no offset, no foot fixes); undo brings the settings back
   const FLOOR_BOXES = ['level-toes', 'bounce-on', 'level-on'];
   function floorState() { return { snap: $('snap-on').checked, mode: $('mode').value, off: V.P.floorOff, boxes: FLOOR_BOXES.map(id => $(id).checked) }; }
@@ -1939,7 +1932,7 @@
     S.floorUndo = floorState(); setFloorState({ snap: false, mode: 'joint', off: 0, boxes: FLOOR_BOXES.map(() => false) }); $('g-undo').hidden = false;
   });
   $('g-undo').addEventListener('click', () => { if (S.floorUndo) setFloorState(S.floorUndo); S.floorUndo = null; $('g-undo').hidden = true; });
-  for (const id of ['mode', 'snap-on', 'setfloor', 'floor-reset', ...FLOOR_BOXES]) $(id).addEventListener(id === 'setfloor' || id === 'floor-reset' ? 'click' : 'change', e => { if (e.isTrusted) $('g-undo').hidden = true; });
+  for (const id of ['mode', 'snap-on', 'setfloor', ...FLOOR_BOXES]) $(id).addEventListener(id === 'setfloor' ? 'click' : 'change', e => { if (e.isTrusted) $('g-undo').hidden = true; });
   // what Set floor is doing: its offset line, and an orange edge while it changes the clip
   function syncFloor() {
     const auto = isAuto(), off = V.P.floorOff;
