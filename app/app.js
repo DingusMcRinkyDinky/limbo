@@ -281,7 +281,7 @@
     function dispose(root) { if (!root) return; root.traverse(o => { if (o.geometry && o.geometry !== jointGeom) o.geometry.dispose(); }); scene.remove(root); }
 
     function load(data) {
-      texMats = [];
+      texMats = []; restAv = null;
       D = data; dispose(srcRoot); dispose(awRoot); slNodes = {}; awNodes = {}; P.plantCurve = null;
       if (boneLines) { scene.remove(boneLines); boneLines.geometry.dispose(); boneLines = null; }
       if (skelRoot) { scene.remove(skelRoot); skelRoot = null; }
@@ -705,6 +705,56 @@
     }
     const endName = (classic, kind, sign) => endNames(classic, kind)[sign > 0 ? 1 : 0];
     function limbKeyTimes(classic) { return keyTimesOrig(classic).map(x => unwarp(classic, x) / 1000); }   // as played (moved keys at their new times)
+    // ---- a joint's actual pose, as the This-key fields show it ----
+    // 'ground': its orientation and place compared with standing, in the avatar's own frame (tilt 0 and roll 0 = as level
+    // as when standing; up 0 cm = as high as when standing); 'parent': the numbers the sequence itself holds for it
+    // (rotation relative to its parent, translation). Angles: yaw about up, then tilt about left, then roll about forward
+    // (the same order the corrections use), so tilt 0 and roll 0 always mean level whatever the yaw.
+    let restAv = null;   // classic -> { q, p } standing, in the avatar's frame
+    function restPoses() {
+      if (restAv) return restAv;
+      for (const g of Object.values(awNodes)) { if (hasAvatar) g.matrix.copy(g.userData.rest); else { g.quaternion.identity(); g.position.copy(g.userData.restPos); } }
+      awRoot.updateMatrixWorld(true); const Ai = awRoot.getWorldQuaternion(new THREE.Quaternion()).invert();
+      restAv = {};
+      for (const [c, g] of Object.entries(awNodes)) restAv[c] = { q: Ai.clone().multiply(g.getWorldQuaternion(new THREE.Quaternion())), p: awRoot.worldToLocal(g.getWorldPosition(new THREE.Vector3())) };
+      return restAv;
+    }
+    const eulerOf = (q) => { const e = new THREE.Euler().setFromQuaternion(q, 'ZXY'), d = 180 / Math.PI; return [-e.x * d, e.z * d, e.y * d]; };   // [tilt, roll, yaw], as offsetQ takes them
+    function jointPose(c, ts, frame = 'ground') {
+      const node = awNodes[c], l = seqByClassic[c]; if (!node) return null;
+      const rest = restPoses()[c]; update(ts); awRoot.updateMatrixWorld(true);
+      if (frame === 'parent') {
+        const s = l ? poseAt(l, ts * 1000) : { q: new THREE.Quaternion(), p: new THREE.Vector3() };
+        return { dq: s.q.clone(), rot: eulerOf(s.q), pos: [s.p.x * 100, s.p.y * 100, s.p.z * 100], M: new THREE.Quaternion() };
+      }
+      const Ai = awRoot.getWorldQuaternion(new THREE.Quaternion()).invert();
+      const dq = Ai.clone().multiply(node.getWorldQuaternion(new THREE.Quaternion())).multiply(rest.q.clone().invert());
+      const p = awRoot.worldToLocal(node.getWorldPosition(new THREE.Vector3())).sub(rest.p);
+      return { dq, rot: eulerOf(dq), pos: [p.x * 100, p.y * 100, p.z * 100], M: Ai.clone().multiply(node.parent.getWorldQuaternion(new THREE.Quaternion())) };
+    }
+    // change correction n (one of limb c's, full strength at ts) so the joint's actual pose there becomes target
+    // ({ rot: [tilt, roll, yaw] degrees, pos: [left, up, forward] cm }; a missing part is left as it is)
+    function solveCorrection(c, n, ts, target, frame = 'ground') {
+      if (target.rot) for (let it = 0; it < 4; it++) {
+        const cur = jointPose(c, ts, frame); if (!cur) return;
+        const res = offsetQ(target.rot).multiply(cur.dq.clone().invert());          // what is still missing, in the chosen frame
+        const D = cur.M.clone().invert().multiply(res).multiply(cur.M);               // ... as a turn in the correction's own frame
+        n.rot = eulerOf(D.multiply(offsetQ(n.rot)));
+        if (2 * Math.acos(Math.min(1, Math.abs(res.w))) < 1e-5) break;
+      }
+      if (target.pos) {
+        n.pos = n.pos ? [...n.pos] : [0, 0, 0];
+        for (let it = 0; it < 2; it++) {   // positions follow the correction linearly: three probes give the map
+          const base = jointPose(c, ts, frame).pos, J = [];
+          for (let i = 0; i < 3; i++) { n.pos[i] += 1; const q = jointPose(c, ts, frame).pos; n.pos[i] -= 1; J.push([q[0] - base[0], q[1] - base[1], q[2] - base[2]]); }
+          const m = new THREE.Matrix3().set(J[0][0], J[1][0], J[2][0], J[0][1], J[1][1], J[2][1], J[0][2], J[1][2], J[2][2]);
+          if (Math.abs(m.determinant()) < 1e-9) break;
+          const d = new THREE.Vector3(target.pos[0] - base[0], target.pos[1] - base[1], target.pos[2] - base[2]).applyMatrix3(m.invert());
+          n.pos[0] += d.x; n.pos[1] += d.y; n.pos[2] += d.z;
+          if (d.length() < 1e-4) break;
+        }
+      }
+    }
     // degrees between a limb's up direction and its up direction when standing (turns about the vertical don't count)
     function levelError(c, ts) {
       const node = awNodes[c]; if (!node) return null;
@@ -715,7 +765,7 @@
       const up = new THREE.Vector3(0, 1, 0).applyQuaternion(now.multiply(rest.invert()));
       return Math.acos(Math.min(1, Math.max(-1, up.y))) * 180 / Math.PI;
     }
-    return { levelError, textureUrl: null, get hasImages() { return texMats.length > 0; }, get slNodes() { return slNodes; }, syncSkelDist, centerX, setView: (p) => setView(p), cropSource, warp, unwarp, keyTimesOrig, P, load, layout, update, render, clearance, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
+    return { levelError, jointPose, solveCorrection, textureUrl: null, get hasImages() { return texMats.length > 0; }, get slNodes() { return slNodes; }, syncSkelDist, centerX, setView: (p) => setView(p), cropSource, warp, unwarp, keyTimesOrig, P, load, layout, update, render, clearance, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
              get hasSource() { return !!(D && D.source && D.source.duration > 0); }, get pelvisMoves() { const l = seqByClassic['pelvis']; return !!(l && l.keys.some(k => Math.abs(k[6] - pelvisMeanY) > 1e-4)); } };
   })();
 
@@ -1045,7 +1095,8 @@
   }
   const mirrored = (a, c, mir) => ({ ...a, rot: [a.rot[0], -a.rot[1], -a.rot[2]], pos: [-a.pos[0], a.pos[1], a.pos[2]],
     wr: mirrorWeight(c, mir, 'rot', a.wr || 0), wp: mirrorWeight(c, mir, 'pos', a.wp || 0),
-    nudges: (a.nudges || []).map(n => ({ ...n, rot: [n.rot[0], -n.rot[1], -n.rot[2]], pos: n.pos ? [-n.pos[0], n.pos[1], n.pos[2]] : n.pos })),
+    nudges: (a.nudges || []).map(n => { const { mir: own, ...m } = n;   // own: the mirror limb's correction, solved for its own pose
+      return own ? { ...m, rot: [...own.rot], pos: [...own.pos] } : { ...m, rot: [n.rot[0], -n.rot[1], -n.rot[2]], pos: n.pos ? [-n.pos[0], n.pos[1], n.pos[2]] : n.pos }; }),
     retimes: ((V.P.limbAdj[mir] || {}).retimes || []) });   // left-right reversed; moved keys stay the mirror's own
   const num = (id, dflt = 0) => { const v = parseFloat($(id).value); return isFinite(v) ? v : dflt; };
   function selectLimb(c) {
@@ -1151,69 +1202,92 @@
     if (keyMode()) { const k = nearestKey(c, t * 1000); $('lp-keyat').textContent = k ? 'key at ' + k.at + ' ms' + (Math.abs(k.at - t * 1000) > 1 ? ' (nearest)' : '') : 'no keys';
       if (k && document.activeElement !== $('lp-kt')) { $('lp-kt').value = k.at; $('lp-kt').min = k.aLo != null ? k.aLo + 1 : 0; $('lp-kt').max = k.aHi != null ? k.aHi - 1 : Math.round(V.duration * 1000); } }
     if (c !== S.levelFor) { $('lp-levelnote').textContent = ''; S.levelFor = c; }
-    $('lp-paused').hidden = playing; $('lp-npos').hidden = playing; $('lp-nfoot').hidden = playing; $('lp-playing').hidden = !playing;
+    $('lp-against').hidden = playing; $('lp-paused').hidden = playing; $('lp-npos').hidden = playing; $('lp-nfoot').hidden = playing; $('lp-playing').hidden = !playing;
     const n = nudgeHere(V.P.limbAdj[c]);
-    if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#lp-paused')) { renderNudges(); return; }
-    $('lp-nt').value = n ? n.rot[2] : 0; $('lp-nf').value = n ? n.rot[0] : 0; $('lp-ns').value = n ? n.rot[1] : 0;
-    const np = (n && n.pos) || [0, 0, 0]; $('lp-nx').value = np[0]; $('lp-ny').value = np[1]; $('lp-nz').value = np[2];
-    if (n) $('lp-nw').value = n.w; $('lp-ndel').hidden = !n; renderNudges();
+    if (n && n.w) $('lp-nw').value = n.w; $('lp-ndel').hidden = !n;
+    $('lp-ncorr').textContent = n ? 'correction here: ' + corrText(n) : 'no correction here';
+    if (playing || (document.activeElement && document.activeElement.closest && document.activeElement.closest('#lp-paused, #lp-npos'))) { renderNudges(); return; }
+    const frame = $('lp-frame').value, k = keyMode() ? nearestKey(c, t * 1000) : null, ts = k ? k.at / 1000 : t;
+    const cur = V.jointPose(c, ts, frame);
+    let orig = cur;   // without this correction: what double-clicking a word goes back to
+    if (cur && n) { const keep = [n.rot, n.pos]; n.rot = [0, 0, 0]; n.pos = [0, 0, 0]; orig = V.jointPose(c, ts, frame); n.rot = keep[0]; n.pos = keep[1]; }
+    if (cur) FIELDS.forEach(([id, kind, i]) => { $(id).value = r1(cur[kind][i]); const w = document.querySelector(`.scrub[data-scrub="${id}"]`); if (w) w.dataset.default = r1(orig[kind][i]); });
+    S.origPose = cur ? { c, ts, frame, rot: orig.rot, pos: orig.pos } : null;   // exact, for going back to it
+    V.update(t); renderNudges();
   }
-  function setNudge(remove = false, light = false) {
+  // the This-key fields: [input, 'rot' | 'pos', index]; rot = [tilt, roll, yaw], pos = [left, up, forward]
+  const FIELDS = [['lp-nf', 'rot', 0], ['lp-ns', 'rot', 1], ['lp-nt', 'rot', 2], ['lp-nx', 'pos', 0], ['lp-ny', 'pos', 1], ['lp-nz', 'pos', 2]];
+  const MIRROR_SIGN = { rot: [1, -1, -1], pos: [-1, 1, 1] };   // left and right reversed
+  const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
+  const corrText = (n) => `tilt ${r1(n.rot[0])}°, roll ${r1(n.rot[1])}°, yaw ${r1(n.rot[2])}°` + (n.pos && n.pos.some(v => Math.abs(v) >= 0.05) ? `, moved ${r1(n.pos[0])} / ${r1(n.pos[1])} / ${r1(n.pos[2])} cm left / up / forward` : '');
+  // set (or remove) the correction at this key (or moment). edit: { frame, make(pose, forMirror) -> target }: the correction
+  // is solved so the joint's actual pose becomes the target; with 'also' ticked the mirror limb is solved for its own pose
+  function setNudge(remove = false, light = false, edit = null) {
     const c = V.P.selected; if (!c) return;
-    const a = readPanel(), rot = [num('lp-nf'), num('lp-ns'), num('lp-nt')], pos = [num('lp-nx'), num('lp-ny'), num('lp-nz')], w = Math.max(33, num('lp-nw', 200));
+    const a = readPanel(), w = Math.max(33, num('lp-nw', 200));
     const km = keyMode(), k = km ? nearestKey(c, t * 1000) : null; if (km && !k) return;
-    const m = km ? k.t : Math.round(V.warp(c, t * 1000));
+    const m = km ? k.t : Math.round(V.warp(c, t * 1000)), ts = km ? k.at / 1000 : t;
     const here = a.nudges.findIndex(n => (n.mode === 'key') === km && Math.abs(n.t - m) <= NUDGE_SNAP / 2 + 0.5);
-    const entry = km ? { t: k.t, lo: k.lo, hi: k.hi, rot, pos, mode: 'key' } : { t: here >= 0 ? a.nudges[here].t : m, rot, pos, w, mode: 'smooth' };
-    if (remove || !(rot.some(v => v) || pos.some(v => v))) { if (here >= 0) a.nudges.splice(here, 1); }
-    else if (here >= 0) a.nudges[here] = entry;
-    else a.nudges.push(entry);
-    a.nudges.sort((x, y) => x.t - y.t);
+    const old = here >= 0 ? a.nudges[here] : null;
+    const entry = { t: km ? k.t : (old ? old.t : m), rot: old ? [...old.rot] : [0, 0, 0], pos: old && old.pos ? [...old.pos] : [0, 0, 0], mode: km ? 'key' : 'smooth' };
+    if (km) { entry.lo = k.lo; entry.hi = k.hi; } else entry.w = w;
     const mir = mirrorOf(c), both = mir && V.limbs.includes(mir) && $('lp-both').checked;
-    if (isNeutral(a)) delete V.P.limbAdj[c]; else V.P.limbAdj[c] = a;
-    if (both) { if (isNeutral(a)) delete V.P.limbAdj[mir]; else V.P.limbAdj[mir] = mirrored(a, c, mir); }
+    if (old && old.mir && both) entry.mir = structuredClone(old.mir);
+    const install = () => {
+      if (isNeutral(a)) delete V.P.limbAdj[c]; else V.P.limbAdj[c] = a;
+      if (both) { if (isNeutral(a)) delete V.P.limbAdj[mir]; else V.P.limbAdj[mir] = mirrored(a, c, mir); }
+    };
+    if (remove) { if (here >= 0) a.nudges.splice(here, 1); }
+    else {
+      if (here >= 0) a.nudges[here] = entry; else { a.nudges.push(entry); a.nudges.sort((x, y) => x.t - y.t); }
+      install();
+      if (edit) {
+        V.solveCorrection(c, entry, ts, edit.make(V.jointPose(c, ts, edit.frame), false), edit.frame);
+        if (both) {
+          const me = (V.P.limbAdj[mir].nudges || []).find(x => x.t === entry.t && x.mode === entry.mode);
+          if (me) { const tsm = km ? V.unwarp(mir, entry.t) / 1000 : ts;
+            V.solveCorrection(mir, me, tsm, edit.make(V.jointPose(mir, tsm, edit.frame), true), edit.frame);
+            entry.mir = { rot: me.rot.map(r2), pos: (me.pos || [0, 0, 0]).map(r2) }; }
+        }
+      }
+      entry.rot = entry.rot.map(r2); entry.pos = entry.pos.map(r2);
+      const none = (x) => !x.rot.some(v => Math.abs(v) >= 0.01) && !x.pos.some(v => Math.abs(v) >= 0.01);
+      if (none(entry) && (!entry.mir || none(entry.mir))) a.nudges.splice(a.nudges.indexOf(entry), 1);   // back where it was: no correction
+    }
+    install();
     if (light) return;
     $('lp-undo').hidden = true;
     renderLimbList(); V.drawJoints(); drawTicks(); resetWorst(); justSet = false;
-    if (plantOn()) computePlant(); scheduleVerdict(); scheduleHint(); $('lp-ndel').hidden = !nudgeHere(V.P.limbAdj[c]); renderNudges();
+    if (plantOn()) computePlant(); scheduleVerdict(); scheduleHint();
+    const n = nudgeHere(V.P.limbAdj[c]); $('lp-ndel').hidden = !n; $('lp-ncorr').textContent = n ? 'correction here: ' + corrText(n) : 'no correction here';
+    renderNudges(); V.update(t);
   }
-  // level the foot: the tilt and roll that put the sole level (as when standing), at this key or moment
+  // one field typed or dragged: that number becomes the joint's actual value, the others stay as they are
+  function editField(id) {
+    const [, kind, i] = FIELDS.find(f => f[0] === id), o = S.origPose; let v = num(id);
+    if (o && o.c === V.P.selected && o.frame === $('lp-frame').value && Math.abs(v - r1(o[kind][i])) < 1e-9) v = o[kind][i];   // the shown original: exactly that
+    setNudge(false, false, { frame: $('lp-frame').value, make: (pose, forMirror) => { const tg = { [kind]: [...pose[kind]] }; tg[kind][i] = forMirror ? MIRROR_SIGN[kind][i] * v : v; return tg; } });
+  }
+  // level the foot: tilt 0 and roll 0 against the ground (yaw kept), at this key or moment; the mirror foot too with 'also'
   function levelFoot() {
     const c = V.P.selected; if (!c) return;
-    const km = keyMode(), k = km ? nearestKey(c, t * 1000) : null; if (km && !k) return;
-    const ts = km ? k.at / 1000 : t;
-    const keep = [$('lp-nf').value, $('lp-ns').value];
-    const tryv = (v) => { $('lp-nf').value = v[0].toFixed(2); $('lp-ns').value = v[1].toFixed(2); setNudge(false, true); return V.levelError(c, ts); };
-    let best = [num('lp-nf'), num('lp-ns')], e = tryv(best);
-    const before = e; if (e == null) { $('lp-nf').value = keep[0]; $('lp-ns').value = keep[1]; return; }
-    for (const step of [16, 8, 4, 2, 1, 0.5, 0.25, 0.1, 0.05, 0.02]) {
-      for (let improved = true, n = 0; improved && n < 40; n++) {
-        improved = false;
-        for (const d of [[step, 0], [-step, 0], [0, step], [0, -step]]) { const v = [best[0] + d[0], best[1] + d[1]], ev = tryv(v); if (ev < e - 1e-6) { e = ev; best = v; improved = true; } }
-      }
-    }
-    best = best.map(x => Math.round(x * 10) / 10);
-    $('lp-nf').value = best[0]; $('lp-ns').value = best[1]; setNudge();
+    const k = keyMode() ? nearestKey(c, t * 1000) : null; if (keyMode() && !k) return;
+    const ts = k ? k.at / 1000 : t, before = V.levelError(c, ts);
+    setNudge(false, false, { frame: 'ground', make: (pose) => ({ rot: [0, 0, pose.rot[2]] }) });
     $('lp-levelnote').textContent = before < 0.05 ? 'already level' : `was ${before.toFixed(1)}° off, now ${V.levelError(c, ts).toFixed(1)}°`;
-    V.update(t);
+    V.update(t); showMoment();
   }
-  // level one key of a foot: the tilt and roll of its key correction that put the sole level (yaw and offset kept)
+  // level one key of a foot (no mirroring: each foot is levelled for its own pose)
   function levelKey(c, k) {
     const a = V.P.limbAdj[c] = V.P.limbAdj[c] || { ...structuredClone(NEUTRAL) };
     a.nudges = a.nudges || [];
-    let i = a.nudges.findIndex(n => n.mode === 'key' && Math.abs(n.t - k.t) <= NUDGE_SNAP / 2 + 0.5);
-    if (i < 0) { a.nudges.push({ t: k.t, lo: k.lo, hi: k.hi, rot: [0, 0, 0], pos: [0, 0, 0], mode: 'key' }); a.nudges.sort((x, y) => x.t - y.t); i = a.nudges.findIndex(n => n.t === k.t && n.mode === 'key'); }
-    const n = a.nudges[i], ts = k.at / 1000;
-    const tryv = (v) => { n.rot[0] = v[0]; n.rot[1] = v[1]; return V.levelError(c, ts); };
-    let best = [n.rot[0], n.rot[1]], e = tryv(best); const before = e;
-    for (const step of [16, 8, 4, 2, 1, 0.5, 0.25, 0.1, 0.05]) {
-      for (let improved = true, m = 0; improved && m < 40; m++) {
-        improved = false;
-        for (const d of [[step, 0], [-step, 0], [0, step], [0, -step]]) { const v = [best[0] + d[0], best[1] + d[1]], ev = tryv(v); if (ev < e - 1e-6) { e = ev; best = v; improved = true; } }
-      }
-    }
-    tryv(best.map(x => Math.round(x * 10) / 10));
-    if (!n.rot.some(v => v) && !(n.pos && n.pos.some(v => v))) a.nudges.splice(i, 1);
+    let n = a.nudges.find(x => x.mode === 'key' && Math.abs(x.t - k.t) <= NUDGE_SNAP / 2 + 0.5);
+    if (!n) { n = { t: k.t, lo: k.lo, hi: k.hi, rot: [0, 0, 0], pos: [0, 0, 0], mode: 'key' }; a.nudges.push(n); a.nudges.sort((x, y) => x.t - y.t); }
+    delete n.mir;
+    const ts = k.at / 1000, before = V.levelError(c, ts);
+    V.solveCorrection(c, n, ts, { rot: [0, 0, V.jointPose(c, ts, 'ground').rot[2]] }, 'ground');
+    n.rot = n.rot.map(r2); n.pos = (n.pos || [0, 0, 0]).map(r2);
+    if (!n.rot.some(v => Math.abs(v) >= 0.01) && !n.pos.some(v => Math.abs(v) >= 0.01)) a.nudges.splice(a.nudges.indexOf(n), 1);
     return before;
   }
   // level the feet at every footfall: each foot's keys while its joint is within the snapping distance of its lowest
@@ -1312,7 +1386,9 @@
   $('lp-both').addEventListener('change', e => { V.P.mirrorShown = e.target.checked && !$('lp-both-label').hidden; });
   for (const id of ['lp-wr', 'lp-wp']) { $(id).addEventListener('input', applyPanel); $(id).addEventListener('dblclick', e => { e.target.value = 0; applyPanel(); }); }
   for (const id of ['lp-rf', 'lp-rs', 'lp-rt', 'lp-tf', 'lp-px', 'lp-py', 'lp-pz']) { $(id).addEventListener('input', applyPanel); $(id).addEventListener('change', applyPanel); }
-  for (const id of ['lp-nf', 'lp-ns', 'lp-nt', 'lp-nx', 'lp-ny', 'lp-nz', 'lp-nw']) { $(id).addEventListener('input', () => setNudge()); $(id).addEventListener('change', () => setNudge()); }
+  for (const [id] of FIELDS) { $(id).addEventListener('input', () => editField(id)); $(id).addEventListener('change', () => editField(id)); }
+  $('lp-nw').addEventListener('input', () => { if (nudgeHere(V.P.limbAdj[V.P.selected])) setNudge(); }); $('lp-nw').addEventListener('change', () => { if (nudgeHere(V.P.limbAdj[V.P.selected])) setNudge(); });
+  $('lp-frame').addEventListener('change', () => { if (document.activeElement) document.activeElement.blur(); showMoment(); });
   $('lp-ndel').addEventListener('click', () => { setNudge(true); showMoment(); });
   const moveFromField = () => { const c = V.P.selected; if (!c) return; const k = nearestKey(c, t * 1000); if (!k) return;
     moveKey(c, k.t, parseFloat($('lp-kt').value)); seek(V.unwarp(c, k.t) / 1000); showMoment(); };
@@ -1396,7 +1472,7 @@
     });
     const end = () => { if (!d) return; w.classList.remove('drag'); if (d.moved) fire('change'); d = null; };
     w.addEventListener('pointerup', end); w.addEventListener('pointercancel', end);
-    w.addEventListener('dblclick', () => { if (dflt === '' || dflt == null) return; inp.value = dflt; fire('input'); fire('change'); });
+    w.addEventListener('dblclick', () => { const dv = w.dataset.default; if (dv === '' || dv == null) return; inp.value = dv; fire('input'); fire('change'); });
   });
   // the rotation scale's number box drives its slider
   $('lp-fv').addEventListener('input', () => { $('lp-f').value = Math.min(2, Math.max(0, num('lp-fv', 1))); applyPanel(); });
