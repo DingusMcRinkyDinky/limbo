@@ -46,7 +46,15 @@ panel: jump to the end or start pose, let it alternate between them, or play the
 slowly (how far each side and how slowly can be set); it lists every jumping limb with its own estimate of the missing time, and the
 bridge length can be set by hand, starting from the suggestion. A click on the view starts and stops playback; a drag turns the camera.
 
-Ticking "joints" shows a dot on every limb's joint ("joints only" hides the surface);
+The avatar's skeleton stands beside it (a dot per joint with small red, green and blue
+axis arrows; "on the avatar" puts it on the avatar instead; "joints only" hides the
+surface); with a Second Life file the three stand in a row: source, avatar, skeleton.
+Clicking a dot opens the limb panel, and the selected joint gets three rings in the axis
+colours. The panel has two tabs: "Whole clip" (amber, the whole timeline tinted) and
+"This key" (cyan, only that key's reach tinted); fields are coloured by axis (red
+side-to-side: tilt, left; green up: yaw, up; blue front-to-back: roll, forward). Above
+the timeline, the selected limb's tilt, yaw and roll are drawn as curves with its keys
+as dots and the original faint behind any adjustment.
 "checker" draws a checker pattern stuck to the surface, so turning parts such as eyes show.
 Clicking a dot opens a small panel over the view: the limb (and, ticked by default, its
 mirror, with left and right reversed) turns [×0.6] times as far around its average or

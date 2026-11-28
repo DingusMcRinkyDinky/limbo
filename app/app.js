@@ -64,6 +64,11 @@
       const presets = { front: { theta: 0, phi: 1.45 }, back: { theta: Math.PI, phi: 1.45 }, side: { theta: Math.PI / 2, phi: 1.45 }, top: { theta: 0, phi: 0.05 },
         feet: { theta: 0.6, phi: 1.5, r: 1.3, target: [0, 0.12, 0] }, reset: { theta: 0.45, phi: 1.2, r: 4.2, target: [0, 0.95, 0] } }[p];
       if (!presets) return;
+      if (presets.target && typeof centerX === 'function') {
+        presets.target[0] = p === 'feet' ? (awRoot ? awRoot.position.x : 0) : centerX();
+        if (p === 'reset') { const [l, r] = figuresX(), wide = (r - l) + skelGap;   // step back until the whole row fits
+          presets.r = Math.max(4.2, wide / (2 * Math.tan(camera.fov * Math.PI / 360) * Math.max(0.5, camera.aspect)) * 1.25); }
+      }
       orbit.theta = presets.theta; orbit.phi = presets.phi; if (presets.r) orbit.r = presets.r; if (presets.target) orbit.target.fromArray(presets.target); placeCamera();
     }
     let drag = null;
@@ -136,7 +141,7 @@
     const rowMajorToMatrix4 = (m) => new THREE.Matrix4().set(m[0], m[4], m[8], m[12], m[1], m[5], m[9], m[13], m[2], m[6], m[10], m[14], m[3], m[7], m[11], m[15]);
 
     // figures
-    let D = null, srcRoot = null, awRoot = null, slNodes = {}, awNodes = {}, seqByClassic = {}, meanQ = {}, meanP = {}, axisR = {}, axisP = {}, jointMarks = [], boneLines = null, jointParent = {}, pelvisMeanY = 0, srcPelvisMeanZ = 0, hasAvatar = false, duration = 1;
+    let D = null, srcRoot = null, awRoot = null, slNodes = {}, awNodes = {}, seqByClassic = {}, meanQ = {}, meanP = {}, axisR = {}, axisP = {}, jointMarks = [], boneLines = null, jointParent = {}, skelRoot = null, ringGroup = null, skelGap = 0.8, pelvisMeanY = 0, srcPelvisMeanZ = 0, hasAvatar = false, duration = 1;
     const jointGeom = new THREE.SphereGeometry(0.018, 10, 8);
     const jointDotGeom = new THREE.SphereGeometry(1, 12, 9);
     const jointMat = new THREE.MeshBasicMaterial({ color: 0xf2b134, depthTest: false, transparent: true, opacity: .95 });
@@ -251,6 +256,7 @@
     function load(data) {
       D = data; dispose(srcRoot); dispose(awRoot); slNodes = {}; awNodes = {}; P.plantCurve = null;
       if (boneLines) { scene.remove(boneLines); boneLines.geometry.dispose(); boneLines = null; }
+      if (skelRoot) { scene.remove(skelRoot); skelRoot = null; }
       duration = Math.max(D.source.duration || 0, D.seq.duration_ms / 1000, 0.001);
       srcRoot = new THREE.Group(); scene.add(srcRoot);
       for (const b of D.skeleton) {
@@ -321,13 +327,23 @@
       jointMarks = []; jointParent = {};
       sceneUpdateWorld();
       const hgt = (D.avatar && D.avatar.height_m) || 1.76, rWorld = Math.max(0.006, hgt * 0.011);
+      skelRoot = new THREE.Group(); skelRoot.userData.noMeasure = true; scene.add(skelRoot);
+      { const box = new THREE.Box3().setFromObject(awRoot); skelGap = Math.max(0.8, (box.max.x - box.min.x) + 0.5); }   // beside the avatar, clear of its arms
       for (const [classic, g] of Object.entries(awNodes)) {
-        const ws = new THREE.Vector3(); g.getWorldScale(ws);
-        const m = new THREE.Mesh(jointDotGeom, jointMat.clone()); m.scale.setScalar(rWorld / (ws.x || 1)); m.renderOrder = 10;
-        m.userData = { isJoint: true, classic, noMeasure: true, rMax: rWorld, parentScale: ws.x || 1 }; g.add(m); jointMarks.push(m);
+        const jg = new THREE.Group(); skelRoot.add(jg);
+        const m = new THREE.Mesh(jointDotGeom, jointMat.clone()); m.scale.setScalar(rWorld); m.renderOrder = 10;
+        m.userData = { isJoint: true, classic, noMeasure: true, rMax: rWorld, parentScale: 1, node: g, group: jg }; jg.add(m); jointMarks.push(m);
+        const ax = new THREE.AxesHelper(1); ax.material.depthTest = false; ax.material.transparent = true; ax.material.opacity = 0.85; ax.renderOrder = 10; ax.userData.jointAxes = true; jg.add(ax); m.userData.axes = ax;
         let p = g.parent; while (p && p !== awRoot && !Object.values(awNodes).includes(p)) p = p.parent;
         jointParent[classic] = (p && p !== awRoot) ? Object.keys(awNodes).find(k => awNodes[k] === p) : null;
       }
+      ringGroup = new THREE.Group();
+      for (const [col, rot] of [[0xef6b6b, [0, Math.PI / 2, 0]], [0x6fcf73, [Math.PI / 2, 0, 0]], [0x6aa8ff, [0, 0, 0]]]) {
+        const pts = []; for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a), Math.sin(a), 0)); }
+        const ring = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: col, depthTest: false, transparent: true, opacity: .9 }));
+        ring.rotation.set(...rot); ring.renderOrder = 11; ringGroup.add(ring);   // red: about x (tilt), green: about y (yaw), blue: about z (roll)
+      }
+      ringGroup.visible = false; skelRoot.add(ringGroup);
       boneLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xf2b134, depthTest: false, transparent: true, opacity: .9 }));
       boneLines.renderOrder = 9; boneLines.userData.noMeasure = true; boneLines.frustumCulled = false; scene.add(boneLines);
       seqMeans();
@@ -345,8 +361,8 @@
       awRoot.rotation.y = P.turn ? Math.PI : 0;
       const ax = $('axes').checked, bn = $('bones').checked;
       srcRoot.traverse(o => { if (o.userData.isAxes) o.visible = ax; });
-      awRoot.traverse(o => { if (o.userData.isAxes) o.visible = o.userData.pivot ? (bn && ax) : ax; });
-      P.showJoints = bn; P.jointsOnly = $('skelonly').checked; checkerU.uChecker.value = $('checker').checked ? 1 : 0;
+      awRoot.traverse(o => { if (o.userData.isAxes) o.visible = o.userData.pivot ? false : ax; });
+      P.showJoints = bn; P.jointsOnly = $('skelonly').checked; P.skelOnAvatar = $('skelon').checked; checkerU.uChecker.value = $('checker').checked ? 1 : 0;
       awRoot.traverse(o => { if ((o.isMesh || o.isSkinnedMesh) && !o.userData.isJoint && o.geometry !== jointGeom) o.visible = !P.jointsOnly; });
       drawJoints();
     }
@@ -377,21 +393,34 @@
         else { g.quaternion.copy(s.q); g.position.copy(g.userData.restPos).add(s.p); }
       }
     }
-    function drawJoints() {   // the lines between joint dots follow the pose; dots ride on their limbs
-      const show = P.showJoints || P.jointsOnly; if (!boneLines) return;
-      boneLines.visible = show; for (const m of jointMarks) { m.visible = show; m.material.color.setHex(m.userData.classic === P.selected ? 0xffffff : (P.limbAdj[m.userData.classic] ? 0x7fd4ff : 0xf2b134)); }
+    // the skeleton: beside the avatar by default (or on it), each joint a dot with small axis arrows, the selected one with rings
+    const skelOffset = () => (P.skelOnAvatar || P.jointsOnly ? 0 : skelGap);
+    function drawJoints() {
+      const show = P.showJoints || P.jointsOnly; if (!boneLines || !skelRoot) return;
+      boneLines.visible = show; skelRoot.visible = show;
+      for (const m of jointMarks) m.material.color.setHex(m.userData.classic === P.selected ? 0xffffff : (P.limbAdj[m.userData.classic] ? 0x7fd4ff : 0xf2b134));
       if (!show) return;
       awRoot.updateMatrixWorld(true);
+      const off = new THREE.Vector3(skelOffset(), 0, 0), wp = new THREE.Vector3(), wq = new THREE.Quaternion();
+      for (const m of jointMarks) { const n = m.userData.node, jg = m.userData.group; n.getWorldPosition(wp); n.getWorldQuaternion(wq); jg.position.copy(wp).add(off); jg.quaternion.copy(wq); }
+      const sel = jointMarks.find(m => m.userData.classic === P.selected);
+      ringGroup.visible = !!sel; if (sel) { ringGroup.position.copy(sel.userData.group.position); ringGroup.quaternion.copy(sel.userData.group.quaternion); }
       const pts = [], a = new THREE.Vector3(), b = new THREE.Vector3();
-      for (const [c, pc] of Object.entries(jointParent)) { if (!pc) continue; awNodes[c].getWorldPosition(a); awNodes[pc].getWorldPosition(b); pts.push(a.x, a.y, a.z, b.x, b.y, b.z); }
+      for (const [c, pc] of Object.entries(jointParent)) { if (!pc) continue; awNodes[c].getWorldPosition(a).add(off); awNodes[pc].getWorldPosition(b).add(off); pts.push(a.x, a.y, a.z, b.x, b.y, b.z); }
       boneLines.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
     }
+    function figuresX() {   // left and right ends of what is shown side by side: Second Life source, avatar, skeleton
+      if (!D) return [0, 0]; const ax = awRoot.position.x, left = srcRoot.visible && !$('overlay').checked ? srcRoot.position.x : ax;
+      return [left, (P.showJoints || P.jointsOnly) ? ax + skelOffset() : ax];
+    }
+    function centerX() { const [l, r] = figuresX(); return (l + r) / 2; }
     // world size of one screen pixel at a point (perspective camera)
     const pxWorld = (p) => 2 * camera.position.distanceTo(p) * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, renderer.domElement.clientHeight);
     const DOT_PX = 6;   // full size at the normal viewing distance (about 12 px across); zooming in they stop growing at that
     function sizeJointDots() {
       const v = new THREE.Vector3();
-      for (const m of jointMarks) { m.getWorldPosition(v); const r = Math.min(m.userData.rMax, DOT_PX * pxWorld(v)); m.userData.r = r; m.scale.setScalar(r / m.userData.parentScale); }
+      for (const m of jointMarks) { m.getWorldPosition(v); const r = Math.min(m.userData.rMax, DOT_PX * pxWorld(v)); m.userData.r = r; m.scale.setScalar(r); m.userData.axes.scale.setScalar(r * 3.2);
+        if (m.userData.classic === P.selected) ringGroup.scale.setScalar(r * 4.5); }
     }
     function pickJoint(clientX, clientY) {   // the joint dot under the pointer: anywhere on the dot plus a small margin; nearest centre wins
       if (!(P.showJoints || P.jointsOnly) || !jointMarks.length) return null;
@@ -590,7 +619,7 @@
     }
     const endName = (classic, kind, sign) => endNames(classic, kind)[sign > 0 ? 1 : 0];
     function limbKeyTimes(classic) { return keyTimesOrig(classic).map(x => unwarp(classic, x) / 1000); }   // as played (moved keys at their new times)
-    return { get slNodes() { return slNodes; }, cropSource, warp, unwarp, keyTimesOrig, P, load, layout, update, render, clearance, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
+    return { get slNodes() { return slNodes; }, centerX, setView: (p) => setView(p), cropSource, warp, unwarp, keyTimesOrig, P, load, layout, update, render, clearance, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
              get hasSource() { return !!(D && D.source && D.source.duration > 0); }, get pelvisMoves() { const l = seqByClassic['pelvis']; return !!(l && l.keys.some(k => Math.abs(k[6] - pelvisMeanY) > 1e-4)); } };
   })();
 
@@ -1296,7 +1325,7 @@
   $('play').addEventListener('click', () => { stopSeamModes(); playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; });
 
   $('speed').addEventListener('input', e => { speed = parseFloat(e.target.value); $('speedv').textContent = speed.toFixed(1) + 'x'; });
-  for (const id of ['overlay', 'axes', 'bones', 'skelonly', 'checker']) $(id).addEventListener('change', () => V.layout());
+  for (const id of ['overlay', 'axes', 'bones', 'skelonly', 'checker', 'skelon']) $(id).addEventListener('change', () => V.layout());
   $('turn').addEventListener('change', e => { V.P.turn = e.target.checked; V.layout(); });
   $('lock').addEventListener('change', e => { V.P.lock = e.target.checked; resetWorst(); scheduleVerdict(); });
   const heightEl = $('height');
@@ -1400,6 +1429,7 @@
     // a new animation starts clean; another avatar for the same animation keeps the limb adjustments, the cut and the moment
     S.shownSource = S.source ? S.source.id : null;
     if (!sameClip) {
+      setTimeout(() => V.setView('reset'), 0);
       V.P.limbAdj = {}; V.P.bridge = null; stopSeamModes(); $('seam-panel').hidden = true; selectLimb(null); V.P.showOriginal = false; $('lp-orig').setAttribute('aria-pressed', 'false'); $('lp-orig').textContent = 'show original';
       t = 0; resetRange();
     } else if (fromBake) {
