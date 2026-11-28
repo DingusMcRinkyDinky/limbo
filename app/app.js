@@ -98,6 +98,9 @@
     });
     renderer.domElement.addEventListener('wheel', e => { orbit.r = Math.min(30, Math.max(0.1, orbit.r * (1 + e.deltaY * 0.001))); placeCamera(); e.preventDefault(); }, { passive: false });
     window.addEventListener('keydown', e => {
+      if ((e.key === 'o' || e.key === 'O') && !e.ctrlKey && !e.metaKey && !e.altKey && !['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) {
+        window.dispatchEvent(new CustomEvent('limbo-origkey')); e.preventDefault(); return;
+      }
       if ((e.key === 'PageUp' || e.key === 'PageDown') && e.target.tagName === 'INPUT' && !e.altKey) {   // key to key, even while typing in a number box
         e.target.dispatchEvent(new Event('change', { bubbles: true }));
         window.dispatchEvent(new CustomEvent('limbo-stepkey', { detail: e.key === 'PageDown' ? 1 : -1 })); e.preventDefault(); return;
@@ -106,7 +109,8 @@
       const step = 12;
       if (e.key === 'ArrowLeft') pan(step, 0); else if (e.key === 'ArrowRight') pan(-step, 0); else if (e.key === 'ArrowUp') pan(0, step); else if (e.key === 'ArrowDown') pan(0, -step);   // the view moves the way the arrow points
       else if (e.key === 'PageUp' || e.key === 'PageDown') window.dispatchEvent(new CustomEvent('limbo-stepkey', { detail: e.key === 'PageDown' ? 1 : -1 }));
-      else if (e.key === ' ') $('play').click(); else return;
+      else if (e.key === ' ') $('play').click();
+      else return;
       e.preventDefault();
     });
     document.querySelectorAll('#views button').forEach(b => b.addEventListener('click', () => setView(b.dataset.view)));
@@ -250,7 +254,7 @@
       }
       if (a.rot && (a.rot[0] || a.rot[1] || a.rot[2])) out = offsetQ(a.rot).multiply(out);
       if (a.nudges && tms != null) for (const n of a.nudges) {   // corrections: smooth ones fade out over ±w, key ones blend to the neighbouring keys
-        if (!n.rot || !(n.rot[0] || n.rot[1] || n.rot[2])) continue;
+        if (!n.rot || !(n.rot[0] || n.rot[1] || n.rot[2]) || (n.auto && P.hideAuto && !forSave)) continue;
         const wgt = nudgeWeight(n, tms); if (wgt <= 0) continue;
         out = new THREE.Quaternion().slerp(offsetQ(n.rot), wgt).multiply(out);
       }
@@ -270,7 +274,7 @@
       else out = dev.multiplyScalar(weighted(tf, a.wp || 0, dev.clone(), axisP[classic])).add(ref);
       if (a.pos) out.add(new THREE.Vector3(a.pos[0] / 100, a.pos[1] / 100, a.pos[2] / 100));
       if (a.nudges && tms != null) for (const n of a.nudges) {
-        if (!n.pos || !(n.pos[0] || n.pos[1] || n.pos[2])) continue;
+        if (!n.pos || !(n.pos[0] || n.pos[1] || n.pos[2]) || (n.auto && P.hideAuto && !forSave)) continue;
         const wgt = nudgeWeight(n, tms); if (wgt > 0) out.add(new THREE.Vector3(n.pos[0], n.pos[1], n.pos[2]).multiplyScalar(wgt / 100));
       }
       return out;
@@ -737,6 +741,10 @@
     // change correction n (one of limb c's, full strength at ts) so the joint's actual pose there becomes target
     // ({ rot: [tilt, roll, yaw] degrees, pos: [left, up, forward] cm }; a missing part is left as it is)
     function solveCorrection(c, n, ts, target, frame = 'ground') {
+      const shown = [P.showOriginal, P.hideAuto]; P.showOriginal = false; P.hideAuto = false;
+      try { solveCorrectionNow(c, n, ts, target, frame); } finally { P.showOriginal = shown[0]; P.hideAuto = shown[1]; }
+    }
+    function solveCorrectionNow(c, n, ts, target, frame) {
       if (target.rot) for (let it = 0; it < 4; it++) {
         const cur = jointPose(c, ts, frame); if (!cur) return;
         const res = offsetQ(target.rot).multiply(cur.dq.clone().invert());          // what is still missing, in the chosen frame
@@ -1342,6 +1350,10 @@
   }
   function autoLevel() {
     if (!V.D) return;
+    const shown = [V.P.showOriginal, V.P.hideAuto]; V.P.showOriginal = false; V.P.hideAuto = false;
+    try { autoLevelNow(); } finally { V.P.showOriginal = shown[0]; V.P.hideAuto = shown[1]; V.update(t); }
+  }
+  function autoLevelNow() {
     const L = levelSettings(), hadAuto = ['lfankle', 'rtankle'].some(c => V.P.limbAdj[c] && (V.P.limbAdj[c].nudges || []).some(n => n.auto));
     clearAutoLevel();
     if (!L.on) { $('level-note').textContent = ''; if (hadAuto) afterFeetChanged(); return; }
@@ -1537,11 +1549,29 @@
     renderLimbList(); V.drawJoints(); drawTicks(); resetWorst(); renderSeam(); if (plantOn()) computePlant(); scheduleVerdict(); scheduleHint(); showMoment();
   });
   $('lp-close').addEventListener('click', () => selectLimb(null));
-  $('orig-back').addEventListener('click', () => { if (V.P.showOriginal) $('lp-orig').click(); });
-  $('lp-orig').addEventListener('click', e => {
-    V.P.showOriginal = !V.P.showOriginal; e.target.setAttribute('aria-pressed', String(V.P.showOriginal));
-    e.target.textContent = V.P.showOriginal ? 'showing original' : 'show original'; drawTicks(); $('orig-banner').hidden = !V.P.showOriginal;
-    resetWorst(); if (plantOn()) computePlant(); scheduleVerdict();
+  // 'show original': in Adjust a limb all limb adjustments are hidden (yours and the automatic foot fixes); in Set floor
+  // only the automatic foot fixes. Each is its own switch (both may be on); the banner says what is hidden.
+  // O flips the switch of the window used last (or the one that is open).
+  function syncOriginal() {
+    const limbs = V.P.showOriginal, auto = V.P.hideAuto;
+    for (const [id, on] of [['lp-orig', limbs], ['g-orig', auto]]) { $(id).setAttribute('aria-pressed', String(on)); $(id).textContent = on ? 'showing original' : 'show original'; }
+    $('orig-banner').hidden = !(limbs || auto);
+    $('orig-text').textContent = limbs && auto ? 'Original: limb adjustments and foot fixes hidden' : (limbs ? 'Original: limb adjustments hidden' : 'Original: automatic foot fixes hidden');
+    $('orig-banner').title = limbs ? 'all limb adjustments are hidden: yours and the automatic foot fixes' + (auto ? ' (Set floor\'s switch is on too)' : '') : 'the automatic foot fixes are hidden; your own corrections and the snapping stay';
+    drawTicks(); resetWorst(); if (plantOn()) computePlant(); scheduleVerdict(); if (V.P.selected && panelTab === 'key') showMoment();
+  }
+  function setOriginal(which) { V.P.showOriginal = which === 'limbs' || which === 'both'; V.P.hideAuto = which === 'auto' || which === 'both'; syncOriginal(); }
+  $('orig-back').addEventListener('click', () => setOriginal(null));
+  $('lp-orig').addEventListener('click', () => { V.P.showOriginal = !V.P.showOriginal; syncOriginal(); });
+  $('g-orig').addEventListener('click', () => { V.P.hideAuto = !V.P.hideAuto; syncOriginal(); });
+  let lastWin = 'limb';
+  $('limb-panel').addEventListener('pointerdown', () => { lastWin = 'limb'; }, true);
+  $('g-floor').addEventListener('pointerdown', () => { lastWin = 'floor'; }, true);
+  window.addEventListener('limbo-origkey', () => {
+    const limbOpen = !$('limb-panel').hidden, floorOpen = !$('g-floor').hidden;
+    const win = (lastWin === 'floor' && floorOpen) || (!limbOpen && floorOpen) ? 'floor' : (limbOpen ? 'limb' : null);
+    if (win === 'limb') $('lp-orig').click(); else if (win === 'floor') $('g-orig').click();
+    else status('O compares with the original in Adjust a limb or Set floor: open one of them first.');
   });
   (() => {   // drag the panel by its header
     const lp = $('limb-panel'), h = $('lp-drag'); let d = null;
@@ -1869,7 +1899,7 @@
     S.shownSource = S.source ? S.source.id : null;
     if (!sameClip) {
       setTimeout(() => V.setView('reset'), 0);
-      V.P.limbAdj = {}; V.P.bridge = null; stopSeamModes(); $('seam-panel').hidden = true; selectLimb(null); V.P.showOriginal = false; $('lp-orig').setAttribute('aria-pressed', 'false'); $('lp-orig').textContent = 'show original'; $('orig-banner').hidden = true;
+      V.P.limbAdj = {}; V.P.bridge = null; stopSeamModes(); $('seam-panel').hidden = true; selectLimb(null); setOriginal(null);
       t = 0; resetRange();
     } else if (fromBake) {
       const sel = V.P.selected; V.P.bridge = null; t = 0; resetRange(); selectLimb(sel && V.limbs.includes(sel) ? sel : null);

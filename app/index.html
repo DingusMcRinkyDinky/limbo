@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="ee42c58526">
+<meta name="limbo-build" content="a9209cf340">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=ee42c58526">
+<link rel="stylesheet" href="style.css?v=a9209cf340">
 </head>
 <body>
 <div id="app">
@@ -80,7 +80,7 @@
       <button data-view="front">front</button><button data-view="side">side</button><button data-view="top">top</button><button data-view="feet">feet</button><button data-view="reset">reset</button>
     </div>
     <div id="limb-panel" class="floatpanel limbpanel" hidden>
-      <div class="fp-head" id="lp-drag" title="drag to move"><span>Adjust a limb</span><span><button id="lp-orig" class="linkbtn" aria-pressed="false" title="show the clip without the limb adjustments (saving always includes them)">show original</button><button id="lp-close" class="linkbtn" title="close (the adjustments stay)">close</button></span></div>
+      <div class="fp-head" id="lp-drag" title="drag to move"><span>Adjust a limb</span><span><button id="lp-orig" class="linkbtn" aria-pressed="false" title="show the clip without the limb adjustments, your own and the automatic foot fixes (saving always includes them) (O)">show original</button><button id="lp-close" class="linkbtn" title="close (the adjustments stay)">close</button></span></div>
       <p class="lp-title"><b id="lp-name"></b><label class="lp-both" id="lp-both-label" title="apply the same changes to the other side, left and right reversed"><input type="checkbox" id="lp-both" checked> also <span id="lp-mirror"></span></label>
         <button id="lp-reset" class="linkbtn" title="undo this limb's whole-clip changes (the keys keep their corrections)">reset</button><button id="lp-undo" class="linkbtn" hidden title="bring back what reset removed">undo</button><button id="lp-level" class="linkbtn" hidden title="turn the foot (tilt and roll only) so the sole is level, as when standing, at the current key (or moment); shown under This key">level the foot</button><span id="lp-levelnote" class="hint"></span>
         <span class="lp-tabs" role="tablist"><button id="lp-tab-global" role="tab" aria-selected="true" title="changes that apply to the whole clip">Whole clip</button><button id="lp-tab-key" role="tab" aria-selected="false" title="changes at one key (or one moment)">This key</button></span></p>
@@ -136,7 +136,7 @@
       <div id="sp-list"></div>
       <p class="sp-row" id="sp-fix"></p>
     </div>
-    <div id="orig-banner" hidden>Showing the original: your limb adjustments are hidden <button id="orig-back">show them again</button></div>
+    <div id="orig-banner" hidden><span id="orig-text">Showing the original: your limb adjustments are hidden</span> <button id="orig-back">show them again</button></div>
     <div id="picker" class="floatpanel" hidden>
       <div class="fp-head"><span id="pk-title"></span><button id="pk-close" class="linkbtn">close</button></div>
       <div class="pk-top"><span class="lp-tabs" id="pk-sources"></span><input id="pk-search" type="search" placeholder="search…" autocomplete="off"></div>
@@ -145,7 +145,7 @@
     <div id="captions"><span class="sl" id="cap-sl"></span><span class="aw" id="cap-aw"></span></div>
     <div id="floorbar" hidden>
       <div class="floatpanel toolwin" id="g-floor" hidden>
-        <div class="fp-head" data-drag="g-floor" title="drag to move"><span>Set floor</span><button class="linkbtn" data-close="t-floor">close</button></div>
+        <div class="fp-head" data-drag="g-floor" title="drag to move"><span>Set floor</span><span><button id="g-orig" class="linkbtn" aria-pressed="false" title="show the walk without the automatic foot fixes (bounces, toes, levelling); your own corrections and the snapping stay (O)">show original</button><button class="linkbtn" data-close="t-floor">close</button></span></div>
         <p class="sentence"><select id="mode" class="word"><option value="joint">by joint</option><option value="geometry">by geometry</option><option value="snap">by snapping footfalls</option></select>
           <button id="setfloor" class="primary" title="set the lift so the measured point touches at the current moment">here</button>
           <span class="hint" id="here-hint"></span></p>
@@ -206,6 +206,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=ee42c58526"></script>
+<script src="app.js?v=a9209cf340"></script>
 </body>
 </html>
