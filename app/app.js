@@ -82,6 +82,8 @@
       if (press && e.button === 0) {
         const far = Math.max(press.moved, Math.hypot(e.clientX - press.x, e.clientY - press.y));
         if (far <= 4 && performance.now() - press.t < 350) {
+          const gz = pickGizmo(e.clientX, e.clientY);
+          if (gz) { if (gz !== 'inside') setView({ fwd: 'front', left: 'side', up: 'top' }[gz]); press = null; return; }   // a click on the gizmo: look along that axis
           const hit = pickJoint(e.clientX, e.clientY);
           if (hit) window.dispatchEvent(new CustomEvent('limbo-pick', { detail: hit })); else $('play').click();
         }
@@ -363,7 +365,7 @@
       const sep = ($('overlay').checked || !srcRoot.visible) ? 0 : 0.7;
       srcRoot.position.set(-sep, 0, 0); awRoot.position.set(sep, awRoot.userData.floor || 0, 0);
       awRoot.rotation.y = P.turn ? Math.PI : 0;
-      const ax = $('axes').checked, bn = $('bones').checked;
+      const ax = false, bn = $('bones').checked;   // the big axis arrows are gone: the corner gizmo shows the directions
       srcRoot.traverse(o => { if (o.userData.isAxes) o.visible = ax; });
       awRoot.traverse(o => { if (o.userData.isAxes) o.visible = o.userData.pivot ? false : ax; });
       P.showJoints = bn; P.jointsOnly = bn && $('skelplace').value === 'only'; P.skelPlace = $('skelplace').value === 'only' ? 'on' : $('skelplace').value; syncSkelDist(); checkerU.uChecker.value = $('checker').checked ? 1 : 0;
@@ -441,6 +443,13 @@
       for (const m of jointMarks) { m.getWorldPosition(v); const r = Math.min(m.userData.rMax, DOT_PX * pxWorld(v)); m.userData.r = r; m.scale.setScalar(r); m.userData.axes.scale.setScalar(r * 3.2);
         if (m.userData.classic === P.selected) ringGroup.scale.setScalar(r * 4.5); }
     }
+    function pickGizmo(clientX, clientY) {   // 'left' / 'up' / 'fwd' label under the pointer, or null
+      const g = gizmo.rect; if (!g) return null; const r = renderer.domElement.getBoundingClientRect();
+      const lx = clientX - r.left - g.x, ly = clientY - r.top - g.top; if (lx < 0 || ly < 0 || lx > g.S || ly > g.S) return null;
+      let best = null, bd = 22;
+      for (const e of gizmo.ends) { const v = e.pos.clone().project(gizmo.cam), px = (v.x + 1) / 2 * g.S, py = (1 - v.y) / 2 * g.S, d = Math.hypot(px - lx, py - ly); if (d < bd) { bd = d; best = e.txt; } }
+      return best || 'inside';
+    }
     function pickJoint(clientX, clientY) {   // the joint dot under the pointer: anywhere on the dot plus a small margin; nearest centre wins
       if (!(P.showJoints || P.jointsOnly) || !jointMarks.length) return null;
       const rect = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let best = null, bd = Infinity;
@@ -516,7 +525,30 @@
       return footVal(downFoot);
     }
     const srcLowest = () => lowestOf(srcRoot);
-    function render() { drawJoints(); if (P.showJoints || P.jointsOnly) { awRoot && awRoot.updateMatrixWorld(true); sizeJointDots(); } renderer.render(scene, camera); }
+    // the direction gizmo in the top-right corner, as in CAD programs: red left (+x), green up (+y), blue forward (+z)
+    const gizmo = (() => {
+      const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1.6, 1.6, 1.6, -1.6, 0.1, 10);
+      const label = (txt, col) => { const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
+        g.font = '700 46px sans-serif'; g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 64, 34);
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false })); sp.scale.set(1.1, 0.55, 1); return sp; };
+      const ends = [];
+      for (const [dir, col, hex, txt] of [[[1, 0, 0], '#ef6b6b', 0xef6b6b, 'left'], [[0, 1, 0], '#6fcf73', 0x6fcf73, 'up'], [[0, 0, 1], '#6aa8ff', 0x6aa8ff, 'fwd']]) {
+        const v = new THREE.Vector3(...dir);
+        sc.add(new THREE.ArrowHelper(v, new THREE.Vector3(), 1, hex, 0.28, 0.16));
+        const l = label(txt, col); l.position.copy(v.clone().multiplyScalar(1.3)); sc.add(l); ends.push({ txt, pos: l.position.clone() });
+      }
+      return { sc, cam, ends, rect: null };
+    })();
+    function render() {
+      drawJoints(); if (P.showJoints || P.jointsOnly) { awRoot && awRoot.updateMatrixWorld(true); sizeJointDots(); }
+      renderer.render(scene, camera);
+      const W = renderer.domElement.clientWidth, H = renderer.domElement.clientHeight, S = 110, x = W - S - 18, y = H - S - 6;   // top-right corner, the view buttons below it
+      gizmo.rect = { x, top: H - y - S, S };
+      gizmo.cam.position.copy(camera.position).sub(orbit.target).normalize().multiplyScalar(4); gizmo.cam.up.copy(camera.up); gizmo.cam.lookAt(0, 0, 0);
+      renderer.autoClear = false; renderer.setScissorTest(true); renderer.setScissor(x, y, S, S); renderer.setViewport(x, y, S, S);
+      renderer.clearDepth(); renderer.render(gizmo.sc, gizmo.cam);
+      renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H); renderer.autoClear = true;
+    }
     function adjustedLimbs() {
       const hs = P.heightScale;
       const withNudgeKeys = (l) => {   // a correction's fade needs keys inside its window, every 1/30 s
@@ -1356,7 +1388,7 @@
   $('play').addEventListener('click', () => { stopSeamModes(); playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; });
 
   $('speed').addEventListener('input', e => { speed = parseFloat(e.target.value); $('speedv').textContent = speed.toFixed(1) + 'x'; });
-  for (const id of ['overlay', 'axes', 'bones', 'checker']) $(id).addEventListener('change', () => V.layout());
+  for (const id of ['overlay', 'bones', 'checker']) $(id).addEventListener('change', () => V.layout());
   $('skelplace').addEventListener('change', () => { V.P.skelDistManual = null; V.layout(); });
   $('skeldist').addEventListener('input', e => { V.P.skelDistManual = parseFloat(e.target.value); V.layout(); });
   $('skeldist').addEventListener('dblclick', () => { V.P.skelDistManual = null; V.layout(); });

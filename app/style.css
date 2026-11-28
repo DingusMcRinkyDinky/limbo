@@ -102,7 +102,8 @@ button.small { padding: 2px 9px; font-size: 12px; }
 #c-now, #c-min, #c-max, #ex-low, #ex-high, #c-abs { width: 7ch; }
 #c-abs-wrap[hidden] { display: none; }
 #ex-lowt, #ex-hight { width: 5ch; }
-#views { position: absolute; top: 14px; right: 14px; display: flex; gap: 6px; }
+#views { position: absolute; top: 124px; right: 14px; display: flex; gap: 4px; }
+#views button { padding: 3px 8px; font-size: 12px; }
 #views button { padding: 4px 9px; background: rgba(27,34,48,.9); }
 #captions { position: absolute; left: 14px; right: 14px; bottom: calc(var(--transport-h, 96px) + 72px); display: flex; justify-content: space-between; pointer-events: none; font-size: 13px; }
 #captions span:empty { display: none; }

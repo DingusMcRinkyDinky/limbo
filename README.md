@@ -56,7 +56,9 @@ side-to-side: tilt, left; green up: yaw, up; blue front-to-back: roll, forward).
 the timeline, the selected limb's tilt, yaw and roll are drawn as curves with its keys
 as dots and the original faint behind any adjustment. PageUp and PageDown step to the
 previous or next key (the selected limb's, or any key), wrapping round; the scroll wheel
-zooms. While "show original" is on, a striped banner at the top says so.
+zooms. While "show original" is on, a striped banner at the top says so. A small direction gizmo
+in the top-right corner turns with the camera (red left, green up, blue forward); clicking
+a label looks along that axis, and the view buttons sit under it.
 "checker" draws a checker pattern stuck to the surface, so turning parts such as eyes show.
 Clicking a dot opens a small panel over the view: the limb (and, ticked by default, its
 mirror, with left and right reversed) turns [×0.6] times as far around its average or
