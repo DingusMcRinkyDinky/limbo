@@ -78,7 +78,7 @@ slider is the user's own extra on top of whatever Set floor does, in every mode.
 floor's "show original" hides everything it does (the offset or the snapping, and the
 foot fixes); the Lift and hand-made corrections stay. The window and its button get
 an orange edge while Set floor is changing the clip.
-"Skip to [either foot | the left foot | the right foot | the whole avatar] at its
+"Locate frame": "[either foot | the left foot | the right foot | the whole avatar] at its
 [lowest | highest] point, measured by [joint | geometry], now" scrubs there and
 pauses, always, whatever the floor mode; a result line says what you are looking at,
 naming the foot that is actually down, with the clip's extremes as links; "either

@@ -315,7 +315,7 @@ model, which makes it a good in-world calibration case for the floor reference
 2b. A sleek interface (after 1, alongside 2): tools as small icons by default with an
    "expand" button that shows their names; tooltips that say what a tool does (maybe a small
    picture and a help link); related tools grouped (the key tools); the left sidebar
-   (avatar, animation, fit, save) collapsible; Skip to able to find any joint by name
+   (avatar, animation, fit, save) collapsible; Locate frame (was Skip to) able to find any joint by name
    (search), with favourites (toes and ankles by default).
    The model (user, 2026-11-28): a tool palette plus an options bar that changes with the
    selected tool, holding most of what that tool needs; more involved things open in a

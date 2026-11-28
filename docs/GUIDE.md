@@ -42,7 +42,7 @@ under `.x` names but are really Assimp binary dumps (`.assbin`), which are read 
 The timeline under the view has three handles: the round playhead and two brackets
 that set the part that plays and is saved (they snap to keyframes; hold Alt for any
 time, or type the times). Saving cuts the clip there, with exact keys at the cuts and
-time starting at 0. The Loop seam tool (top left, next to Set floor and Skip to) says
+time starting at 0. The Loop seam tool (top left, next to Set floor and Locate frame) says
 whether the end pose meets the start pose; its button turns yellow when the loop jumps
 and gets an orange edge while a bridge is previewed or applied. Its window lists every
 jumping limb with its own estimate of the missing time; jump to the end or start pose,
