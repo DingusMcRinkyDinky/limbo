@@ -1178,9 +1178,10 @@
   }
   // the floor and skip windows stack under their buttons; the limb panel opens beside them (or below, if there is no room);
   // a window that was dragged stays where it was put
+  let winOrder = ['g-floor', 'g-skip'];   // top to bottom: the one opened last goes on top
   function placeWindows() {
     let y = 46, right = 0;
-    for (const w of [$('g-floor'), $('g-skip')]) {
+    for (const w of winOrder.map(id => $(id))) {
       if (w.hidden || w.dataset.moved) continue;
       w.style.left = '14px'; w.style.top = y + 'px'; y += w.offsetHeight + 6; right = Math.max(right, 14 + w.offsetWidth);
     }
@@ -1203,6 +1204,7 @@
     try { if (localStorage.getItem(key) === '1') $(btn).setAttribute('aria-pressed', 'true'); } catch (e) { /* no storage: start closed */ }
     $(btn).addEventListener('click', () => {
       const on = $(btn).getAttribute('aria-pressed') !== 'true'; $(btn).setAttribute('aria-pressed', String(on));
+      if (on) { const id = btn === 't-floor' ? 'g-floor' : 'g-skip'; winOrder = [id, ...winOrder.filter(x => x !== id)]; }
       try { localStorage.setItem(key, on ? '1' : '0'); } catch (e) { /* not remembered */ }
       syncTools();
     });
