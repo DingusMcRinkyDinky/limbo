@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="60aa499e36">
+<meta name="limbo-build" content="c0d4cb820d">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=60aa499e36">
+<link rel="stylesheet" href="style.css?v=c0d4cb820d">
 </head>
 <body>
 <div id="app">
@@ -170,7 +170,8 @@
       <label id="overlay-label" title="draw the Second Life source on top of the avatar"><input id="overlay" type="checkbox"> overlay</label>
       <label><input id="axes" type="checkbox"> axes</label>
       <label title="the avatar's skeleton: a dot per joint with its axes; click one to adjust that limb"><input id="bones" type="checkbox" checked> skeleton</label>
-      <label title="put the skeleton on the avatar instead of beside it"><input id="skelon" type="checkbox"> on the avatar</label>
+      <label title="where the skeleton stands; auto: behind wide T-pose avatars, beside the others"><select id="skelplace"><option value="auto">auto</option><option value="beside">beside</option><option value="behind">behind</option><option value="on">on the avatar</option></select></label>
+      <label id="skeldist-label" title="distance between the avatar and its skeleton; double-click for the automatic distance">distance <input id="skeldist" type="range" min="0.2" max="4" step="0.05" value="1" style="width:80px"><span id="skeldistv"></span></label>
       <label title="hide the avatar's surface and show only its joints"><input id="skelonly" type="checkbox"> joints only</label>
       <label title="a checker pattern stuck to the surface, so turning parts (eyes, wrists) show"><input id="checker" type="checkbox"> checker</label>
       <label title="turn the avatar half a turn, if a file follows the other convention"><input id="turn" type="checkbox"> turn 180°</label>
@@ -181,6 +182,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=60aa499e36"></script>
+<script src="app.js?v=c0d4cb820d"></script>
 </body>
 </html>

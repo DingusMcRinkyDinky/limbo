@@ -66,7 +66,7 @@
       if (!presets) return;
       if (presets.target && typeof centerX === 'function') {
         presets.target[0] = p === 'feet' ? (awRoot ? awRoot.position.x : 0) : centerX();
-        if (p === 'reset') { const [l, r] = figuresX(), wide = (r - l) + skelGap;   // step back until the whole row fits
+        if (p === 'reset') { const [l, r] = figuresX(), wide = (r - l) + Math.max(0.8, skelPlacement()[1]);   // step back until the whole row fits
           presets.r = Math.max(4.2, wide / (2 * Math.tan(camera.fov * Math.PI / 360) * Math.max(0.5, camera.aspect)) * 1.25); }
       }
       orbit.theta = presets.theta; orbit.phi = presets.phi; if (presets.r) orbit.r = presets.r; if (presets.target) orbit.target.fromArray(presets.target); placeCamera();
@@ -328,7 +328,10 @@
       sceneUpdateWorld();
       const hgt = (D.avatar && D.avatar.height_m) || 1.76, rWorld = Math.max(0.006, hgt * 0.011);
       skelRoot = new THREE.Group(); skelRoot.userData.noMeasure = true; scene.add(skelRoot);
-      { const box = new THREE.Box3().setFromObject(awRoot); skelGap = Math.max(0.8, (box.max.x - box.min.x) + 0.5); }   // beside the avatar, clear of its arms
+      { const box = new THREE.Box3().setFromObject(awRoot), wdt = box.max.x - box.min.x, dep = box.max.z - box.min.z, hgt2 = box.max.y - box.min.y;
+        P.skelAuto = { place: wdt > 0.7 * hgt2 ? 'behind' : 'beside',   // a wide T-pose: behind it
+                       beside: Math.max(0.6, wdt + 0.35), behind: Math.max(0.6, dep + 0.6) };
+        P.skelDistManual = null; }
       for (const [classic, g] of Object.entries(awNodes)) {
         const jg = new THREE.Group(); skelRoot.add(jg);
         const m = new THREE.Mesh(jointDotGeom, jointMat.clone()); m.scale.setScalar(rWorld); m.renderOrder = 10;
@@ -362,7 +365,7 @@
       const ax = $('axes').checked, bn = $('bones').checked;
       srcRoot.traverse(o => { if (o.userData.isAxes) o.visible = ax; });
       awRoot.traverse(o => { if (o.userData.isAxes) o.visible = o.userData.pivot ? false : ax; });
-      P.showJoints = bn; P.jointsOnly = $('skelonly').checked; P.skelOnAvatar = $('skelon').checked; checkerU.uChecker.value = $('checker').checked ? 1 : 0;
+      P.showJoints = bn; P.jointsOnly = $('skelonly').checked; P.skelPlace = $('skelplace').value; syncSkelDist(); checkerU.uChecker.value = $('checker').checked ? 1 : 0;
       awRoot.traverse(o => { if ((o.isMesh || o.isSkinnedMesh) && !o.userData.isJoint && o.geometry !== jointGeom) o.visible = !P.jointsOnly; });
       drawJoints();
     }
@@ -394,20 +397,32 @@
       }
     }
     // the skeleton: beside the avatar by default (or on it), each joint a dot with small axis arrows, the selected one with rings
-    const skelOffset = () => (P.skelOnAvatar || P.jointsOnly ? 0 : skelGap);
+    function skelPlacement() {   // [where, distance] from the choice, the automatic guess and the slider
+      const choice = P.skelPlace || 'auto', auto = P.skelAuto || { place: 'beside', beside: 0.8, behind: 0.8 };
+      const place = P.jointsOnly ? 'on' : (choice === 'auto' ? auto.place : choice);
+      return [place, P.skelDistManual != null ? P.skelDistManual : (place === 'on' ? 0 : auto[place])];
+    }
+    const skelOffsetVec = () => { const [pl, d] = skelPlacement(); return pl === 'beside' ? new THREE.Vector3(d, 0, 0) : (pl === 'behind' ? new THREE.Vector3(0, 0, -d) : new THREE.Vector3()); };
+    const skelOffset = () => skelOffsetVec().x;
     function drawJoints() {
       const show = P.showJoints || P.jointsOnly; if (!boneLines || !skelRoot) return;
       boneLines.visible = show; skelRoot.visible = show;
       for (const m of jointMarks) m.material.color.setHex(m.userData.classic === P.selected ? 0xffffff : (P.limbAdj[m.userData.classic] ? 0x7fd4ff : 0xf2b134));
       if (!show) return;
       awRoot.updateMatrixWorld(true);
-      const off = new THREE.Vector3(skelOffset(), 0, 0), wp = new THREE.Vector3(), wq = new THREE.Quaternion();
+      const off = skelOffsetVec(), wp = new THREE.Vector3(), wq = new THREE.Quaternion();
       for (const m of jointMarks) { const n = m.userData.node, jg = m.userData.group; n.getWorldPosition(wp); n.getWorldQuaternion(wq); jg.position.copy(wp).add(off); jg.quaternion.copy(wq); }
       const sel = jointMarks.find(m => m.userData.classic === P.selected);
       ringGroup.visible = !!sel; if (sel) { ringGroup.position.copy(sel.userData.group.position); ringGroup.quaternion.copy(sel.userData.group.quaternion); }
       const pts = [], a = new THREE.Vector3(), b = new THREE.Vector3();
       for (const [c, pc] of Object.entries(jointParent)) { if (!pc) continue; awNodes[c].getWorldPosition(a).add(off); awNodes[pc].getWorldPosition(b).add(off); pts.push(a.x, a.y, a.z, b.x, b.y, b.z); }
       boneLines.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    }
+    function syncSkelDist() {
+      const [pl, d] = skelPlacement(), on = pl === 'on' || !P.showJoints;
+      $('skeldist-label').hidden = on; if (on) return;
+      if (document.activeElement !== $('skeldist')) $('skeldist').value = d;
+      $('skeldistv').textContent = ' ' + d.toFixed(2) + ' m' + (P.skelDistManual == null ? ' (auto)' : '');
     }
     function figuresX() {   // left and right ends of what is shown side by side: Second Life source, avatar, skeleton
       if (!D) return [0, 0]; const ax = awRoot.position.x, left = srcRoot.visible && !$('overlay').checked ? srcRoot.position.x : ax;
@@ -619,7 +634,7 @@
     }
     const endName = (classic, kind, sign) => endNames(classic, kind)[sign > 0 ? 1 : 0];
     function limbKeyTimes(classic) { return keyTimesOrig(classic).map(x => unwarp(classic, x) / 1000); }   // as played (moved keys at their new times)
-    return { get slNodes() { return slNodes; }, centerX, setView: (p) => setView(p), cropSource, warp, unwarp, keyTimesOrig, P, load, layout, update, render, clearance, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
+    return { get slNodes() { return slNodes; }, syncSkelDist, centerX, setView: (p) => setView(p), cropSource, warp, unwarp, keyTimesOrig, P, load, layout, update, render, clearance, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
              get hasSource() { return !!(D && D.source && D.source.duration > 0); }, get pelvisMoves() { const l = seqByClassic['pelvis']; return !!(l && l.keys.some(k => Math.abs(k[6] - pelvisMeanY) > 1e-4)); } };
   })();
 
@@ -1325,7 +1340,10 @@
   $('play').addEventListener('click', () => { stopSeamModes(); playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; });
 
   $('speed').addEventListener('input', e => { speed = parseFloat(e.target.value); $('speedv').textContent = speed.toFixed(1) + 'x'; });
-  for (const id of ['overlay', 'axes', 'bones', 'skelonly', 'checker', 'skelon']) $(id).addEventListener('change', () => V.layout());
+  for (const id of ['overlay', 'axes', 'bones', 'skelonly', 'checker']) $(id).addEventListener('change', () => V.layout());
+  $('skelplace').addEventListener('change', () => { V.P.skelDistManual = null; V.layout(); });
+  $('skeldist').addEventListener('input', e => { V.P.skelDistManual = parseFloat(e.target.value); V.layout(); });
+  $('skeldist').addEventListener('dblclick', () => { V.P.skelDistManual = null; V.layout(); });
   $('turn').addEventListener('change', e => { V.P.turn = e.target.checked; V.layout(); });
   $('lock').addEventListener('change', e => { V.P.lock = e.target.checked; resetWorst(); scheduleVerdict(); });
   const heightEl = $('height');
