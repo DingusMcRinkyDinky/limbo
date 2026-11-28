@@ -98,6 +98,10 @@
     });
     renderer.domElement.addEventListener('wheel', e => { orbit.r = Math.min(30, Math.max(0.1, orbit.r * (1 + e.deltaY * 0.001))); placeCamera(); e.preventDefault(); }, { passive: false });
     window.addEventListener('keydown', e => {
+      if ((e.key === 'PageUp' || e.key === 'PageDown') && e.target.tagName === 'INPUT' && !e.altKey) {   // key to key, even while typing in a number box
+        e.target.dispatchEvent(new Event('change', { bubbles: true }));
+        window.dispatchEvent(new CustomEvent('limbo-stepkey', { detail: e.key === 'PageDown' ? 1 : -1 })); e.preventDefault(); return;
+      }
       if (['INPUT', 'SELECT', 'BUTTON'].includes(e.target.tagName)) return;
       const step = 12;
       if (e.key === 'ArrowLeft') pan(step, 0); else if (e.key === 'ArrowRight') pan(-step, 0); else if (e.key === 'ArrowUp') pan(0, step); else if (e.key === 'ArrowDown') pan(0, -step);   // the view moves the way the arrow points
@@ -701,7 +705,17 @@
     }
     const endName = (classic, kind, sign) => endNames(classic, kind)[sign > 0 ? 1 : 0];
     function limbKeyTimes(classic) { return keyTimesOrig(classic).map(x => unwarp(classic, x) / 1000); }   // as played (moved keys at their new times)
-    return { textureUrl: null, get hasImages() { return texMats.length > 0; }, get slNodes() { return slNodes; }, syncSkelDist, centerX, setView: (p) => setView(p), cropSource, warp, unwarp, keyTimesOrig, P, load, layout, update, render, clearance, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
+    // degrees between a limb's up direction and its up direction when standing (turns about the vertical don't count)
+    function levelError(c, ts) {
+      const node = awNodes[c]; if (!node) return null;
+      update(ts); node.updateWorldMatrix(true, false);
+      const now = node.getWorldQuaternion(new THREE.Quaternion()), rest = new THREE.Quaternion();
+      for (let o = node; o && o !== awRoot; o = o.parent) rest.premultiply(o.userData.restQ || (o.matrixAutoUpdate ? o.quaternion : new THREE.Quaternion().setFromRotationMatrix(o.matrix)));
+      rest.premultiply(awRoot.getWorldQuaternion(new THREE.Quaternion()));
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(now.multiply(rest.invert()));
+      return Math.acos(Math.min(1, Math.max(-1, up.y))) * 180 / Math.PI;
+    }
+    return { levelError, textureUrl: null, get hasImages() { return texMats.length > 0; }, get slNodes() { return slNodes; }, syncSkelDist, centerX, setView: (p) => setView(p), cropSource, warp, unwarp, keyTimesOrig, P, load, layout, update, render, clearance, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
              get hasSource() { return !!(D && D.source && D.source.duration > 0); }, get pelvisMoves() { const l = seqByClassic['pelvis']; return !!(l && l.keys.some(k => Math.abs(k[6] - pelvisMeanY) > 1e-4)); } };
   })();
 
@@ -718,7 +732,7 @@
     if (seamPlay) t = seamPlayTime(dt);
     else if (playing) { t += dt * speed; if (t > b) t = a + ((t - b) % Math.max(1e-6, b - a)); }
     if (t < a) t = a; if (t > b) t = b;
-    $('playhead').style.left = (Math.min(t, dur) / dur * 100) + '%'; $('curve-head').style.left = (Math.min(t, dur) / dur * 100) + '%';
+    $('playhead').style.left = (Math.min(t, dur) / dur * 100) + '%'; $('curve-head').style.left = (Math.min(t, dur) / dur * 100) + '%'; $('lane-head').style.left = $('curve-head').style.left;
     $('time').textContent = String(Math.round(t * 1000)).padStart(5, ' ') + ' / ' + Math.round(dur * 1000) + ' ms';
     V.layout(); V.update(t);
     if (V.P.selected && !$('limb-panel').hidden) { const key = (playing ? 'p' : 's') + Math.round(t * 1000); if (key !== lastMomentKey) { lastMomentKey = key; showMoment(); if (panelTab === 'key') drawTicks(); } }
@@ -743,7 +757,15 @@
     const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
     g.fillStyle = 'rgba(141,153,171,.75)'; const dur = V.duration, seen = new Set();
     for (const k of R.keys) { const x = Math.round(k / dur * w); if (seen.has(x)) continue; seen.add(x); g.fillRect(x, 15, 1, 5); }
-    const sel = V.P.selected; if (!sel) return;
+    drawLane();
+  }
+  function drawLane() {   // the selected limb's keys and corrections, above the track; the track itself only scrubs
+    const cv = $('keylane'), w = cv.clientWidth, h = cv.clientHeight, dpr = window.devicePixelRatio || 1; if (!V.D || w < 10) return;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+    const dur = V.duration, sel = V.P.selected;
+    g.fillStyle = 'rgba(141,153,171,.12)'; g.fillRect(0, h / 2 - 0.5, w, 1);
+    if (!sel) { g.fillStyle = 'rgba(141,153,171,.75)'; g.font = '10px system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText('click a joint to see and move its keys here', 4, h / 2 + 0.5); return; }
     if (!$('limb-panel').hidden) {   // what the open tab reaches
       if (panelTab === 'global') { g.fillStyle = 'rgba(242,177,52,.16)'; g.fillRect(R.a / dur * w, 0, (rangeEnd() - R.a) / dur * w, h); }
       else if (keyMode()) { const k = nearestKey(sel, t * 1000); if (k) { const lo = (k.aLo != null ? k.aLo : k.at) / 1000, hi = (k.aHi != null ? k.aHi : k.at) / 1000;
@@ -751,15 +773,16 @@
       else { const wd = num('lp-nw', 200) / 1000; g.fillStyle = 'rgba(127,212,255,.2)'; g.fillRect((t - wd) / dur * w, 0, 2 * wd / dur * w, h); }
     }
     g.fillStyle = LIMB_COLOR;   // the selected limb's own keyframes, in the limb panel's colour
-    for (const k of V.limbKeyTimes(sel)) g.fillRect(Math.round(k / dur * w) - 1, 11, 2, 10);
+    for (const k of V.limbKeyTimes(sel)) g.fillRect(Math.round(k / dur * w) - 1, 3, 3, h - 6);
     const a = V.P.limbAdj[sel];
     if (a && a.nudges) for (const n of a.nudges) {   // its corrections: a diamond and the fade span
       const x = V.unwarp(sel, n.t) / 1000 / dur * w, half = (n.w || 0) / 1000 / dur * w;
-      g.fillStyle = 'rgba(127,212,255,.25)'; g.fillRect(x - half, 9, 2 * half, 4);
-      g.fillStyle = '#7fd4ff'; g.beginPath(); g.moveTo(x, 3); g.lineTo(x + 4, 7); g.lineTo(x, 11); g.lineTo(x - 4, 7); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(127,212,255,.25)'; g.fillRect(x - half, h / 2 - 2, 2 * half, 4);
+      g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(x, h / 2 - 5); g.lineTo(x + 5, h / 2); g.lineTo(x, h / 2 + 5); g.lineTo(x - 5, h / 2); g.closePath(); g.fill();
     }
   }
   new ResizeObserver(drawTicks).observe($('track'));
+  new ResizeObserver(drawLane).observe($('keylane'));
   // the transport area's height drives where the floor bar sits
   new ResizeObserver(() => document.documentElement.style.setProperty('--transport-h', $('transport').offsetHeight + 'px')).observe($('transport'));
   // curves: the selected limb over the clip (tilt red, yaw green, roll blue; or position), keys as dots, the original faint
@@ -797,21 +820,26 @@
   }
   new ResizeObserver(() => drawCurves()).observe($('timeline'));
   const LIMB_COLOR = '#7fd4ff';
-  // drag one of the selected limb's keys (cyan ticks) along the track to move it in time (keyframe mode)
-  $('track').addEventListener('pointerdown', e => {
-    const c = V.P.selected; if (!V.D || !c || $('limb-panel').hidden || !keyMode() || e.button !== 0) return;
-    const r = $('track').getBoundingClientRect(), dur = V.duration;
-    const keys = V.limbKeyTimes(c); let hit = -1, bd = 5;
-    keys.forEach((k, i) => { const d = Math.abs(r.left + k / dur * r.width - e.clientX); if (d < bd) { bd = d; hit = i; } });
-    if (hit < 0) return;
-    e.preventDefault(); e.stopImmediatePropagation();
-    const tr = $('track'); tr.setPointerCapture(e.pointerId);
-    const orig = V.keyTimesOrig(c)[hit];
-    const mv = (ev) => { moveKey(c, orig, timeAt(ev.clientX) * 1000); };
-    const up = () => { tr.removeEventListener('pointermove', mv); tr.removeEventListener('pointerup', up);
-      if (document.activeElement) document.activeElement.blur(); seek(V.unwarp(c, orig) / 1000); showMoment(); };   // the playhead follows the dragged key
-    tr.addEventListener('pointermove', mv); tr.addEventListener('pointerup', up);
-  }, true);
+  // the key lane: drag one of the selected limb's keys to move it in time; click anywhere else to go there
+  $('keylane').addEventListener('pointerdown', e => {
+    if (!V.D || e.button !== 0) return; e.preventDefault();
+    const lane = $('keylane'), r = lane.getBoundingClientRect(), dur = V.duration, c = V.P.selected;
+    let hit = -1, bd = 6;
+    if (c) V.limbKeyTimes(c).forEach((k, i) => { const d = Math.abs(r.left + k / dur * r.width - e.clientX); if (d < bd) { bd = d; hit = i; } });
+    lane.setPointerCapture(e.pointerId);
+    if (hit >= 0) {
+      const orig = V.keyTimesOrig(c)[hit];
+      const mv = (ev) => { moveKey(c, orig, timeAt(ev.clientX) * 1000); };
+      const up = () => { lane.removeEventListener('pointermove', mv); lane.removeEventListener('pointerup', up);
+        if (document.activeElement) document.activeElement.blur(); seek(V.unwarp(c, orig) / 1000); showMoment(); drawTicks(); };   // the playhead follows the dragged key
+      lane.addEventListener('pointermove', mv); lane.addEventListener('pointerup', up);
+      return;
+    }
+    const go = (ev) => { seek(timeAt(ev.clientX)); if (c) showMoment(); drawTicks(); };   // empty lane: scrub like the track
+    go(e);
+    const up = () => { lane.removeEventListener('pointermove', go); lane.removeEventListener('pointerup', up); };
+    lane.addEventListener('pointermove', go); lane.addEventListener('pointerup', up);
+  });
   function updateRange(changed = true) {
     if (!V.D) return;
     const dur = V.duration, a = R.a, b = rangeEnd(), pct = (x) => (x / dur * 100) + '%';
@@ -1076,6 +1104,20 @@
     renderLimbList(); V.drawJoints(); drawTicks(); resetWorst(); justSet = false; renderSeam();
     if (plantOn()) computePlant(); scheduleVerdict(); scheduleHint();
   }
+  // tools: the floor and skip bars open from buttons in the top-left corner (remembered in this browser)
+  function syncTools() {
+    for (const [btn, grp] of [['t-floor', 'g-floor'], ['t-skip', 'g-skip']]) $(grp).hidden = $(btn).getAttribute('aria-pressed') !== 'true';
+    $('t-floor').textContent = $('mode').value === 'snap' ? 'Set floor (snapping)' : 'Set floor';
+  }
+  for (const [btn, key] of [['t-floor', 'limbo-tool-floor'], ['t-skip', 'limbo-tool-skip']]) {
+    try { if (localStorage.getItem(key) === '1') $(btn).setAttribute('aria-pressed', 'true'); } catch (e) { /* no storage: start closed */ }
+    $(btn).addEventListener('click', () => {
+      const on = $(btn).getAttribute('aria-pressed') !== 'true'; $(btn).setAttribute('aria-pressed', String(on));
+      try { localStorage.setItem(key, on ? '1' : '0'); } catch (e) { /* not remembered */ }
+      syncTools();
+    });
+  }
+  $('mode').addEventListener('change', syncTools);
   function showMoment() {
     const c = V.P.selected; if (!c) return;
     $('lp-at').textContent = keyMode() ? '' : '(' + Math.round(t * 1000) + ' ms)';
@@ -1083,6 +1125,7 @@
     $('lp-move').hidden = playing || !keyMode();
     if (keyMode()) { const k = nearestKey(c, t * 1000); $('lp-keyat').textContent = k ? 'key at ' + k.at + ' ms' + (Math.abs(k.at - t * 1000) > 1 ? ' (nearest)' : '') : 'no keys';
       if (k && document.activeElement !== $('lp-kt')) { $('lp-kt').value = k.at; $('lp-kt').min = k.aLo != null ? k.aLo + 1 : 0; $('lp-kt').max = k.aHi != null ? k.aHi - 1 : Math.round(V.duration * 1000); } }
+    $('lp-level').hidden = !/^(lf|rt)ankle$/.test(c); if (c !== S.levelFor) { $('lp-levelnote').textContent = ''; S.levelFor = c; }
     $('lp-paused').hidden = playing; $('lp-npos').hidden = playing; $('lp-nfoot').hidden = playing; $('lp-playing').hidden = !playing;
     const n = nudgeHere(V.P.limbAdj[c]);
     if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#lp-paused')) { renderNudges(); return; }
@@ -1090,7 +1133,7 @@
     const np = (n && n.pos) || [0, 0, 0]; $('lp-nx').value = np[0]; $('lp-ny').value = np[1]; $('lp-nz').value = np[2];
     if (n) $('lp-nw').value = n.w; $('lp-ndel').hidden = !n; renderNudges();
   }
-  function setNudge(remove = false) {
+  function setNudge(remove = false, light = false) {
     const c = V.P.selected; if (!c) return;
     const a = readPanel(), rot = [num('lp-nf'), num('lp-ns'), num('lp-nt')], pos = [num('lp-nx'), num('lp-ny'), num('lp-nz')], w = Math.max(33, num('lp-nw', 200));
     const km = keyMode(), k = km ? nearestKey(c, t * 1000) : null; if (km && !k) return;
@@ -1104,8 +1147,29 @@
     const mir = mirrorOf(c), both = mir && V.limbs.includes(mir) && $('lp-both').checked;
     if (isNeutral(a)) delete V.P.limbAdj[c]; else V.P.limbAdj[c] = a;
     if (both) { if (isNeutral(a)) delete V.P.limbAdj[mir]; else V.P.limbAdj[mir] = mirrored(a, c, mir); }
+    if (light) return;
     renderLimbList(); V.drawJoints(); drawTicks(); resetWorst(); justSet = false;
     if (plantOn()) computePlant(); scheduleVerdict(); scheduleHint(); $('lp-ndel').hidden = !nudgeHere(V.P.limbAdj[c]); renderNudges();
+  }
+  // level the foot: the tilt and roll that put the sole level (as when standing), at this key or moment
+  function levelFoot() {
+    const c = V.P.selected; if (!c) return;
+    const km = keyMode(), k = km ? nearestKey(c, t * 1000) : null; if (km && !k) return;
+    const ts = km ? k.at / 1000 : t;
+    const keep = [$('lp-nf').value, $('lp-ns').value];
+    const tryv = (v) => { $('lp-nf').value = v[0].toFixed(2); $('lp-ns').value = v[1].toFixed(2); setNudge(false, true); return V.levelError(c, ts); };
+    let best = [num('lp-nf'), num('lp-ns')], e = tryv(best);
+    const before = e; if (e == null) { $('lp-nf').value = keep[0]; $('lp-ns').value = keep[1]; return; }
+    for (const step of [16, 8, 4, 2, 1, 0.5, 0.25, 0.1, 0.05, 0.02]) {
+      for (let improved = true, n = 0; improved && n < 40; n++) {
+        improved = false;
+        for (const d of [[step, 0], [-step, 0], [0, step], [0, -step]]) { const v = [best[0] + d[0], best[1] + d[1]], ev = tryv(v); if (ev < e - 1e-6) { e = ev; best = v; improved = true; } }
+      }
+    }
+    best = best.map(x => Math.round(x * 10) / 10);
+    $('lp-nf').value = best[0]; $('lp-ns').value = best[1]; setNudge();
+    $('lp-levelnote').textContent = before < 0.05 ? 'already level' : `was ${before.toFixed(1)}° off, now ${V.levelError(c, ts).toFixed(1)}°`;
+    V.update(t);
   }
   function renderNudges() {
     const el = $('lp-nudges'), a = V.P.limbAdj[V.P.selected]; el.innerHTML = '';
@@ -1153,6 +1217,7 @@
     drawTicks(); if (tab === 'key') showMoment();
   }
   $('lp-tab-global').addEventListener('click', () => setTab('global'));
+  $('lp-level').addEventListener('click', () => { if (playing) $('play').click(); levelFoot(); });
   $('lp-tab-key').addEventListener('click', () => setTab('key'));
   $('lp-f').addEventListener('input', e => { $('lp-fv').value = parseFloat(e.target.value).toFixed(2); applyPanel(); });
   $('lp-fv').addEventListener('change', e => { $('lp-f').value = Math.min(2, Math.max(0, num('lp-fv', 1))); applyPanel(); });
@@ -1501,7 +1566,7 @@
     }
     V.load(D); V.restSoleOffsets(); syncTextureLine();
     const hasLimbs = D.seq && D.seq.limbs.length > 0;
-    $('transport').hidden = !hasLimbs; $('captions').hidden = !hasLimbs; $('floorbar').hidden = !hasLimbs; lastShownMs = -1;
+    $('transport').hidden = !hasLimbs; $('captions').hidden = !hasLimbs; $('floorbar').hidden = !hasLimbs; $('tools').hidden = !hasLimbs; syncTools(); lastShownMs = -1;
     const sameClip = S.shownSource && S.source && S.shownSource === S.source.id;   // only the avatar changed
     if (hasLimbs && !sameClip) { playing = true; $('play').textContent = 'Pause'; }
     $('empty').classList.add('hidden');

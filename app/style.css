@@ -102,6 +102,11 @@ button.small { padding: 2px 9px; font-size: 12px; }
 #c-now, #c-min, #c-max, #ex-low, #ex-high, #c-abs { width: 7ch; }
 #c-abs-wrap[hidden] { display: none; }
 #ex-lowt, #ex-hight { width: 5ch; }
+#tools { position: absolute; top: 10px; left: 14px; z-index: 2; display: flex; gap: 4px; }
+#tools[hidden] { display: none; }
+#tools button { padding: 4px 9px; font-size: 12px; background: rgba(27,34,48,.9); }
+#tools button[aria-pressed="true"] { border-color: var(--accent, #f2b134); color: var(--accent, #f2b134); }
+#floorbar .group[hidden] { display: none; }
 #views { position: absolute; top: 10px; right: 40px; z-index: 2; display: flex; gap: 4px; }
 #views button { padding: 3px 8px; font-size: 12px; }
 #views button { padding: 4px 9px; background: rgba(27,34,48,.9); }
@@ -160,6 +165,9 @@ button.small { padding: 2px 9px; font-size: 12px; }
 #time { margin-right: auto; }
 #track { position: relative; height: 22px; cursor: pointer; touch-action: none; user-select: none; }
 #track::before { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: 2px; background: var(--line); }
+#lane { position: relative; }
+#lane-head { position: absolute; top: 0; bottom: 0; width: 1px; margin-left: -0.5px; background: rgba(232,236,242,.8); pointer-events: none; }
+#keylane { display: block; width: 100%; height: 16px; cursor: pointer; touch-action: none; border-radius: 3px; background: rgba(27,34,48,.6); }
 #ticks { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 #span { position: absolute; top: 9px; height: 4px; background: rgba(242,177,52,.35); pointer-events: none; }
 #track .cut { position: absolute; top: 2px; bottom: 2px; background: repeating-linear-gradient(135deg, rgba(10,13,19,.55) 0 4px, rgba(10,13,19,.25) 4px 8px); pointer-events: none; }

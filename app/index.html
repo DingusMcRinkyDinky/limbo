@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="122556f0ab">
+<meta name="limbo-build" content="c48cc75e66">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=122556f0ab">
+<link rel="stylesheet" href="style.css?v=c48cc75e66">
 </head>
 <body>
 <div id="app">
@@ -73,6 +73,9 @@
     <div id="view"></div>
     <div id="empty"><div><b>Nothing loaded yet.</b><br>Add an animation on the left. The viewer shows the Second Life figure in teal and the Active Worlds result in amber.</div></div>
     <div id="verdict"></div>
+    <div id="tools" hidden>
+      <button id="t-floor" aria-pressed="false" title="set where the floor is: at a moment, or by snapping footfalls">Set floor</button><button id="t-skip" aria-pressed="false" title="skip to a foot's lowest or highest point, and see how high it is">Skip to</button>
+    </div>
     <div id="views">
       <button data-view="front">front</button><button data-view="side">side</button><button data-view="top">top</button><button data-view="feet">feet</button><button data-view="reset">reset</button>
     </div>
@@ -82,39 +85,39 @@
         <button id="lp-reset" class="linkbtn" title="undo every adjustment of this limb">reset</button>
         <span class="lp-tabs" role="tablist"><button id="lp-tab-global" role="tab" aria-selected="true" title="changes that apply to the whole clip">Whole clip</button><button id="lp-tab-key" role="tab" aria-selected="false" title="changes at one key (or one moment)">This key</button></span></p>
       <div class="lp-group lp-global"><h4>Rotation <span>· the whole clip</span></h4>
-        <p><span class="scrub" data-scrub="lp-fv" data-step="0.01" data-default="1">Scale</span> <input id="lp-f" type="range" min="0" max="2" step="0.01" value="1"> <input id="lp-fv" class="num" type="number" min="0" max="5" step="0.05" value="1"> around its
+        <p><span class="scrub" data-scrub="lp-fv" data-step="0.005" data-default="1">Scale</span> <input id="lp-f" type="range" min="0" max="2" step="0.01" value="1"> <input id="lp-fv" class="num" type="number" min="0" max="5" step="0.05" value="1"> around its
           <select id="lp-about"><option value="avg">average pose</option><option value="rest">standing pose</option></select>
           <label class="link"><input type="checkbox" id="lp-flink" checked> same for all axes</label></p>
-        <p id="lp-faxes" hidden><span class="trio"><label class="ax-y"><span class="scrub" data-scrub="lp-fy" data-step="0.01" data-default="1">yaw</span> ×<input id="lp-fy" class="num" type="number" min="0" max="5" step="0.05" value="1"></label>
-          <label class="ax-x"><span class="scrub" data-scrub="lp-ft" data-step="0.01" data-default="1">tilt</span> ×<input id="lp-ft" class="num" type="number" min="0" max="5" step="0.05" value="1"></label>
-          <label class="ax-z"><span class="scrub" data-scrub="lp-fr" data-step="0.01" data-default="1">roll</span> ×<input id="lp-fr" class="num" type="number" min="0" max="5" step="0.05" value="1"></label></span></p>
+        <p id="lp-faxes" hidden><span class="trio"><label class="ax-y"><span class="scrub" data-scrub="lp-fy" data-step="0.005" data-default="1">yaw</span> ×<input id="lp-fy" class="num" type="number" min="0" max="5" step="0.05" value="1"></label>
+          <label class="ax-x"><span class="scrub" data-scrub="lp-ft" data-step="0.005" data-default="1">tilt</span> ×<input id="lp-ft" class="num" type="number" min="0" max="5" step="0.05" value="1"></label>
+          <label class="ax-z"><span class="scrub" data-scrub="lp-fr" data-step="0.005" data-default="1">roll</span> ×<input id="lp-fr" class="num" type="number" min="0" max="5" step="0.05" value="1"></label></span></p>
         <p class="weight" title="where the scaling applies: the middle scales the whole swing evenly; toward an end, only that half of the swing">Weight <span id="lp-wr-neg" class="wend"></span><input id="lp-wr" type="range" min="-1" max="1" step="0.05" value="0"><span id="lp-wr-pos" class="wend"></span></p>
-        <p>Rotate <span class="trio"><label title="turn about the up axis; + turns toward the avatar's left" class="ax-y"><span class="scrub" data-scrub="lp-rt" data-step="0.5" data-default="0">yaw</span> <input id="lp-rt" class="num" type="number" step="1" value="0">°</label>
-          <label title="about the side-to-side axis; + tips forward" class="ax-x"><span class="scrub" data-scrub="lp-rf" data-step="0.5" data-default="0">tilt</span> <input id="lp-rf" class="num" type="number" step="1" value="0">°</label>
-          <label title="about the front-to-back axis; + leans to the avatar's left" class="ax-z"><span class="scrub" data-scrub="lp-rs" data-step="0.5" data-default="0">roll</span> <input id="lp-rs" class="num" type="number" step="1" value="0">°</label></span></p>
+        <p>Rotate <span class="trio"><label title="turn about the up axis; + turns toward the avatar's left" class="ax-y"><span class="scrub" data-scrub="lp-rt" data-step="0.1" data-default="0">yaw</span> <input id="lp-rt" class="num" type="number" step="1" value="0">°</label>
+          <label title="about the side-to-side axis; + tips forward" class="ax-x"><span class="scrub" data-scrub="lp-rf" data-step="0.1" data-default="0">tilt</span> <input id="lp-rf" class="num" type="number" step="1" value="0">°</label>
+          <label title="about the front-to-back axis; + leans to the avatar's left" class="ax-z"><span class="scrub" data-scrub="lp-rs" data-step="0.1" data-default="0">roll</span> <input id="lp-rs" class="num" type="number" step="1" value="0">°</label></span></p>
       </div>
       <div class="lp-group lp-global"><h4>Position <span>· the whole clip</span></h4>
-        <p><span class="scrub" data-scrub="lp-tf" data-step="0.01" data-default="1">Scale</span> <input id="lp-tf" class="num" type="number" min="0" max="5" step="0.05" value="1"> around its
+        <p><span class="scrub" data-scrub="lp-tf" data-step="0.005" data-default="1">Scale</span> <input id="lp-tf" class="num" type="number" min="0" max="5" step="0.05" value="1"> around its
           <select id="lp-tabout"><option value="avg">average place</option><option value="rest">standing place</option></select>
           <label class="link"><input type="checkbox" id="lp-tlink" checked> same for all axes</label></p>
-        <p id="lp-taxes" hidden><span class="trio"><label class="ax-x"><span class="scrub" data-scrub="lp-tx" data-step="0.01" data-default="1">left</span> ×<input id="lp-tx" class="num" type="number" min="0" max="5" step="0.05" value="1"></label>
-          <label class="ax-y"><span class="scrub" data-scrub="lp-ty" data-step="0.01" data-default="1">up</span> ×<input id="lp-ty" class="num" type="number" min="0" max="5" step="0.05" value="1"></label>
-          <label class="ax-z"><span class="scrub" data-scrub="lp-tz" data-step="0.01" data-default="1">forward</span> ×<input id="lp-tz" class="num" type="number" min="0" max="5" step="0.05" value="1"></label></span></p>
+        <p id="lp-taxes" hidden><span class="trio"><label class="ax-x"><span class="scrub" data-scrub="lp-tx" data-step="0.005" data-default="1">left</span> ×<input id="lp-tx" class="num" type="number" min="0" max="5" step="0.05" value="1"></label>
+          <label class="ax-y"><span class="scrub" data-scrub="lp-ty" data-step="0.005" data-default="1">up</span> ×<input id="lp-ty" class="num" type="number" min="0" max="5" step="0.05" value="1"></label>
+          <label class="ax-z"><span class="scrub" data-scrub="lp-tz" data-step="0.005" data-default="1">forward</span> ×<input id="lp-tz" class="num" type="number" min="0" max="5" step="0.05" value="1"></label></span></p>
         <p class="weight" title="where the scaling applies: the middle scales the whole movement evenly; toward an end, only that half">Weight <span id="lp-wp-neg" class="wend"></span><input id="lp-wp" type="range" min="-1" max="1" step="0.05" value="0"><span id="lp-wp-pos" class="wend"></span></p>
-        <p>Offset <span class="trio"><label title="+ is the avatar's left" class="ax-x"><span class="scrub" data-scrub="lp-px" data-step="0.2" data-default="0">left</span> <input id="lp-px" class="num" type="number" step="0.5" value="0"> cm</label>
-          <label class="ax-y"><span class="scrub" data-scrub="lp-py" data-step="0.2" data-default="0">up</span> <input id="lp-py" class="num" type="number" step="0.5" value="0"> cm</label>
-          <label class="ax-z"><span class="scrub" data-scrub="lp-pz" data-step="0.2" data-default="0">forward</span> <input id="lp-pz" class="num" type="number" step="0.5" value="0"> cm</label></span></p>
+        <p>Offset <span class="trio"><label title="+ is the avatar's left" class="ax-x"><span class="scrub" data-scrub="lp-px" data-step="0.05" data-default="0">left</span> <input id="lp-px" class="num" type="number" step="0.5" value="0"> cm</label>
+          <label class="ax-y"><span class="scrub" data-scrub="lp-py" data-step="0.05" data-default="0">up</span> <input id="lp-py" class="num" type="number" step="0.5" value="0"> cm</label>
+          <label class="ax-z"><span class="scrub" data-scrub="lp-pz" data-step="0.05" data-default="0">forward</span> <input id="lp-pz" class="num" type="number" step="0.5" value="0"> cm</label></span></p>
       </div>
       <div class="lp-group lp-local" id="lp-moment" hidden><h4>At this moment <span id="lp-at"></span>
         <select id="lp-mode" title="smooth: the correction fades out over a width you choose; keyframe: it changes one of this limb's keys and blends to the neighbouring keys"><option value="key" selected>keyframe</option><option value="smooth">smooth</option></select>
         <span id="lp-keynav" hidden><button id="lp-kprev" class="linkbtn" title="previous key of this limb">◄</button><span id="lp-keyat"></span><button id="lp-knext" class="linkbtn" title="next key of this limb">►</button></span></h4>
-        <p id="lp-paused">Rotate <span class="trio"><label class="ax-y"><span class="scrub" data-scrub="lp-nt" data-step="0.5" data-default="0">yaw</span> <input id="lp-nt" class="num" type="number" step="1" value="0">°</label>
-          <label class="ax-x"><span class="scrub" data-scrub="lp-nf" data-step="0.5" data-default="0">tilt</span> <input id="lp-nf" class="num" type="number" step="1" value="0">°</label>
-          <label class="ax-z"><span class="scrub" data-scrub="lp-ns" data-step="0.5" data-default="0">roll</span> <input id="lp-ns" class="num" type="number" step="1" value="0">°</label></span>
-          </p>
-        <p id="lp-npos">Offset <span class="trio"><label class="ax-x"><span class="scrub" data-scrub="lp-nx" data-step="0.2" data-default="0">left</span> <input id="lp-nx" class="num" type="number" step="0.5" value="0"> cm</label>
-          <label class="ax-y"><span class="scrub" data-scrub="lp-ny" data-step="0.2" data-default="0">up</span> <input id="lp-ny" class="num" type="number" step="0.5" value="0"> cm</label>
-          <label class="ax-z"><span class="scrub" data-scrub="lp-nz" data-step="0.2" data-default="0">forward</span> <input id="lp-nz" class="num" type="number" step="0.5" value="0"> cm</label></span></p>
+        <p id="lp-paused">Rotate <span class="trio"><label class="ax-y"><span class="scrub" data-scrub="lp-nt" data-step="0.1" data-default="0">yaw</span> <input id="lp-nt" class="num" type="number" step="1" value="0">°</label>
+          <label class="ax-x"><span class="scrub" data-scrub="lp-nf" data-step="0.1" data-default="0">tilt</span> <input id="lp-nf" class="num" type="number" step="1" value="0">°</label>
+          <label class="ax-z"><span class="scrub" data-scrub="lp-ns" data-step="0.1" data-default="0">roll</span> <input id="lp-ns" class="num" type="number" step="1" value="0">°</label></span>
+          <br><button id="lp-level" class="linkbtn" hidden title="turn the foot (tilt and roll only) so the sole is level, as when standing, at this key or moment">level the foot</button> <span id="lp-levelnote" class="hint"></span></p>
+        <p id="lp-npos">Offset <span class="trio"><label class="ax-x"><span class="scrub" data-scrub="lp-nx" data-step="0.05" data-default="0">left</span> <input id="lp-nx" class="num" type="number" step="0.5" value="0"> cm</label>
+          <label class="ax-y"><span class="scrub" data-scrub="lp-ny" data-step="0.05" data-default="0">up</span> <input id="lp-ny" class="num" type="number" step="0.5" value="0"> cm</label>
+          <label class="ax-z"><span class="scrub" data-scrub="lp-nz" data-step="0.05" data-default="0">forward</span> <input id="lp-nz" class="num" type="number" step="0.5" value="0"> cm</label></span></p>
         <p id="lp-nfoot"><span id="lp-smooth"><span class="scrub" data-scrub="lp-nw" data-step="2" data-default="200">fading out over ±</span> <input id="lp-nw" class="num" type="number" min="33" step="10" value="200"> ms</span> <button id="lp-ndel" class="linkbtn" hidden>remove this correction</button></p>
         <p id="lp-move" hidden><span class="scrub" data-scrub="lp-kt" data-step="1" data-default="">Move this key to</span> <input id="lp-kt" class="num" type="number" step="1"> ms <span class="hint">(or drag its cyan tick on the timeline)</span></p>
         <p id="lp-playing" class="hint">Pause to correct this limb at one moment.</p>
@@ -139,7 +142,7 @@
     </div>
     <div id="captions"><span class="sl" id="cap-sl"></span><span class="aw" id="cap-aw"></span></div>
     <div id="floorbar" hidden>
-      <div class="group">
+      <div class="group" id="g-floor" hidden>
         <p class="sentence">Set floor
           <select id="mode" class="word"><option value="joint">by joint</option><option value="geometry">by geometry</option><option value="snap">by snapping footfalls</option></select>
           <button id="setfloor" class="primary" title="set the lift so the measured point touches at the current moment">here</button>
@@ -151,7 +154,7 @@
           <select id="a-measure" class="word"><option value="joint">joint</option><option value="geometry">geometry</option></select>;
           between footfalls the snap fades from one to the next. The lift does not apply.</p>
       </div>
-      <div class="group">
+      <div class="group" id="g-skip" hidden>
         <p class="sentence">Skip to
           <select id="s-part" class="word"><option value="either">either foot</option><option value="left">the left foot</option><option value="right">the right foot</option><option value="all">the whole avatar</option></select>
           at its <select id="s-extreme" class="word"><option value="lowest">lowest</option><option value="highest">highest</option></select> point,
@@ -166,7 +169,8 @@
         <div id="curves" hidden title="the selected limb over the clip: tilt red, yaw green, roll blue (or its position); dots are its keys, faint lines the original">
           <canvas id="curve-cv"></canvas><div id="curve-head"></div><span id="curve-legend"></span>
         </div>
-        <div id="track" title="drag the brackets to set the part that plays and is saved; drag anywhere else to move the playhead">
+        <div id="lane"><canvas id="keylane" title="the selected joint's keys: drag one to move it in time; click elsewhere to go there"></canvas><div id="lane-head"></div></div>
+        <div id="track" title="drag the brackets to set the part that plays and is saved; drag anywhere else to move the playhead (the joint's keys are in the lane above)">
           <canvas id="ticks"></canvas>
           <div class="cut" id="cut-l"></div><div class="cut" id="cut-r"></div><div id="span"></div>
           <div class="bracket in" id="h-in" tabindex="0" role="slider" aria-label="start of the part that plays and is saved" title="start: snaps to keyframes, hold Alt for any time"></div>
@@ -189,6 +193,6 @@
 <div id="status"></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="app.js?v=122556f0ab"></script>
+<script src="app.js?v=c48cc75e66"></script>
 </body>
 </html>
