@@ -1234,14 +1234,14 @@
   }
   // tools: the floor and skip bars open from buttons in the top-left corner (remembered in this browser)
   function syncTools() {
-    for (const [btn, grp] of [['t-floor', 'g-floor'], ['t-skip', 'g-skip'], ['t-seam', 'seam-panel']]) $(grp).hidden = $(btn).getAttribute('aria-pressed') !== 'true';
+    for (const [btn, grp] of [['t-floor', 'g-floor'], ['t-skip', 'g-skip'], ['t-seam', 'seam-panel'], ['t-act', 'g-act']]) $(grp).hidden = $(btn).getAttribute('aria-pressed') !== 'true';
     if ($('seam-panel').hidden) stopSeamModes(); else renderSeamPanel();
     syncFloor();
     placeWindows();
   }
   // the floor and skip windows stack under their buttons; the limb panel opens beside them (or below, if there is no room);
   // a window that was dragged stays where it was put
-  let winOrder = ['g-skip', 'g-floor', 'seam-panel'];   // top to bottom: the one opened last goes on top
+  let winOrder = ['g-skip', 'g-floor', 'seam-panel', 'g-act'];   // top to bottom: the one opened last goes on top
   function placeWindows() {
     const tl = $('tools'); let y = tl.hidden ? 46 : tl.offsetTop + tl.offsetHeight + 6, right = 0;
     for (const w of winOrder.map(id => $(id))) {
@@ -1254,7 +1254,7 @@
     else if (right + 8 + lp.offsetWidth <= st.width - 14) { lp.style.left = (right + 8) + 'px'; lp.style.top = (tl.hidden ? 46 : tl.offsetTop + tl.offsetHeight + 6) + 'px'; }
     else { lp.style.left = '14px'; lp.style.top = y + 'px'; }
   }
-  for (const id of ['g-floor', 'g-skip', 'seam-panel', 'limb-panel', 'tools']) new ResizeObserver(() => placeWindows()).observe($(id));
+  for (const id of ['g-floor', 'g-skip', 'seam-panel', 'g-act', 'limb-panel', 'tools']) new ResizeObserver(() => placeWindows()).observe($(id));
   document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => $(b.dataset.close).click()));
   document.querySelectorAll('.fp-head[data-drag]').forEach(h => {
     const w = $(h.dataset.drag); let d = null;
@@ -1263,11 +1263,11 @@
       w.style.left = Math.min(Math.max(0, e.clientX - d.x), st.width - w.offsetWidth) + 'px'; w.style.top = Math.min(Math.max(0, e.clientY - d.y), st.height - 60) + 'px'; });
     h.addEventListener('pointerup', () => { d = null; });
   });
-  for (const [btn, key] of [['t-floor', 'limbo-tool-floor'], ['t-skip', 'limbo-tool-skip'], ['t-seam', 'limbo-tool-seam']]) {
+  for (const [btn, key] of [['t-floor', 'limbo-tool-floor'], ['t-skip', 'limbo-tool-skip'], ['t-seam', 'limbo-tool-seam'], ['t-act', 'limbo-tool-act']]) {
     try { if (localStorage.getItem(key) === '1') $(btn).setAttribute('aria-pressed', 'true'); } catch (e) { /* no storage: start closed */ }
     $(btn).addEventListener('click', () => {
       const on = $(btn).getAttribute('aria-pressed') !== 'true'; $(btn).setAttribute('aria-pressed', String(on));
-      if (on) { const id = { 't-floor': 'g-floor', 't-skip': 'g-skip', 't-seam': 'seam-panel' }[btn]; winOrder = [id, ...winOrder.filter(x => x !== id)]; }
+      if (on) { const id = { 't-floor': 'g-floor', 't-skip': 'g-skip', 't-seam': 'seam-panel', 't-act': 'g-act' }[btn]; winOrder = [id, ...winOrder.filter(x => x !== id)]; }
       try { localStorage.setItem(key, on ? '1' : '0'); } catch (e) { /* not remembered */ }
       syncTools();
     });
@@ -1878,7 +1878,7 @@
       x.onclick = () => { V.P.spins.splice(i, 1); afterSpins(); }; row.append(x); el.append(row);
     });
   }
-  function afterSpins() { renderSpins(); resetWorst(); if (plantOn()) computePlant(); scheduleVerdict(); scheduleLevel(); }
+  function afterSpins() { $('t-act').classList.toggle('changing', V.P.spins.length > 0); $('t-act').textContent = V.P.spins.length ? 'Actions (turn)' : 'Actions'; renderSpins(); resetWorst(); if (plantOn()) computePlant(); scheduleVerdict(); scheduleLevel(); }
   $('spin-add').addEventListener('click', () => {
     const deg = num('spin-deg', 360); if (!deg) return;
     const whole = $('spin-span').value === 'all', a = whole ? 0 : R.a, b = whole ? V.duration : rangeEnd();
@@ -2013,7 +2013,7 @@
     S.shownSource = S.source ? S.source.id : null;
     if (!sameClip) {
       setTimeout(() => V.setView('reset'), 0);
-      V.P.limbAdj = {}; V.P.spins = []; renderSpins(); $('fitwalk-note').textContent = ''; V.P.bridge = null; stopSeamModes(); selectLimb(null); setOriginal(null);
+      V.P.limbAdj = {}; V.P.spins = []; renderSpins(); $('t-act').classList.remove('changing'); $('t-act').textContent = 'Actions'; $('fitwalk-note').textContent = ''; V.P.bridge = null; stopSeamModes(); selectLimb(null); setOriginal(null);
       t = 0; resetRange();
     } else if (fromBake) {
       const sel = V.P.selected; V.P.bridge = null; t = 0; resetRange(); selectLimb(sel && V.limbs.includes(sel) ? sel : null);

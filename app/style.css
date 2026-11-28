@@ -336,18 +336,10 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 #scrubtip { position: fixed; z-index: 20; pointer-events: none; text-align: center; font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 600;
   padding: 4px 0; border-radius: 6px; background: rgba(12,15,22,.92); color: var(--fg); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.35); white-space: nowrap; }
 #scrubtip[hidden] { display: none; }
-/* Actions in the sidebar */
-#actions summary { cursor: pointer; font-weight: 600; font-size: 13px; }
-#actions .act { font-size: 12px; color: var(--muted); margin: 8px 0; line-height: 2; }
-#actions .act input.num { width: 5em; padding: 1px 5px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); color: var(--fg); text-align: right; }
-#actions .act select { padding: 1px 4px; font-size: 12px; }
-#spin-list .hint { font-size: 12px; }
 #here-line.off { opacity: .45; }   /* not used while snapping */
 #snap-line label { font-weight: 600; color: var(--fg); }
 #here-hint { display: inline-block; min-width: 29ch; font-variant-numeric: tabular-nums; }   /* a fixed slot: the window does not hop as the numbers change */
-/* Actions: a button-like opener, not a faint line */
-#actions > summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel-2); color: var(--fg); }
-#actions > summary::-webkit-details-marker { display: none; }
-#actions > summary::after { content: "▾"; font-size: 11px; color: var(--muted); }
-#actions[open] > summary { border-color: var(--aw); color: var(--aw); }
-#actions[open] > summary::after { content: "▴"; }
+/* the Actions window */
+#g-act { width: min(560px, calc(100% - 28px)); }
+#g-act .act-list { margin: 0 10px; font-size: 12px; }
+#g-act #spin-deg { width: 4.5em; }
