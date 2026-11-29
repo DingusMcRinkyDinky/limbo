@@ -31,11 +31,28 @@ def _chromium() -> str | None:
     return found[-1] if found else None
 
 
+def _build_once():
+    """Build the app (stamps, bundle) once per test run: with pytest-xdist every worker starts its own session, and
+    eight builds writing the same files at once can fail. The first worker builds under a lock; the rest see that
+    this run (PYTEST_XDIST_TESTRUNUID) already has its build."""
+    import fcntl
+    run = os.environ.get("PYTEST_XDIST_TESTRUNUID")
+    cache = ROOT / ".pytest_cache"; cache.mkdir(exist_ok=True)
+    mark = cache / "built-for-run"
+    with open(cache / "build.lock", "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if run and mark.exists() and mark.read_text() == run:
+            return
+        subprocess.run([sys.executable, str(ROOT / "tools" / "build_app.py")], check=True, capture_output=True)
+        if run:
+            mark.write_text(run)
+
+
 @pytest.fixture(scope="session")
 def server():
     if sync_playwright is None or _chromium() is None:
         pytest.skip("Playwright or its Chromium is not installed")
-    subprocess.run([sys.executable, str(ROOT / "tools" / "build_app.py")], check=True, capture_output=True)
+    _build_once()
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
     limbo = str(Path(sys.executable).with_name("limbo"))

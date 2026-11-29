@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const { $ } = limbo.Core;
-  const { Formula } = limbo;   // the other parts this one uses
+  const { Formula, Gizmos, Skeleton } = limbo;   // the other parts this one uses
 
   const V = (() => {
     const view = $('view');
@@ -124,7 +124,7 @@
     const rowMajorToMatrix4 = (m) => new THREE.Matrix4().set(m[0], m[4], m[8], m[12], m[1], m[5], m[9], m[13], m[2], m[6], m[10], m[14], m[3], m[7], m[11], m[15]);
 
     // figures
-    let D = null, srcRoot = null, awRoot = null, slNodes = {}, awNodes = {}, seqByClassic = {}, meanQ = {}, meanP = {}, axisR = {}, axisP = {}, jointMarks = [], boneLines = null, jointParent = {}, skelRoot = null, ringGroup = null, mirrorRings = null, skelGap = 0.8, pelvisMeanY = 0, srcPelvisMeanZ = 0, hasAvatar = false, duration = 1, texMats = [];
+    let D = null, srcRoot = null, awRoot = null, slNodes = {}, awNodes = {}, seqByClassic = {}, meanQ = {}, meanP = {}, axisR = {}, axisP = {}, pelvisMeanY = 0, srcPelvisMeanZ = 0, hasAvatar = false, duration = 1, texMats = [];
     // the avatar's own images: fetched by name through textureUrl (set by the page), loaded once per name
     let texObjs = {};
     function loadTex(name) {
@@ -147,8 +147,6 @@
       }
     }
     const jointGeom = new THREE.SphereGeometry(0.018, 10, 8);
-    const jointDotGeom = new THREE.SphereGeometry(1, 12, 9);
-    const jointMat = new THREE.MeshBasicMaterial({ color: 0xf2b134, depthTest: false, transparent: true, opacity: .95 });
     function sceneUpdateWorld() { scene.updateMatrixWorld(true); }
     // checker: a pattern from each vertex's own (bind) position, so it sticks to the part and slides when it turns
     const checkerU = { uChecker: { value: 0 }, uCheckK: { value: 100 } };
@@ -311,13 +309,13 @@
     const slMat = new THREE.MeshStandardMaterial({ color: 0x3fb8af, emissive: 0x0f3b38 }), slLine = new THREE.LineBasicMaterial({ color: 0x3fb8af });
     const awMat = new THREE.MeshStandardMaterial({ color: 0xf2b134, emissive: 0x4a3410 }), awLine = new THREE.LineBasicMaterial({ color: 0xf2b134 });
     const P = { motions: [], preview: null, axisPickOf: null, jointClick: true, pickCursor: null, focusOf: null, hideMotions: false, bob: 1, lift: 0, floorOff: 0, hideFloor: false, hideBridge: false, srcBob: 1, heightScale: 1, plantCurve: null, PLANT_N: 70, turn: false, lock: false, limbAdj: {}, selected: null, jointsOnly: false, bridge: null };
+    const skel = Skeleton.make(scene, { camera, canvas: renderer.domElement, pxWorld: (p) => pxWorld(p), P, moves: (c) => moves(c) });   // the joint dots and bones (skeleton.js)
     function dispose(root) { if (!root) return; root.traverse(o => { if (o.geometry && o.geometry !== jointGeom) o.geometry.dispose(); }); scene.remove(root); }
 
     function load(data) {
       texMats = []; restAv = null; boneCache = {};
       D = data; dispose(srcRoot); dispose(awRoot); slNodes = {}; awNodes = {}; P.plantCurve = null;
-      if (boneLines) { scene.remove(boneLines); boneLines.geometry.dispose(); boneLines = null; }
-      if (skelRoot) { scene.remove(skelRoot); skelRoot = null; }
+      skel.clear();
       duration = Math.max(D.source.duration || 0, D.seq.duration_ms / 1000, 0.001);
       srcRoot = new THREE.Group(); scene.add(srcRoot);
       for (const b of D.skeleton) {
@@ -396,32 +394,13 @@
       awRoot.add(Object.assign(new THREE.AxesHelper(0.3), { userData: { isAxes: true } }));
       checkerU.uCheckK.value = 40 / Math.max(0.005, ((D.avatar && D.avatar.height_m) || 1.76) / 10);
       // joint dots (clickable) and the lines between them; drawn on top of the surface
-      jointMarks = []; jointParent = {};
       sceneUpdateWorld();
-      const hgt = (D.avatar && D.avatar.height_m) || 1.76, rWorld = Math.max(0.008, hgt * 0.0145);
-      skelRoot = new THREE.Group(); skelRoot.userData.noMeasure = true; scene.add(skelRoot);
+      const hgt = (D.avatar && D.avatar.height_m) || 1.76;
       { const box = new THREE.Box3().setFromObject(awRoot), wdt = box.max.x - box.min.x, dep = box.max.z - box.min.z, hgt2 = box.max.y - box.min.y;
         P.skelAuto = { place: wdt > 0.7 * hgt2 ? 'behind' : 'beside',   // a wide T-pose: behind it
                        beside: Math.max(0.6, wdt + 0.35), behind: Math.max(0.6, dep + 0.6) };
         P.skelDistManual = null; }
-      for (const [classic, g] of Object.entries(awNodes)) {
-        const jg = new THREE.Group(); skelRoot.add(jg);
-        const m = new THREE.Mesh(jointDotGeom, jointMat.clone()); m.scale.setScalar(rWorld); m.renderOrder = 10;
-        m.userData = { isJoint: true, classic, noMeasure: true, rMax: rWorld, parentScale: 1, node: g, group: jg }; jg.add(m); jointMarks.push(m);
-        const ax = new THREE.AxesHelper(1); ax.material.depthTest = false; ax.material.transparent = true; ax.material.opacity = 0.85; ax.renderOrder = 10; ax.userData.jointAxes = true; jg.add(ax); m.userData.axes = ax;
-        let p = g.parent; while (p && p !== awRoot && !Object.values(awNodes).includes(p)) p = p.parent;
-        jointParent[classic] = (p && p !== awRoot) ? Object.keys(awNodes).find(k => awNodes[k] === p) : null;
-      }
-      ringGroup = new THREE.Group();
-      for (const [col, rot] of [[0xef6b6b, [0, Math.PI / 2, 0]], [0x6fcf73, [Math.PI / 2, 0, 0]], [0x6aa8ff, [0, 0, 0]]]) {
-        const pts = []; for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a), Math.sin(a), 0)); }
-        const ring = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: col, depthTest: false, transparent: true, opacity: .9 }));
-        ring.rotation.set(...rot); ring.renderOrder = 11; ringGroup.add(ring);   // red: about x (tilt), green: about y (yaw), blue: about z (roll)
-      }
-      ringGroup.visible = false; skelRoot.add(ringGroup);
-      mirrorRings = ringGroup.clone(); mirrorRings.children.forEach(r => { r.material = r.material.clone(); r.material.opacity = 0.4; }); skelRoot.add(mirrorRings);
-      boneLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xf2b134, depthTest: false, transparent: true, opacity: .9 }));
-      boneLines.renderOrder = 9; boneLines.userData.noMeasure = true; boneLines.frustumCulled = false; scene.add(boneLines);
+      skel.build(awNodes, awRoot, hgt);
       seqMeans();
       // mark the two foot subtrees so the floor can be measured against the standing foot
       for (const [limb, side] of [['lfankle', 'L'], ['rtankle', 'R']]) { const g = awNodes[limb]; if (g) g.traverse(o => { o.userData.foot = side; }); }
@@ -483,26 +462,7 @@
     }
     const skelOffsetVec = () => { const [pl, d] = skelPlacement(); return pl === 'beside' ? new THREE.Vector3(d, 0, 0) : (pl === 'behind' ? new THREE.Vector3(0, 0, -d) : new THREE.Vector3()); };
     const skelOffset = () => skelOffsetVec().x;
-    function drawJoints() {
-      const show = P.showJoints || P.jointsOnly; if (!boneLines || !skelRoot) return;
-      const fo = P.focusOf && P.focusOf(), focus = fo ? fo.joint : P.selected;   // the joint the selected tool is on, white (Adjust a limb's, with its rings, unless another tool says)
-      boneLines.visible = show; skelRoot.visible = show;
-      for (const m of jointMarks) { const c = m.userData.classic, still = !moves(c);
-        m.material.color.setHex(c === focus ? 0xffffff : (still ? 0x6b7385 : (P.limbAdj[c] ? 0x7fd4ff : 0xf2b134))); m.material.opacity = still && c !== focus ? 0.6 : 0.95; }
-      if (!show) return;
-      awRoot.updateMatrixWorld(true);
-      const off = skelOffsetVec(), wp = new THREE.Vector3(), wq = new THREE.Quaternion();
-      for (const m of jointMarks) { const n = m.userData.node, jg = m.userData.group; n.getWorldPosition(wp); n.getWorldQuaternion(wq); jg.position.copy(wp).add(off); jg.quaternion.copy(wq); }
-      const sel = !fo && jointMarks.find(m => m.userData.classic === P.selected);
-      ringGroup.visible = !!sel; if (sel) { ringGroup.position.copy(sel.userData.group.position); ringGroup.quaternion.copy(sel.userData.group.quaternion); }
-      const mc = !fo && P.selected && P.mirrorShown ?   // its mirror's rings: like its own, only while Adjust a limb is the tool
-         (P.selected.startsWith('lf') ? 'rt' + P.selected.slice(2) : (P.selected.startsWith('rt') ? 'lf' + P.selected.slice(2) : null)) : null;
-      const ms = mc && jointMarks.find(m => m.userData.classic === mc);
-      mirrorRings.visible = !!ms; if (ms) { mirrorRings.position.copy(ms.userData.group.position); mirrorRings.quaternion.copy(ms.userData.group.quaternion); mirrorRings.scale.copy(ringGroup.scale); }
-      const pts = [], a = new THREE.Vector3(), b = new THREE.Vector3();
-      for (const [c, pc] of Object.entries(jointParent)) { if (!pc) continue; awNodes[c].getWorldPosition(a).add(off); awNodes[pc].getWorldPosition(b).add(off); pts.push(a.x, a.y, a.z, b.x, b.y, b.z); }
-      boneLines.geometry.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-    }
+    function drawJoints() { if (awRoot) skel.draw(skelOffsetVec(), awRoot); }
     function syncSkelDist() {
       const [pl, d] = skelPlacement(), on = pl === 'on' || !P.showJoints;
       $('skeldist-label').hidden = on; if (on) return;
@@ -516,34 +476,9 @@
     function centerX() { const [l, r] = figuresX(); return (l + r) / 2; }
     // world size of one screen pixel at a point (perspective camera)
     const pxWorld = (p) => 2 * camera.position.distanceTo(p) * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, renderer.domElement.clientHeight);
-    const DOT_PX = 8;   // full size at the normal viewing distance (about 16 px across); zooming in they stop growing at that
-    function sizeJointDots() {
-      const v = new THREE.Vector3();
-      for (const m of jointMarks) { m.getWorldPosition(v); const r = Math.min(m.userData.rMax, DOT_PX * pxWorld(v)); m.userData.r = r; m.scale.setScalar(r); m.userData.axes.scale.setScalar(r * 3.2); m.userData.axes.visible = P.showAxes !== false;
-        if (m.userData.classic === P.selected) ringGroup.scale.setScalar(r * 4.5); }
-    }
-    function pickGizmo(clientX, clientY) {   // 'left' / 'up' / 'fwd' label under the pointer, or null
-      const g = gizmo.rect; if (!g) return null; const r = renderer.domElement.getBoundingClientRect();
-      const lx = clientX - r.left - g.x, ly = clientY - r.top - g.top; if (lx < 0 || ly < 0 || lx > g.S || ly > g.S) return null;
-      let best = null, bd = 40;
-      for (const e of gizmo.ends) { const v = e.pos.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), P.turn ? Math.PI : 0).project(gizmo.cam), px = (v.x + 1) / 2 * g.S, py = (1 - v.y) / 2 * g.S, d = Math.hypot(px - lx, py - ly); if (d < bd) { bd = d; best = e.txt; } }
-      return best || (Math.hypot(lx - g.S / 2, ly - g.S / 2) < 24 ? 'inside' : null);   // elsewhere in its square: the view's own click
-    }
-    function jointScreen(c) {   // where a joint's dot is on the screen (page pixels), or null
-      const m = jointMarks.find(x => x.userData.classic === c); if (!m) return null;
-      const rect = renderer.domElement.getBoundingClientRect(), v = m.getWorldPosition(new THREE.Vector3()).project(camera);
-      return [rect.left + (v.x + 1) / 2 * rect.width, rect.top + (1 - v.y) / 2 * rect.height];
-    }
-    function pickJoint(clientX, clientY) {   // the joint dot under the pointer: anywhere on the dot plus a small margin; nearest centre wins
-      if (!(P.showJoints || P.jointsOnly) || !jointMarks.length) return null;
-      const rect = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(); let best = null, bd = Infinity;
-      for (const m of jointMarks) {
-        m.getWorldPosition(v); const rpx = (m.userData.r || m.userData.rMax) / pxWorld(v); v.project(camera); if (v.z > 1) continue;
-        const x = rect.left + (v.x + 1) / 2 * rect.width, y = rect.top + (1 - v.y) / 2 * rect.height, d = Math.hypot(x - clientX, y - clientY);
-        if (d <= Math.max(rpx + 4, 8) && d < bd) { bd = d; best = m.userData.classic; }
-      }
-      return best;
-    }
+    const sizeJointDots = () => skel.size();
+    const pickGizmo = (x, y) => gizmo.pick(x, y, renderer.domElement, P.turn);
+    const jointScreen = (c) => skel.screen(c), pickJoint = (x, y) => skel.pick(x, y);
     const _v = new THREE.Vector3();
     function lowestPoint(root) {   // lowest world y of the measured geometry under root, at its current pose
       let low = Infinity; root.updateMatrixWorld(true);
@@ -620,35 +555,18 @@
       const n = awNodes[c]; if (!n) return NaN; awRoot.updateMatrixWorld(true); return _jh.setFromMatrixPosition(n.matrixWorld).y;
     }
     const srcLowest = () => lowestOf(srcRoot);
-    // the direction gizmo in the top-right corner, as in CAD programs: red left (+x), green up (+y), blue forward (+z)
-    const gizmo = (() => {
-      const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1.7, 1.7, 1.7, -1.7, 0.1, 10);
-      const label = (txt, col) => { const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
-        g.font = '700 46px sans-serif'; g.fillStyle = col; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 64, 34);
-        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false })); sp.scale.set(0.95, 0.48, 1); return sp; };
-      const ends = [], axes = new THREE.Group(); sc.add(axes);   // axes: turned with the avatar ('turn 180°')
-      sc.add(new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 12), new THREE.MeshBasicMaterial({ color: 0xd8dde6 })));
-      for (const [dir, col, hex, txt] of [[[1, 0, 0], '#ef6b6b', 0xef6b6b, 'left'], [[0, 1, 0], '#6fcf73', 0x6fcf73, 'up'], [[0, 0, 1], '#6aa8ff', 0x6aa8ff, 'fwd']]) {
-        const v = new THREE.Vector3(...dir), mat = new THREE.MeshBasicMaterial({ color: hex });
-        const arm = new THREE.Group(); arm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v);   // solid shaft and arrow head along the axis
-        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.72, 12), mat); shaft.position.y = 0.36;
-        const head = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.3, 16), mat); head.position.y = 0.87;
-        arm.add(shaft, head); axes.add(arm);
-        const l = label(txt, col); l.position.copy(v.clone().multiplyScalar(1.3)); axes.add(l); ends.push({ txt, pos: l.position.clone() });
-      }
-      return { sc, cam, ends, axes, rect: null };
-    })();
+    const gizmo = Gizmos.corner();   // the direction gizmo in the top-right corner (gizmos.js)
     // ---- the axis picker for Motion: round the joint, a ring per axis it can turn about (red left, green up, blue
     // forward, in the frame it turns in), a white ring facing you (about the direction you look along) and its bone (a
     // twist); P.axisPickOf() (Motion's) says { joint, axis } while its pick button waits, a click picks ('limbo-axis') ----
-    const v3 = () => new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
+    const v3 = () => new THREE.Vector3();
     let boneCache = {};
     function frameOf(node) { return hasAvatar && node.userData.hasFrame ? node.userData.frameQ : null; }
     function boneOf(classic) {   // the joint's longest bone to a child: [child node, its direction in the joint's own frame]
       const node = awNodes[classic]; if (!node) return null;
       if (classic in boneCache) return boneCache[classic];
       awRoot.updateMatrixWorld(true); let best = null, bl = 0;
-      for (const [c, pc] of Object.entries(jointParent)) {
+      for (const [c, pc] of Object.entries(skel.parentOf)) {
         if (pc !== classic) continue; const d = node.worldToLocal(awNodes[c].getWorldPosition(v3())), l = d.length();
         if (l > bl) { bl = l; best = [awNodes[c], d.normalize()]; }
       }
@@ -674,69 +592,23 @@
       const node = awNodes[classic]; if (!node) return null; awRoot.updateMatrixWorld(true);
       const d = camera.position.clone().sub(node.getWorldPosition(v3())).normalize(); return [d.x, d.y, d.z];
     }
-    const axisGizmo = (() => {
-      const g = new THREE.Group(); g.visible = false; scene.add(g);
-      const thin = new THREE.TorusGeometry(1, 0.02, 6, 72), thick = new THREE.TorusGeometry(1, 0.05, 8, 72);
-      const ring = (col) => { const m = new THREE.Mesh(thin, new THREE.MeshBasicMaterial({ color: col, depthTest: false, transparent: true, opacity: 0.5 })); m.renderOrder = 12; g.add(m); return m; };
-      const rings = { left: ring(0xef6b6b), up: ring(0x6fcf73), fwd: ring(0x6aa8ff), view: ring(0xe8ecf1) };
-      const bone = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 10), new THREE.MeshBasicMaterial({ color: 0x7fd4ff, depthTest: false, transparent: true, opacity: 0.5 })); bone.renderOrder = 12; g.add(bone);   // light blue: not the skeleton's amber
-      return { g, rings, bone, thin, thick, hover: null, R: 0, at: null, boneEnd: null };
-    })();
-    const RING_PX = 55;
-    function placeAxisGizmo() {
-      const ap = P.axisPickOf && P.axisPickOf(), node = ap && awNodes[ap.joint], G = axisGizmo; G.ap = ap;
-      G.g.visible = !!node; G.at = null; if (!node) return;
-      awRoot.updateMatrixWorld(true);
-      const wp = node.getWorldPosition(v3()), R = RING_PX * pxWorld(wp); G.R = R; G.at = wp;
-      G.g.position.copy(wp);
-      const look = (k) => (k === ap.axis ? 1 : (k === G.hover ? 0.95 : 0.45)), geo = (k) => (k === ap.axis || k === G.hover ? G.thick : G.thin);
-      for (const k of ['left', 'up', 'fwd']) {
-        const m = G.rings[k]; m.quaternion.setFromUnitVectors(Z, axisWorld(ap.joint, AXIS[k])); m.scale.setScalar(R);
-        m.material.opacity = look(k); m.geometry = geo(k);
-      }
-      const vr = G.rings.view; vr.quaternion.copy(camera.quaternion); vr.scale.setScalar(R * 1.25); vr.material.opacity = look('view'); vr.geometry = geo('view');
-      const b = boneOf(ap.joint); G.bone.visible = !!b; G.boneEnd = null;
-      if (b) {
-        const end = b[0].getWorldPosition(v3()), dir = end.clone().sub(wp), len = Math.min(dir.length(), R * 1.6); dir.normalize();
-        G.boneEnd = wp.clone().addScaledVector(dir, len);
-        G.bone.position.copy(wp).addScaledVector(dir, len / 2); G.bone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
-        const w = (ap.axis === 'bone' || G.hover === 'bone' ? 3 : 1.6) * pxWorld(wp); G.bone.scale.set(w, len, w); G.bone.material.opacity = look('bone');
-      }
-    }
-    function pickAxis(clientX, clientY) {   // the ring or bone under the pointer: 'left' / 'up' / 'fwd' / 'view' / 'bone', or null
-      const G = axisGizmo, ap = G.ap; if (!G.g.visible || !G.at || !ap) return null;
-      const rect = renderer.domElement.getBoundingClientRect();
-      const scr = (p) => { const v = p.clone().project(camera); return [rect.left + (v.x + 1) / 2 * rect.width, rect.top + (1 - v.y) / 2 * rect.height]; };
-      const seg = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((clientX - a[0]) * dx + (clientY - a[1]) * dy) / L)); return Math.hypot(clientX - a[0] - t * dx, clientY - a[1] - t * dy); };
-      let best = null, bd = 7;
-      for (const k of ['left', 'up', 'fwd']) {
-        const ax = axisWorld(ap.joint, AXIS[k]), u = new THREE.Vector3().crossVectors(ax, Math.abs(ax.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0)).normalize(), w = new THREE.Vector3().crossVectors(ax, u);
-        let prev = null;
-        for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2, p = scr(G.at.clone().addScaledVector(u, Math.cos(a) * G.R).addScaledVector(w, Math.sin(a) * G.R)); if (prev) { const d = seg(prev, p); if (d < bd) { bd = d; best = k; } } prev = p; }
-      }
-      const c = scr(G.at), dv = Math.abs(Math.hypot(clientX - c[0], clientY - c[1]) - RING_PX * 1.25); if (dv < bd) { bd = dv; best = 'view'; }
-      if (G.boneEnd) { const d = seg(c, scr(G.boneEnd)); if (d < bd && Math.hypot(clientX - c[0], clientY - c[1]) > 12) { bd = d; best = 'bone'; } }
-      return best;
-    }
+    const axisRings = Gizmos.axisRings(scene, {   // Motion's axis rings (gizmos.js): what they need from here
+      camera, canvas: renderer.domElement, pxWorld: (p) => pxWorld(p), nodeOf: (c) => awNodes[c],
+      axisWorld: (c, k) => axisWorld(c, AXIS[k]), boneOf: (c) => boneOf(c),
+    });
+    const pickAxis = (x, y) => axisRings.pick(x, y);
     renderer.domElement.addEventListener('pointermove', e => {
       if (drag && (e.buttons & 1)) return;
-      const k = pickAxis(e.clientX, e.clientY); axisGizmo.hover = k;
+      const k = pickAxis(e.clientX, e.clientY); axisRings.hover(k);
       const j = !k && (P.jointClick || P.pickCursor) ? pickJoint(e.clientX, e.clientY) : null;   // a joint the selected tool takes a click on
       renderer.domElement.style.cursor = k || j ? 'pointer' : (P.pickCursor || '');
-      renderer.domElement.title = k ? ({ left: 'around left (red)', up: 'around up (green)', fwd: 'around forward (blue)', view: 'around the direction you look along (white)', bone: 'around its bone: a twist' })[k] : (j || '');
+      renderer.domElement.title = k ? Gizmos.AXIS_TIP[k] : (j || '');
     });
     function render() {
       drawJoints(); if (P.showJoints || P.jointsOnly) { awRoot && awRoot.updateMatrixWorld(true); sizeJointDots(); }
-      if (awRoot) placeAxisGizmo();
+      if (awRoot) { awRoot.updateMatrixWorld(true); axisRings.place(P.axisPickOf && P.axisPickOf()); }
       renderer.render(scene, camera);
-      const W = renderer.domElement.clientWidth, H = renderer.domElement.clientHeight, S = 300;   // in the top-right corner
-      const x = Math.round(W - S / 2 - 14 - S / 2), y = H - S;   // (the square may overhang the edge; the arrows stay inside)
-      gizmo.rect = { x, top: H - y - S, S };
-      gizmo.axes.rotation.y = P.turn ? Math.PI : 0;
-      gizmo.cam.position.copy(camera.position).sub(orbit.target).normalize().multiplyScalar(4); gizmo.cam.up.copy(camera.up); gizmo.cam.lookAt(0, 0, 0);
-      renderer.autoClear = false; renderer.setScissorTest(true); renderer.setScissor(x, y, S, S); renderer.setViewport(x, y, S, S);
-      renderer.clearDepth(); renderer.render(gizmo.sc, gizmo.cam);
-      renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H); renderer.autoClear = true;
+      gizmo.draw(renderer, camera, orbit.target, P.turn);
     }
     function adjustedLimbs() {
       const hs = P.heightScale;

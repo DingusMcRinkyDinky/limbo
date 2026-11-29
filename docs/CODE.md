@@ -41,7 +41,9 @@ function and puts what it offers on the shared `limbo` object.
 | py.js | Python in the page (Pyodide) and the limbo package |
 | state.js | what is loaded (`S`) and the part that plays (`R`) |
 | formula.js | Motion's formula reader (pure: the joints a formula may name are given to it) |
-| viewer.js | the 3D view: avatar, skeleton, posing, corrections, Motion's maths, measuring, the axis rings |
+| gizmos.js | the view's gizmos: the direction gizmo in the corner and Motion's axis rings (drawing and picking; the viewer says where a joint's axes point) |
+| skeleton.js | the joint dots, bones and Adjust a limb's rings over the avatar, and which dot is under the pointer |
+| viewer.js | the 3D view: the figures, posing, corrections, Motion's maths, measuring, the camera |
 | playback.js | the playhead, speed, the frame loop |
 | timeline.js | track, range handles, key ticks, key lane, curves |
 | seam.js | Loop seam and bridges |

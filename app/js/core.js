@@ -1,7 +1,7 @@
 /* limbo: shared helpers: elements, status line, number formatting, browser storage. */
 (function () {
   'use strict';
-  const limbo = window.limbo = { Core: {}, Ask: {}, Splash: {}, Py: {}, State: {}, Formula: {}, Viewer: {}, Playback: {}, Timeline: {}, Seam: {}, Limbs: {}, Windows: {}, Feet: {}, Floor: {}, Picker: {}, Locate: {}, Settings: {}, Fitting: {}, Motions: {}, Clip: {}, Files: {}, Save: {}, Library: {}, Hist: {}, Tools: {}, Main: {} };   // one object per part, filled as each loads
+  const limbo = window.limbo = { Core: {}, Ask: {}, Splash: {}, Py: {}, State: {}, Formula: {}, Gizmos: {}, Skeleton: {}, Viewer: {}, Playback: {}, Timeline: {}, Seam: {}, Limbs: {}, Windows: {}, Feet: {}, Floor: {}, Picker: {}, Locate: {}, Settings: {}, Fitting: {}, Motions: {}, Clip: {}, Files: {}, Save: {}, Library: {}, Hist: {}, Tools: {}, Main: {} };   // one object per part, filled as each loads
 
   const $ = (id) => document.getElementById(id);
   const PYODIDE_URL = new URL('vendor/pyodide/', location.href).href;

@@ -205,24 +205,28 @@ def test_motion_axis_from_the_rings_bone_twist_and_view(app):
 
 def test_the_selected_tool_decides_what_a_joint_click_does(app):
     p = app.page; app.pause()
+    until = lambda cond: p.wait_for_function(cond, timeout=5000)   # waits for the result, not a fixed time (busy machines)
     def click_joint(c):
-        x, y = app.js(f"limboDebug.V.jointScreen('{c}')"); p.mouse.click(x, y); p.wait_for_timeout(300)
+        x, y = app.js(f"limboDebug.V.jointScreen('{c}')"); p.mouse.click(x, y)
     p.click("#t-mot"); click_joint("lfknee")
-    assert "Left knee" in p.inner_text("#optbar [data-m='m-joint']") and not p.is_visible("#limb-panel")
+    until("document.querySelector(\"#optbar [data-m='m-joint']\").textContent.includes('Left knee')")
+    assert not p.is_visible("#limb-panel")
     p.click("#t-skip"); click_joint("rtankle")
-    assert "Right ankle" in p.inner_text("#loc-target") and not p.is_visible("#limb-panel")
-    p.click("#t-floor"); click_joint("lfknee")
+    until("document.getElementById('loc-target').textContent.includes('Right ankle')")
+    assert not p.is_visible("#limb-panel")
+    p.click("#t-floor"); click_joint("lfknee"); p.wait_for_timeout(300)
     assert not p.is_visible("#limb-panel")   # a tool that has no use for joints leaves them alone
     p.click("#t-adj"); click_joint("lfknee")
-    assert p.is_visible("#limb-panel")
+    until("!document.getElementById('limb-panel').hidden")
     assert "active" in p.get_attribute("#limb-panel", "class")   # the selected tool's window is lit
     app.tool("mot"); assert "active" not in p.get_attribute("#limb-panel", "class")
     p.click("#limb-panel .fp-head span >> nth=0")   # a click inside a tool's window selects its tool
     assert p.get_attribute("#t-adj", "aria-pressed") == "true" and "active" in p.get_attribute("#limb-panel", "class")
     # its joint comes from the searchable list too, and the view follows; the mirror's rings go with the tool
-    p.click("#lp-name"); p.fill("#pick-search", "rtelbow"); p.keyboard.press("Enter"); p.wait_for_timeout(200)
-    assert app.js("limboDebug.V.P.selected") == "rtelbow" and "Right elbow" in p.inner_text("#lp-name")
-    app.tool("mot"); p.wait_for_timeout(300)
+    p.click("#lp-name"); p.fill("#pick-search", "rtelbow"); p.keyboard.press("Enter")
+    until("limboDebug.V.P.selected === 'rtelbow'")
+    assert "Right elbow" in p.inner_text("#lp-name")
+    app.tool("mot")
     assert app.js("limboDebug.V.P.focusOf()") is not None   # Adjust a limb's joint and its mirror are no longer marked
 
 

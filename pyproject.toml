@@ -10,6 +10,9 @@ requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = []
 
+[project.optional-dependencies]
+test = ["pytest", "pytest-xdist", "playwright"]   # the browser tests also need Chromium: python -m playwright install chromium
+
 [project.scripts]
 limbo = "limbo.cli:main"
 

@@ -5,6 +5,8 @@ splash.js
 py.js
 state.js
 formula.js
+gizmos.js
+skeleton.js
 viewer.js
 playback.js
 timeline.js
