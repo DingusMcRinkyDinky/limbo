@@ -190,6 +190,14 @@ def _handle(app, k, **info):   # one drag of a Motion handle, as the view sends 
            % (k, k, info.get("js", "{}")))
 
 
+@pytest.mark.parametrize("app", [(1920, 960)], indirect=True)   # a 1080p screen, less the browser's own bars
+def test_every_tools_bar_fits_one_line_on_a_1080p_screen(app):
+    p = app.page; app.pause()
+    for t in ["adj", "skip", "floor", "seam", "mot"]:
+        p.click(f"#t-{t}"); p.wait_for_timeout(200)
+        assert app.js("document.getElementById('optbar').offsetHeight") <= 46, t   # one line (44 px), side panel open
+
+
 def test_motion_handles_rings_aim_turns_and_twist(app):
     p = app.page; app.pause(); app.tool("mot")
     h = lambda c: app.js(f"limboDebug.V.jointHeight('{c}')")

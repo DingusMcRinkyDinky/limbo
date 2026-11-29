@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="30c4e72f5d">
+<meta name="limbo-build" content="42481798db">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=30c4e72f5d">
+<link rel="stylesheet" href="style.css?v=42481798db">
 </head>
 <body>
 <div id="app">
@@ -119,12 +119,11 @@
       <span class="sep"></span><button class="linkbtn" data-win="seam-panel">Bridge and more…</button><button class="linkbtn" data-m="sp-orig" data-m-text>show original</button>
     </div>
     <div class="ob" id="ob-mot" data-tool="mot" hidden>
-      <span>To</span> <button class="word-btn" type="button" data-m="m-joint" data-m-text aria-haspopup="dialog" aria-label="joint"></button><button class="pick-btn" type="button" data-m="m-jpick" aria-label="Pick the joint in the view"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></button><label data-m-hide="m-twinw"><input type="checkbox" data-m="m-twin-on"> and <span data-m="m-twin" data-m-text></span></label> <span>add</span> <select class="word" data-m="m-kind" aria-label="kind"></select>
-      <span class="trio" data-m-hide="m-rotf"><label class="ax-y">yaw <input class="num" type="number" step="1" data-m="m-yaw" aria-label="yaw"></label> <label class="ax-x">tilt <input class="num" type="number" step="1" data-m="m-tilt" aria-label="tilt"></label> <label class="ax-z">roll <input class="num" type="number" step="1" data-m="m-roll" aria-label="roll"></label>°</span>
-      <span class="trio" data-m-hide="m-posf"><label class="ax-x">left <input class="num" type="number" step="0.5" data-m="m-left" aria-label="left"></label> <label class="ax-y">up <input class="num" type="number" step="0.5" data-m="m-up" aria-label="up"></label> <label class="ax-z">fwd <input class="num" type="number" step="0.5" data-m="m-fwd" aria-label="forward"></label> cm</span>
-      <span>as</span> <button class="word-btn" type="button" data-m="m-shape" data-m-text aria-haspopup="dialog" aria-label="shape"></button>
-      <span>over</span> <select class="word" data-m="m-span" aria-label="over"></select> <button class="primary small" data-m="m-add" data-m-text>Add</button> <label title="show the motion as you change it, before adding it"><input type="checkbox" data-m="m-preview"> preview</label> <label title="the rings and the arrow on the joint in the view"><input type="checkbox" data-m="m-handles"> rings</label>
-      <span class="sep"></span><button class="linkbtn" data-win="g-mot">Formula and list…</button><button class="linkbtn" data-m="mo-orig" data-m-text>show original</button>
+      <span>To</span> <button class="word-btn" type="button" data-m="m-joint" data-m-text aria-haspopup="dialog" aria-label="joint"></button><button class="pick-btn" type="button" data-m="m-jpick" aria-label="Pick the joint in the view"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></button><span>add</span> <select class="word" data-m="m-kind" aria-label="kind"></select>
+      <span class="trio" data-m-hide="m-rotf"><label class="ax-y" title="yaw (green): turns about up"><input class="num" type="number" step="1" data-m="m-yaw" aria-label="yaw (green): turns about up"></label> <label class="ax-x" title="tilt (red): tips forward or back"><input class="num" type="number" step="1" data-m="m-tilt" aria-label="tilt (red): tips forward or back"></label> <label class="ax-z" title="roll (blue): leans to the side"><input class="num" type="number" step="1" data-m="m-roll" aria-label="roll (blue): leans to the side"></label>°</span>
+      <span class="trio" data-m-hide="m-posf"><label class="ax-x" title="left (red), cm"><input class="num" type="number" step="0.5" data-m="m-left" aria-label="left (red), cm"></label> <label class="ax-y" title="up (green), cm"><input class="num" type="number" step="0.5" data-m="m-up" aria-label="up (green), cm"></label> <label class="ax-z" title="forward (blue), cm"><input class="num" type="number" step="0.5" data-m="m-fwd" aria-label="forward (blue), cm"></label> cm</span>
+      <button class="primary small" data-m="m-add" data-m-text>Add</button> <label title="show the motion as you change it, before adding it"><input type="checkbox" data-m="m-preview"> preview</label> <label title="the rings and the arrow on the joint in the view"><input type="checkbox" data-m="m-handles"> rings</label>
+      <span class="ob-grp ob-end"><span class="sep"></span><button class="linkbtn" data-win="g-mot" title="the second joint, the shape, when it happens, the formula and the list of added motions">More options…</button><button class="linkbtn" data-m="mo-orig" data-m-text>show original</button></span>
     </div>
     <button id="h-undo" class="icon-btn" disabled aria-label="Undo (Ctrl+Z)" title="Undo (Ctrl+Z)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6 L5 10 L9 14"/><path d="M5 10 H14.5 A5 5 0 0 1 14.5 20 H11"/></svg></button><button id="h-redo" class="icon-btn" disabled aria-label="Redo (Ctrl+Shift+Z)" title="Redo (Ctrl+Shift+Z)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6 L19 10 L15 14"/><path d="M19 10 H9.5 A5 5 0 0 0 9.5 20 H13"/></svg></button><button id="t-set" class="icon-btn" data-win="g-set" aria-pressed="false" aria-label="Settings" title="Settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/><circle cx="8" cy="6" r="2.2" class="knob"/><circle cx="16" cy="12" r="2.2" class="knob"/><circle cx="10" cy="18" r="2.2" class="knob"/></svg></button>
   </header>
@@ -237,8 +236,8 @@
           <span class="m-lab">To</span>
           <div><button id="m-joint" class="word-btn" type="button" aria-haspopup="dialog" aria-expanded="false" title="the joint: search by name or tag, star the ones you use often; or click a joint in the view">Pelvis ▾</button>
             <button id="m-jpick" class="pick-btn" type="button" aria-pressed="false" aria-label="Pick the joint in the view" title="pick the joint: click one in the view (Escape stops)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></button>
-            <label id="m-twinw" title="the same motion on a second joint as well"><input type="checkbox" id="m-twin-on"> and</label> <button id="m-twin" class="word-btn" type="button" aria-haspopup="dialog" aria-expanded="false" title="the second joint: search by name or tag">pick a joint ▾</button>
-            <label id="m-mirrorw" title="left and right reversed on the second joint (for a left and right pair)"><input type="checkbox" id="m-mirror" checked> mirrored</label></div>
+            <label id="m-twinw" title="the same motion on a second joint as well"><input type="checkbox" id="m-twin-on"> and</label> <span id="m-twinp"><button id="m-twin" class="word-btn" type="button" aria-haspopup="dialog" aria-expanded="false" title="the second joint: search by name or tag">pick a joint ▾</button>
+            <label id="m-mirrorw" title="left and right reversed on the second joint (for a left and right pair)"><input type="checkbox" id="m-mirror" checked> mirrored</label></span></div>
           <span class="m-lab">add</span>
           <div><select id="m-kind" class="word"><option value="rot">a rotation</option><option value="pos">an offset</option></select>
             <span id="m-rotf" class="trio" title="the full amount, in the joint's own frame: yaw first, then tilt, then roll (as the curves read them back); past 360° it turns round more than once"><label class="ax-y" title="about up; + turns toward the avatar's left"><span class="scrub" data-scrub="m-yaw" data-step="0.5" data-default="0">yaw</span> <input id="m-yaw" class="word num" type="number" step="1" value="0">°</label>
@@ -250,10 +249,11 @@
           <span class="m-lab">shaped as</span>
           <div><button id="m-shape" class="word-btn" type="button" aria-haspopup="dialog" aria-expanded="false" title="the shape of the change over time: built in, or your own named formulas (search, and star your favourites)">a steady change ▾</button>
             over <select id="m-span" class="word"><option value="sel">the selected range</option><option value="all">the whole clip</option><option value="times">these times</option></select>
-            <span id="m-timesw" hidden>from <input id="m-from" class="word num" type="number" min="0" step="10" value="0"> to <input id="m-to" class="word num" type="number" min="0" step="10" value="1000"> ms</span>
-            and then <select id="m-after" class="word" title="after its range: goes back (the motion stops adding anything) or stays where it ended"><option value="back">goes back</option><option value="stay">stays</option></select></div>
+            <span id="m-timesw" hidden>from <input id="m-from" class="word num" type="number" min="0" step="10" value="0"> to <input id="m-to" class="word num" type="number" min="0" step="10" value="1000"> ms</span></div>
           <div class="m-pair" id="m-repw"><span class="m-lab"><span class="scrub" data-scrub="m-reps" data-step="0.05" data-default="1">repeated</span></span>
             <div><input id="m-reps" class="word num" type="number" min="0" step="0.5" value="1"> times</div></div>
+          <span class="m-lab">and then</span>
+          <div><select id="m-after" class="word" title="after its range: goes back (the motion stops adding anything) or stays where it ended"><option value="back">goes back</option><option value="stay">stays</option></select></div>
           <span class="m-lab"></span>
           <div class="m-act"><button id="m-add" class="small primary">Add</button><button id="m-cancel" class="linkbtn" hidden>cancel</button> <label class="m-preview" title="show the motion as you change it, before adding it"><input type="checkbox" id="m-preview"> preview</label>
             <label class="m-preview" title="the rings and the arrow on the joint in the view: drag them to change the amount"><input type="checkbox" id="m-handles" checked> rings and arrow</label>
@@ -319,34 +319,34 @@
 <div id="scrubtip" hidden></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="js/core.js?v=30c4e72f5d"></script>
-<script src="js/ask.js?v=30c4e72f5d"></script>
-<script src="js/picker.js?v=30c4e72f5d"></script>
-<script src="js/splash.js?v=30c4e72f5d"></script>
-<script src="js/py.js?v=30c4e72f5d"></script>
-<script src="js/state.js?v=30c4e72f5d"></script>
-<script src="js/formula.js?v=30c4e72f5d"></script>
-<script src="js/turns.js?v=30c4e72f5d"></script>
-<script src="js/gizmos.js?v=30c4e72f5d"></script>
-<script src="js/skeleton.js?v=30c4e72f5d"></script>
-<script src="js/viewer.js?v=30c4e72f5d"></script>
-<script src="js/playback.js?v=30c4e72f5d"></script>
-<script src="js/timeline.js?v=30c4e72f5d"></script>
-<script src="js/seam.js?v=30c4e72f5d"></script>
-<script src="js/limbs.js?v=30c4e72f5d"></script>
-<script src="js/windows.js?v=30c4e72f5d"></script>
-<script src="js/feet.js?v=30c4e72f5d"></script>
-<script src="js/floor.js?v=30c4e72f5d"></script>
-<script src="js/locate.js?v=30c4e72f5d"></script>
-<script src="js/settings.js?v=30c4e72f5d"></script>
-<script src="js/fitting.js?v=30c4e72f5d"></script>
-<script src="js/motions.js?v=30c4e72f5d"></script>
-<script src="js/clip.js?v=30c4e72f5d"></script>
-<script src="js/files.js?v=30c4e72f5d"></script>
-<script src="js/save.js?v=30c4e72f5d"></script>
-<script src="js/library.js?v=30c4e72f5d"></script>
-<script src="js/hist.js?v=30c4e72f5d"></script>
-<script src="js/tools.js?v=30c4e72f5d"></script>
-<script src="js/main.js?v=30c4e72f5d"></script>
+<script src="js/core.js?v=42481798db"></script>
+<script src="js/ask.js?v=42481798db"></script>
+<script src="js/picker.js?v=42481798db"></script>
+<script src="js/splash.js?v=42481798db"></script>
+<script src="js/py.js?v=42481798db"></script>
+<script src="js/state.js?v=42481798db"></script>
+<script src="js/formula.js?v=42481798db"></script>
+<script src="js/turns.js?v=42481798db"></script>
+<script src="js/gizmos.js?v=42481798db"></script>
+<script src="js/skeleton.js?v=42481798db"></script>
+<script src="js/viewer.js?v=42481798db"></script>
+<script src="js/playback.js?v=42481798db"></script>
+<script src="js/timeline.js?v=42481798db"></script>
+<script src="js/seam.js?v=42481798db"></script>
+<script src="js/limbs.js?v=42481798db"></script>
+<script src="js/windows.js?v=42481798db"></script>
+<script src="js/feet.js?v=42481798db"></script>
+<script src="js/floor.js?v=42481798db"></script>
+<script src="js/locate.js?v=42481798db"></script>
+<script src="js/settings.js?v=42481798db"></script>
+<script src="js/fitting.js?v=42481798db"></script>
+<script src="js/motions.js?v=42481798db"></script>
+<script src="js/clip.js?v=42481798db"></script>
+<script src="js/files.js?v=42481798db"></script>
+<script src="js/save.js?v=42481798db"></script>
+<script src="js/library.js?v=42481798db"></script>
+<script src="js/hist.js?v=42481798db"></script>
+<script src="js/tools.js?v=42481798db"></script>
+<script src="js/main.js?v=42481798db"></script>
 </body>
 </html>

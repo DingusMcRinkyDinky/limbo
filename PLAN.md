@@ -351,7 +351,11 @@ model, which makes it a good in-world calibration case for the floor reference
    (m_ versions) after the frame fix; more Actions (fits for idles, dances).
 7. Later, not soon: configurable keybindings and gestures (a shortcut per tool, for power users).
 11. Later: a turtle mode for building clips, as in the children's programming exercise: every move goes along the
-   way the joint points at that moment (only turn and forward/back commands), not along fixed directions.
+   way the joint points at that moment (only turn and forward/back commands), not along fixed directions; and
+   moves at a set speed, so the distance decides how long it takes.
+12. Undecided: grey out Motion's "and then" while "over the whole clip" is chosen (it has no effect then).
+13. Much later, a big one: walking made from motions, worked out for the avatar in question, with sliders for
+   the feel of the walk.
 10. Later: formula inputs. The user names one or more inputs of their own (a weight, a target time, …),
    each a field in the Motion window, and the formula uses them by name. Replaces the dropped idea of
    aiming a limb "at this moment" (it gave huge amounts near the range's start, and could not change

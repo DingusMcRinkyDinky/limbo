@@ -76,7 +76,12 @@ function and puts what it offers on the shared `limbo` object.
 Motion's window is the template for every tool window: a column of muted words on the left, the choices on the
 right, the sentence split into its logical parts, one to three a line (room beside a part for extras such as a pick
 button); the action row (Add, preview) under the sentence; a line before the formula and before any list. The CSS is
-`.m-form` (generalise it, rather than copying, when another window takes it up).
+`.m-form` (generalise it, rather than copying, when another window takes it up). A part's line never breaks
+depending on what is picked in it: what follows a choice that changes length gets its own line ("and then").
+
+The options bar stays on one line on a 1080p screen (1920 px wide, side panel open; a test checks every tool's): it holds what you use while working in the view (for Motion: the joint and its
+pick, rotation or offset, the three numbers, Add, preview, the rings); everything else is in the window, opened from
+"More options…". A choice that does not apply now (its tick box off) is greyed (`.dim`), not hidden.
 
 ## The viewer's settings (`V.P`)
 

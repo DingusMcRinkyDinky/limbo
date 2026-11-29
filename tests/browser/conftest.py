@@ -142,8 +142,9 @@ class App:
 
 
 @pytest.fixture
-def app(browser, server):
-    ctx = browser.new_context(viewport={"width": 1400, "height": 860}, accept_downloads=True)
+def app(browser, server, request):
+    size = getattr(request, "param", (1400, 860))   # parametrize indirectly for another window size
+    ctx = browser.new_context(viewport={"width": size[0], "height": size[1]}, accept_downloads=True)
     if LIB_DIR.is_dir():
         ctx.route(LIB_URL + "**", _serve_library)
     page = ctx.new_page()

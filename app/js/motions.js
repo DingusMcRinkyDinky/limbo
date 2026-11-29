@@ -49,9 +49,10 @@
   function renderTwin() {
     $('m-twin').textContent = twin ? (twinPicker.isFav(twin) ? '★ ' : '') + nameOf(twin) + ' ▾' : 'pick a joint ▾';
     if (!twin) $('m-twin-on').checked = false;
-    $('m-mirrorw').hidden = !twin;   // (the bar shows "and <twin>" only then too)
+    $('m-mirrorw').hidden = !twin;
+    $('m-twinp').classList.toggle('dim', !$('m-twin-on').checked);   // greyed while "and" is off: it does not apply
   }
-  $('m-twin-on').addEventListener('change', () => { if ($('m-twin-on').checked && !twin) { $('m-twin-on').checked = false; $('m-twin').click(); } updatePreview(); });
+  $('m-twin-on').addEventListener('change', () => { if ($('m-twin-on').checked && !twin) { $('m-twin-on').checked = false; $('m-twin').click(); } renderTwin(); updatePreview(); });
   $('m-mirror').addEventListener('change', updatePreview);
   function warnStill() {   // turning a joint with nothing on it shows nothing: say so (it is still allowed)
     if (V.D && kind() === 'rot' && !V.attached(joint)) status('Turning ' + nameOf(joint) + ' changes nothing you can see: nothing is attached to it.');
