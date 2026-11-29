@@ -67,3 +67,10 @@ function and puts what it offers on the shared `limbo` object.
 - `tools/check.sh`: all tests, the Python ones and the browser ones (headless Chromium).
 - `node tools/parts.js` (after `npm install` once): what each part uses from the others,
   and every place one changes another's variable. `--uses` lists the names.
+
+## Tool windows: the layout
+
+Motion's window is the template for every tool window: a column of muted words on the left, the choices on the
+right, the sentence split into its logical parts, one to three a line (room beside a part for extras such as a pick
+button); the action row (Add, preview) under the sentence; a line before the formula and before any list. The CSS is
+`.m-form` (generalise it, rather than copying, when another window takes it up).

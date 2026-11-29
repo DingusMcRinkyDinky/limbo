@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="58801ff64f">
+<meta name="limbo-build" content="10a4fc8d85">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=58801ff64f">
+<link rel="stylesheet" href="style.css?v=10a4fc8d85">
 </head>
 <body>
 <div id="app">
@@ -89,9 +89,9 @@
   <header id="optbar">
     <b id="ob-name"></b>
     <div class="ob" id="ob-adj" data-tool="adj">
-      <span class="hint" data-m-show="limb-panel">Click a joint to adjust it.</span>
+      <span class="hint" data-m-show="limb-panel">Click a joint to adjust it, or</span> <button class="word-btn" type="button" data-m="lp-name" data-m-text data-m-show="limb-panel" aria-haspopup="dialog" aria-label="joint"></button>
       <span class="ob-grp" data-m-hide="limb-panel">
-        <b class="ob-limb" data-m="lp-name"></b>
+        <button class="word-btn" type="button" data-m="lp-name" data-m-text aria-haspopup="dialog" aria-label="joint"></button>
         <label data-m-hide="lp-both-label"><input type="checkbox" data-m="lp-both"> also <span data-m="lp-mirror"></span></label>
         <span class="seg"><button data-m="lp-tab-global">Whole clip</button><button data-m="lp-tab-key">This key</button></span>
         <button class="linkbtn" data-m="lp-reset">reset</button><button class="linkbtn" data-m="lp-undo" data-m-hide="lp-undo">undo</button><button class="linkbtn" data-m="lp-orig" data-m-text>show original</button><button class="linkbtn" data-m="lp-close">close</button>
@@ -133,7 +133,7 @@
     <input id="turn" type="checkbox" hidden>
     <div id="limb-panel" class="floatpanel limbpanel" hidden>
       <div class="fp-head" id="lp-drag" title="drag to move"><span>Adjust a limb</span><span><button id="lp-orig" class="linkbtn" aria-pressed="false" title="show the clip without the limb adjustments, your own and the automatic foot fixes (saving always includes them) (O)">show original</button><button id="lp-close" class="linkbtn" title="close (the adjustments stay)">close</button></span></div>
-      <p class="lp-title"><b id="lp-name"></b><label class="lp-both" id="lp-both-label" title="apply the same changes to the other side, left and right reversed"><input type="checkbox" id="lp-both" checked> also <span id="lp-mirror"></span></label>
+      <p class="lp-title"><button id="lp-name" class="word-btn" type="button" aria-haspopup="dialog" aria-expanded="false" title="the joint: search by name or tag, star the ones you use often; or click a joint in the view">pick a joint ▾</button><label class="lp-both" id="lp-both-label" title="apply the same changes to the other side, left and right reversed"><input type="checkbox" id="lp-both" checked> also <span id="lp-mirror"></span></label>
         <button id="lp-reset" class="linkbtn" title="undo this limb's whole-clip changes (the keys keep their corrections)">reset</button><button id="lp-undo" class="linkbtn" hidden title="bring back what reset removed">undo</button><button id="lp-level" class="linkbtn" hidden title="turn the foot (tilt and roll only) so the sole is level, as when standing, at the current key (or moment); shown under This key">level the foot</button><span id="lp-levelnote" class="hint"></span>
         <span class="lp-tabs" role="tablist"><button id="lp-tab-global" role="tab" aria-selected="true" title="changes that apply to the whole clip">Whole clip</button><button id="lp-tab-key" role="tab" aria-selected="false" title="changes at one key (or one moment)">This key</button></span></p>
       <p id="lp-still" class="hint" hidden></p>
@@ -308,31 +308,31 @@
 <div id="scrubtip" hidden></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="js/core.js?v=58801ff64f"></script>
-<script src="js/ask.js?v=58801ff64f"></script>
-<script src="js/splash.js?v=58801ff64f"></script>
-<script src="js/py.js?v=58801ff64f"></script>
-<script src="js/state.js?v=58801ff64f"></script>
-<script src="js/viewer.js?v=58801ff64f"></script>
-<script src="js/playback.js?v=58801ff64f"></script>
-<script src="js/timeline.js?v=58801ff64f"></script>
-<script src="js/seam.js?v=58801ff64f"></script>
-<script src="js/limbs.js?v=58801ff64f"></script>
-<script src="js/windows.js?v=58801ff64f"></script>
-<script src="js/feet.js?v=58801ff64f"></script>
-<script src="js/floor.js?v=58801ff64f"></script>
-<script src="js/picker.js?v=58801ff64f"></script>
-<script src="js/locate.js?v=58801ff64f"></script>
-<script src="js/settings.js?v=58801ff64f"></script>
-<script src="js/fitting.js?v=58801ff64f"></script>
-<script src="js/motions.js?v=58801ff64f"></script>
-<script src="js/actions.js?v=58801ff64f"></script>
-<script src="js/clip.js?v=58801ff64f"></script>
-<script src="js/files.js?v=58801ff64f"></script>
-<script src="js/save.js?v=58801ff64f"></script>
-<script src="js/library.js?v=58801ff64f"></script>
-<script src="js/hist.js?v=58801ff64f"></script>
-<script src="js/tools.js?v=58801ff64f"></script>
-<script src="js/main.js?v=58801ff64f"></script>
+<script src="js/core.js?v=10a4fc8d85"></script>
+<script src="js/ask.js?v=10a4fc8d85"></script>
+<script src="js/picker.js?v=10a4fc8d85"></script>
+<script src="js/splash.js?v=10a4fc8d85"></script>
+<script src="js/py.js?v=10a4fc8d85"></script>
+<script src="js/state.js?v=10a4fc8d85"></script>
+<script src="js/viewer.js?v=10a4fc8d85"></script>
+<script src="js/playback.js?v=10a4fc8d85"></script>
+<script src="js/timeline.js?v=10a4fc8d85"></script>
+<script src="js/seam.js?v=10a4fc8d85"></script>
+<script src="js/limbs.js?v=10a4fc8d85"></script>
+<script src="js/windows.js?v=10a4fc8d85"></script>
+<script src="js/feet.js?v=10a4fc8d85"></script>
+<script src="js/floor.js?v=10a4fc8d85"></script>
+<script src="js/locate.js?v=10a4fc8d85"></script>
+<script src="js/settings.js?v=10a4fc8d85"></script>
+<script src="js/fitting.js?v=10a4fc8d85"></script>
+<script src="js/motions.js?v=10a4fc8d85"></script>
+<script src="js/actions.js?v=10a4fc8d85"></script>
+<script src="js/clip.js?v=10a4fc8d85"></script>
+<script src="js/files.js?v=10a4fc8d85"></script>
+<script src="js/save.js?v=10a4fc8d85"></script>
+<script src="js/library.js?v=10a4fc8d85"></script>
+<script src="js/hist.js?v=10a4fc8d85"></script>
+<script src="js/tools.js?v=10a4fc8d85"></script>
+<script src="js/main.js?v=10a4fc8d85"></script>
 </body>
 </html>

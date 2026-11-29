@@ -1,5 +1,6 @@
 core.js
 ask.js
+picker.js
 splash.js
 py.js
 state.js
@@ -11,7 +12,6 @@ limbs.js
 windows.js
 feet.js
 floor.js
-picker.js
 locate.js
 settings.js
 fitting.js

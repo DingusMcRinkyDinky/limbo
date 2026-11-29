@@ -219,6 +219,11 @@ def test_the_selected_tool_decides_what_a_joint_click_does(app):
     app.tool("mot"); assert "active" not in p.get_attribute("#limb-panel", "class")
     p.click("#limb-panel .fp-head span >> nth=0")   # a click inside a tool's window selects its tool
     assert p.get_attribute("#t-adj", "aria-pressed") == "true" and "active" in p.get_attribute("#limb-panel", "class")
+    # its joint comes from the searchable list too, and the view follows; the mirror's rings go with the tool
+    p.click("#lp-name"); p.fill("#pick-search", "rtelbow"); p.keyboard.press("Enter"); p.wait_for_timeout(200)
+    assert app.js("limboDebug.V.P.selected") == "rtelbow" and "Right elbow" in p.inner_text("#lp-name")
+    app.tool("mot"); p.wait_for_timeout(300)
+    assert app.js("limboDebug.V.P.focus") is not None   # Adjust a limb's joint and its mirror are no longer marked
 
 
 def test_escape_puts_a_dragged_value_back(app):

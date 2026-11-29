@@ -345,6 +345,9 @@ model, which makes it a good in-world calibration case for the floor reference
    'Starting the converter' when opened from disk (start-up expects the online library); the "Using N images" note is overwritten; check the OCM micro avatars
    (m_ versions) after the frame fix; more Actions (fits for idles, dances).
 7. Later, not soon: configurable keybindings and gestures (a shortcut per tool, for power users).
+9. Later: Motion's axes. Rotation axes can be picked from rings (left, up, forward, your view, the bone);
+   still open: how to define and see axes properly, for rotations and offsets alike, maybe with a larger axes
+   gizmo like the one in the corner of the view, and whether that is practical. Come back to it.
 8. Later: show or hide each of the timeline's curves (yaw, tilt, roll) by clicking its name in the strip above
    them, to look at one alone.
 

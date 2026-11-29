@@ -532,7 +532,8 @@
       for (const m of jointMarks) { const n = m.userData.node, jg = m.userData.group; n.getWorldPosition(wp); n.getWorldQuaternion(wq); jg.position.copy(wp).add(off); jg.quaternion.copy(wq); }
       const sel = !P.focus && jointMarks.find(m => m.userData.classic === P.selected);
       ringGroup.visible = !!sel; if (sel) { ringGroup.position.copy(sel.userData.group.position); ringGroup.quaternion.copy(sel.userData.group.quaternion); }
-      const mc = P.selected && P.mirrorShown ? (P.selected.startsWith('lf') ? 'rt' + P.selected.slice(2) : (P.selected.startsWith('rt') ? 'lf' + P.selected.slice(2) : null)) : null;
+      const mc = !P.focus && P.selected && P.mirrorShown ?   // its mirror's rings: like its own, only while Adjust a limb is the tool
+         (P.selected.startsWith('lf') ? 'rt' + P.selected.slice(2) : (P.selected.startsWith('rt') ? 'lf' + P.selected.slice(2) : null)) : null;
       const ms = mc && jointMarks.find(m => m.userData.classic === mc);
       mirrorRings.visible = !!ms; if (ms) { mirrorRings.position.copy(ms.userData.group.position); mirrorRings.quaternion.copy(ms.userData.group.quaternion); mirrorRings.scale.copy(ringGroup.scale); }
       const pts = [], a = new THREE.Vector3(), b = new THREE.Vector3();

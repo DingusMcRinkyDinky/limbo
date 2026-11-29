@@ -1,10 +1,10 @@
 /* limbo: Adjust a limb: the limb panel, whole-clip changes and per-key corrections. */
 (function () {
   'use strict';
-  const { $, num, r1, r2, onEdit, edited } = limbo.Core;
+  const { $, num, r1, r2, onEdit, edited, KEY_PREFIX } = limbo.Core;
   const { S, R, rangeEnd } = limbo.State;
   const { V } = limbo.Viewer;
-  const { Playback, Timeline, Tools } = limbo;   // the other parts this one uses
+  const { Picker, Playback, Timeline, Tools } = limbo;   // the other parts this one uses
 
   const mirrorOf = (c) => c.startsWith('lf') ? 'rt' + c.slice(2) : (c.startsWith('rt') ? 'lf' + c.slice(2) : null);
   const NEUTRAL = { f: 1, fax: null, about: 'avg', wr: 0, rot: [0, 0, 0], tf: 1, tfax: null, tabout: 'avg', wp: 0, pos: [0, 0, 0], nudges: [], retimes: [] };
@@ -20,11 +20,20 @@
     nudges: (a.nudges || []).map(n => { const { mir: own, ...m } = n;   // own: the mirror limb's correction, solved for its own pose
       return own ? { ...m, rot: [...own.rot], pos: [...own.pos] } : { ...m, rot: [n.rot[0], -n.rot[1], -n.rot[2]], pos: n.pos ? [-n.pos[0], n.pos[1], n.pos[2]] : n.pos }; }),
     retimes: ((V.P.limbAdj[mir] || {}).retimes || []) });   // left-right reversed; moved keys stay the mirror's own
+  // the joint: the same searchable list as Motion's and Locate frame's (all of them, the still ones too); picking one
+  // selects it here and in the view, as a click on it does
+  const picker = Picker.make({
+    title: 'Which joint', sections: ['Joints that move', 'Joints that stay still'], favKey: KEY_PREFIX + 'limb-favs', favDefault: [],
+    rows: () => V.limbs.map(c => ({ id: c, name: Picker.nice(c), tag: c, section: V.moves(c) ? 'Joints that move' : 'Joints that stay still' })),
+    value: () => V.P.selected, pick: (id) => { if (Tools.selected !== 'adj') Tools.select('adj'); selectLimb(id); }, changed: () => renderName(V.P.selected),
+  });
+  Picker.opener($('lp-name'), picker);
+  function renderName(c) { $('lp-name').textContent = c ? (picker.isFav(c) ? '★ ' : '') + Picker.nice(c) + ' ▾' : 'pick a joint ▾'; }
   function selectLimb(c) {
     $('lp-undo').hidden = true; $('lp-level').hidden = !/^(lf|rt)ankle$/.test(c || '');
-    V.P.selected = c; const lp = $('limb-panel'); lp.hidden = !c; if (!c) { V.drawJoints(); Timeline.drawTicks(); return; }
+    V.P.selected = c; const lp = $('limb-panel'); lp.hidden = !c; renderName(c); if (!c) { V.drawJoints(); Timeline.drawTicks(); return; }
     const a = { ...NEUTRAL, ...(V.P.limbAdj[c] || {}) }, mir = mirrorOf(c), hasMir = mir && V.limbs.includes(mir);
-    $('lp-name').textContent = c; $('lp-both-label').hidden = !hasMir; $('lp-mirror').textContent = mir || '';
+    $('lp-both-label').hidden = !hasMir; $('lp-mirror').textContent = mir ? Picker.nice(mir) : '';
     const still = !V.moves(c); lp.classList.toggle('still', still);
     $('lp-still').hidden = !still; $('lp-still').textContent = still ? `This sequence does not move ${c}: it has no keys, so it stays as when the avatar stands.` : '';
     if (hasMir) $('lp-both').checked = !V.P.limbAdj[c] || !!V.P.limbAdj[mir] === !!V.P.limbAdj[c];
