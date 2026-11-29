@@ -1,42 +1,68 @@
-/* limbo: Motion: added motion on joints, by shape or formula. */
+/* limbo: Motion: added motion on joints: an amount (three turns or three distances), shaped over a stretch of time. */
 (function () {
   'use strict';
   const { $, num, onEdit, edited, onUi, uiChanged, status, store, KEY_PREFIX } = limbo.Core;
   const { S, R, rangeEnd } = limbo.State;
   const { V } = limbo.Viewer;
-  const { Ask, Picker, Tools, Windows } = limbo;   // the other parts this one uses
+  const { Ask, Picker, Tools, Turns, Windows } = limbo;   // the other parts this one uses
 
-  // ---- Motion: add a rotation or offset to a joint, as a formula over a stretch of time ----
-  // the shape choices write the formula; typing in the formula makes it 'custom'
-  const SHAPES = { steady: (A) => `${A}*u`, wave: (A, N) => `${A}*sin(2*pi*${N}*u)`, bob: (A, N) => `${A}*(1-cos(2*pi*${N}*u))/2`, ease: (A) => `${A}*(1-cos(pi*u))/2` };
+  // ---- Motion: add a rotation or an offset to a joint (and its twin), shaped over a stretch of time ----
+  // The amount is three numbers, in the joint's own frame: [tilt, roll, yaw] degrees or [left, up, fwd] cm, as the
+  // viewer takes them (viewer.js, Motion). The shape (a formula in u) says how much of it applies at each moment, 1 = all.
+  const SHAPES = { steady: () => 'u', wave: (N) => `sin(2*pi*${N}*u)`, bob: (N) => `(1-cos(2*pi*${N}*u))/2`, ease: () => '(1-cos(pi*u))/2' };
   const SHAPE_NAMES = { steady: 'a steady change', wave: 'a wave', bob: 'a bob', ease: 'an ease in and out', custom: 'custom' };
-  const KIND_WORD = { rot: 'rotation', pos: 'offset' };
-  const AXIS_WORD = { up: 'up', left: 'left', fwd: 'fwd', bone: 'its bone', view: 'a set view direction' };
+  const FIELDS = { rot: ['m-tilt', 'm-roll', 'm-yaw'], pos: ['m-left', 'm-up', 'm-fwd'] };   // in the amount's order
+  const kind = () => $('m-kind').value;
+  const amount = () => FIELDS[kind()].map(id => num(id, 0));
+  const r1 = (x) => Math.round(x * 10) / 10;
+  function setAmount(v) { FIELDS[kind()].forEach((id, i) => { $(id).value = String(r1(v[i])); }); }
   let motionEdit = null, motionSeq = 0;
-  // the joint: picked from the same searchable list as Locate frame's (with its own favourites)
-  let joint = 'pelvis';
+
+  // ---- the joints: picked from the same searchable list as Locate frame's (with their own favourites) ----
+  let joint = 'pelvis', twin = null;
   const jointRows = () => [
     ...(V.limbs.includes('pelvis') ? [{ id: 'pelvis', name: 'Pelvis', tag: 'pelvis: moves the whole avatar', section: 'Joints' }] : []),
     ...V.limbs.filter(c => c !== 'pelvis' && V.moves(c)).map(c => ({ id: c, name: Picker.nice(c), tag: c, section: 'Joints' })),
   ];
+  const nameOf = (id) => { const r = jointRows().find(x => x.id === id); return r ? r.name : Picker.nice(id); };
   const picker = Picker.make({
     title: 'Which joint', sections: ['Joints'], favKey: KEY_PREFIX + 'motion-favs', favDefault: [],
-    rows: jointRows, value: () => joint, pick: (id) => { setJoint(id); syncAxis(); updatePreview(); }, changed: () => setJoint(joint),
+    rows: jointRows, value: () => joint, pick: (id) => { setJoint(id); updatePreview(); }, changed: () => setJoint(joint),
   });
   Picker.opener($('m-joint'), picker);
+  const twinPicker = Picker.make({
+    title: 'And which joint', sections: ['Joints'], favKey: KEY_PREFIX + 'motion-favs', favDefault: [],
+    rows: () => jointRows().filter(r => r.id !== joint), value: () => twin,
+    pick: (id) => { twin = id; $('m-twin-on').checked = true; renderTwin(); updatePreview(); }, changed: () => renderTwin(),
+  });
+  Picker.opener($('m-twin'), twinPicker);
   function setJoint(id) {
-    if (id !== joint && $('m-axis').value === 'view' && axisWorldDir) axisVec = V.axisFromWorld(id, axisWorldDir) || axisVec;   // the same direction, for this joint
+    const wasMirror = twin == null || twin === Turns.mirrorJoint(joint);
     joint = id;
-    const r = jointRows().find(x => x.id === id);
-    $('m-joint').textContent = (picker.isFav(id) ? '★ ' : '') + (r ? r.name : Picker.nice(id)) + ' ▾';
+    $('m-joint').textContent = (picker.isFav(id) ? '★ ' : '') + nameOf(id) + ' ▾';
+    const mir = Turns.mirrorJoint(id);   // the twin follows along while it is the mirror (or not chosen yet)
+    if (wasMirror) twin = mir && V.limbs.includes(mir) ? mir : null;
+    if (twin === joint) twin = null;
+    renderTwin(); warnStill();
     uiChanged('focus');   // the timeline's curves follow the selected tool's joint
   }
-  function motionJoints() {   // a new clip, or the tool opened: keep the joint if this clip has it
+  function renderTwin() {
+    $('m-twin').textContent = twin ? (twinPicker.isFav(twin) ? '★ ' : '') + nameOf(twin) + ' ▾' : 'pick a joint ▾';
+    if (!twin) $('m-twin-on').checked = false;
+    $('m-mirrorw').hidden = !twin;   // (the bar shows "and <twin>" only then too)
+  }
+  $('m-twin-on').addEventListener('change', () => { if ($('m-twin-on').checked && !twin) { $('m-twin-on').checked = false; $('m-twin').click(); } updatePreview(); });
+  $('m-mirror').addEventListener('change', updatePreview);
+  function warnStill() {   // turning a joint with nothing on it shows nothing: say so (it is still allowed)
+    if (V.D && kind() === 'rot' && !V.attached(joint)) status('Turning ' + nameOf(joint) + ' changes nothing you can see: nothing is attached to it.');
+  }
+  function motionJoints() {   // a new clip, or the tool opened: keep the joints if this clip has them
     const rows = jointRows();
+    if (twin && !rows.some(r => r.id === twin)) twin = null;
     setJoint(rows.some(r => r.id === joint) ? joint : (rows[0] ? rows[0].id : 'pelvis'));
   }
 
-  // the shape: built in (they take the amount and repeats), your own named formulas, or 'custom' (typed)
+  // ---- the shape: built in (they take the repeats), your own named formulas, or 'custom' (typed) ----
   const FORMULAS_KEY = KEY_PREFIX + 'motion-formulas';
   let shape = 'steady', mine = (store.get(FORMULAS_KEY) || []).filter(f => f && f.name && f.expr);
   const saveMine = () => store.set(FORMULAS_KEY, mine);
@@ -50,7 +76,7 @@
           const sure = await Ask.confirm({ title: 'Remove "' + f.name + '"?', text: 'The formula ' + f.expr + ' leaves your formulas. Motions already added with it keep it.', ok: 'Remove', danger: true });
           if (!sure) return;
           mine = mine.filter(x => x !== f); saveMine(); if (shape === 'user:' + f.name) shape = 'custom'; renderShape(); status('Removed "' + f.name + '" from your formulas.'); } })),
-      ...Object.keys(SHAPES).map(k => ({ id: k, name: SHAPE_NAMES[k], tag: SHAPES[k]('A', 'N'), section: 'Built in' })),
+      ...Object.keys(SHAPES).map(k => ({ id: k, name: SHAPE_NAMES[k], tag: SHAPES[k]('N'), section: 'Built in' })),
     ],
     value: () => shape, pick: (id) => { shape = id; syncMotionForm(true); }, changed: () => renderShape(),
   });
@@ -98,71 +124,92 @@
   }
 
   function syncMotionForm(fromShape = true) {
-    const kind = $('m-kind').value, unit = kind === 'rot' ? '°' : 'cm';
+    const rot = kind() === 'rot';
     if (shape !== 'custom' && !SHAPES[shape] && !myFormula(shape)) shape = 'custom';
-    $('m-axword').textContent = kind === 'rot' ? 'around' : 'along'; $('m-unit').textContent = unit; $('m-unit2').textContent = unit;
-    $('m-amtw').hidden = !SHAPES[shape]; $('m-repw').hidden = !(shape === 'wave' || shape === 'bob');
-    if (fromShape && SHAPES[shape]) $('m-expr').value = SHAPES[shape](num('m-amt', 10), num('m-reps', 1));
+    $('m-rotf').hidden = !rot; $('m-posf').hidden = rot;
+    $('m-repw').hidden = !(shape === 'wave' || shape === 'bob');
+    $('m-timesw').hidden = $('m-span').value !== 'times';
+    if (fromShape && SHAPES[shape]) $('m-expr').value = SHAPES[shape](num('m-reps', 1));
     else if (fromShape && myFormula(shape)) $('m-expr').value = myFormula(shape).expr;
-    syncAxis(); renderShape(); checkMotionExpr(); updatePreview();
+    renderShape(); checkMotionExpr(); updatePreview();
   }
   function checkMotionExpr() {
-    try { V.compileExpr($('m-expr').value); $('m-err').textContent = ''; $('m-add').disabled = false; return true; }
+    const none = amount().every(v => !v);
+    try { V.compileExpr($('m-expr').value); $('m-err').textContent = ''; }
     catch (e) { $('m-err').textContent = 'The formula: ' + e.message + '.'; $('m-add').disabled = true; return false; }
+    $('m-add').disabled = none; $('m-add').title = none ? 'every amount is 0: nothing to add yet' : '';
+    return true;
   }
-  $('m-kind').addEventListener('change', () => syncMotionForm(true));
-  $('m-span').addEventListener('change', () => updatePreview());
+  $('m-kind').addEventListener('change', () => { if (armed) arm(null); warnStill(); syncMotionForm(false); });
+  $('m-span').addEventListener('change', () => {
+    if ($('m-span').value === 'times') { $('m-from').value = String(Math.round(R.a * 1000)); $('m-to').value = String(Math.round(rangeEnd() * 1000)); }
+    syncMotionForm(false);
+  });
+  for (const id of ['m-from', 'm-to', 'm-after', 'm-mirror']) $(id).addEventListener('input', () => updatePreview());
+  $('m-after').addEventListener('change', () => updatePreview());
+  for (const id of [...FIELDS.rot, ...FIELDS.pos]) $(id).addEventListener('input', () => { checkMotionExpr(); updatePreview(); });
+  $('m-reps').addEventListener('input', () => syncMotionForm(true));
+  // a typed formula that is one of the shapes (a built-in one with any repeats, or one of your own) shows its name
+  function shapeOf(expr) {
+    const e = expr.replace(/\s+/g, ''), f = mine.find(x => x.expr.replace(/\s+/g, '') === e); if (f) return ['user:' + f.name];
+    for (const k of Object.keys(SHAPES)) {
+      const re = new RegExp('^' + SHAPES[k]('N').replace(/[()*^.+]/g, '\\$&').replace('N', '([0-9]*\\.?[0-9]+)') + '$'), m = e.match(re);
+      if (m) return [k, m[1]];
+    }
+    return ['custom'];
+  }
+  $('m-expr').addEventListener('input', () => {
+    const [k, reps] = shapeOf($('m-expr').value); shape = k; if (reps != null) $('m-reps').value = reps;
+    syncMotionForm(false);
+  });
+  function span() {   // [a, b] in seconds
+    const v = $('m-span').value;
+    if (v === 'all') return [0, V.duration];
+    if (v === 'times') { const a = Math.max(0, num('m-from', 0) / 1000), b = Math.min(V.duration, num('m-to', 0) / 1000); return [Math.min(a, b), Math.max(a, b)]; }
+    return [R.a, rangeEnd()];
+  }
 
-  // the axis: up / left / fwd, its bone (a twist), or a direction taken from the view (the way you look along, kept
-  // in the joint's frame); picked here or by clicking a ring round the joint in the view (the viewer draws them while
-  // Motion is in use)
-  let axisVec = null, axisWorldDir = null;   // a set direction: in the joint's frame, and in the world (for another joint)
-  function setAxis(k) {
-    if (k === 'view') { axisWorldDir = V.viewDirection(joint); axisVec = V.axisFromWorld(joint, axisWorldDir); if (!axisVec) k = 'up'; }
-    $('m-axis').value = k; syncAxis(); updatePreview();
-  }
-  function syncAxis() {   // the bone only for a rotation of a joint that has one; "take it again" for a set direction
-    const bone = $('m-axis').querySelector('option[value=bone]'), canBone = $('m-kind').value === 'rot' && V.D && V.hasBone(joint);
-    bone.hidden = !canBone; if (!canBone && $('m-axis').value === 'bone') $('m-axis').value = 'up';
-    if ($('m-axis').value === 'view' && !axisVec) $('m-axis').value = 'up';
-    $('m-reaim').hidden = $('m-axis').value !== 'view';
-    $('m-apick').disabled = $('m-kind').value !== 'rot';   // the rings are for rotations
-    if (armed === 'axis' && $('m-kind').value !== 'rot') arm(null);
-  }
-  $('m-axis').addEventListener('change', () => setAxis($('m-axis').value));
-  $('m-reaim').addEventListener('click', () => setAxis('view'));
-  window.addEventListener('limbo-axis', e => { setAxis(e.detail); arm(null); });
-
-  // picking in the view: with Motion selected a click on a joint picks it; the pick buttons say so (and wait for the
-  // click, with a cross-hair); the axis button shows the rings round the joint until one is picked. Escape stops.
-  let armed = null;   // 'joint' | 'axis' | null
-  function arm(k) {
-    armed = k; $('m-jpick').setAttribute('aria-pressed', String(k === 'joint')); $('m-apick').setAttribute('aria-pressed', String(k === 'axis'));
-    V.P.pickCursor = k ? 'crosshair' : null;
-  }
-  $('m-jpick').addEventListener('click', () => arm(armed === 'joint' ? null : 'joint'));
-  $('m-apick').addEventListener('click', () => arm(armed === 'axis' ? null : 'axis'));
-  window.addEventListener('keydown', e => { if (e.key === 'Escape' && armed) { arm(null); e.preventDefault(); } });
+  // ---- picking the joint in the view: with Motion selected a click on a joint picks it; the pick button says so
+  // (and waits for the click, with a cross-hair; the joint under it lights up). Escape stops. ----
+  let armed = false;
+  function arm(on) { armed = !!on; $('m-jpick').setAttribute('aria-pressed', String(armed)); V.P.pickCursor = armed ? 'crosshair' : null; }
+  $('m-jpick').addEventListener('click', () => arm(!armed));
+  window.addEventListener('keydown', e => { if (e.key === 'Escape' && armed) { arm(false); e.preventDefault(); } });
   window.addEventListener('limbo-pick', e => {
-    if (Tools.selected !== 'mot' && armed !== 'joint') return;
+    if (Tools.selected !== 'mot' && !armed) return;
     const id = e.detail;
     if (!jointRows().some(r => r.id === id)) { status(Picker.nice(id) + ' does not move in this clip, so Motion has nothing to add to.'); return; }
-    setJoint(id); syncAxis(); updatePreview(); if (armed === 'joint') arm(null);
+    setJoint(id); updatePreview(); if (armed) arm(false);
   });
   const inUse = () => !!V.D && (Tools.selected === 'mot' || Windows.isOpen('g-mot'));
-  onUi((what) => { if (armed && (!inUse() || (what === 'tool' && Tools.selected !== 'mot'))) arm(null); });   // left Motion: a waiting pick stops
-  // the rings in the view: while the axis pick button waits, for a rotation (the viewer asks while drawing)
-  V.P.axisPickOf = () => (armed === 'axis' && inUse() && $('m-kind').value === 'rot' ? { joint, axis: $('m-axis').value } : null);
-  for (const id of ['m-amt', 'm-reps']) $(id).addEventListener('input', () => syncMotionForm(true));
-  $('m-expr').addEventListener('input', () => { if (!myFormula(shape) || myFormula(shape).expr !== $('m-expr').value.trim()) shape = 'custom'; syncMotionForm(false); });
+  onUi((what) => { if (armed && (!inUse() || (what === 'tool' && Tools.selected !== 'mot'))) arm(false); });   // left Motion: a waiting pick stops
 
-  // the motion the form describes (null while its formula does not read)
+  // ---- the handles in the view (gizmos.js): while Motion is the tool and its rings are on (not while a pick waits) ----
+  let drag = null;   // { start, prev } amounts while a handle is dragged
+  V.P.handlesOf = () => (Tools.selected === 'mot' && V.D && !armed && $('m-handles').checked
+    ? { joint, kind: kind(), amt: drag ? drag.prev.slice() : amount(), a: span()[0], replaces: motionEdit, drag: onHandle } : null);
+  const IDX = { tilt: 0, roll: 1, yaw: 2, left: 0, up: 1, fwd: 2 };
+  function onHandle(phase, info) {
+    if (phase === 'start') { drag = { start: amount(), prev: amount() }; return; }
+    if (!drag) return;
+    if (phase === 'cancel') { setAmount(drag.start); drag = null; checkMotionExpr(); updatePreview(); return; }
+    if (phase === 'end') { drag = null; return; }
+    const v = drag.prev.slice();
+    if (info.deg != null) v[IDX[info.k]] += info.deg;                      // round a ring: that number alone
+    else if (info.pre || info.post) {                                      // the arrow: aim it (or twist it), the three together
+      const M = Turns.toQ(v); const M2 = info.pre ? info.pre.clone().multiply(M) : M.multiply(info.post);
+      const out = Turns.near(M2, v, $('m-aim').value === 'count' ? v : drag.start); v.splice(0, 3, ...out);
+    } else if (Array.isArray(info.cm)) info.cm.forEach((c, i) => { v[i] += c; });   // the offset's tip
+    else if (info.cm != null) v[IDX[info.k]] += info.cm;                   // along one of its arrows
+    drag.prev = v; setAmount(v); checkMotionExpr(); updatePreview();
+  }
+
+  // ---- the motion the form describes (null while its formula does not read) ----
   function formMotion() {
     if (!V.D || !checkMotionExpr()) return null;
-    const span = $('m-span').value, old = V.P.motions.find(m => m.id === motionEdit);
-    const [a, b] = span === 'keep' && old ? [old.a, old.b] : (span === 'all' ? [0, V.duration] : [R.a, rangeEnd()]);
-    const axis = $('m-axis').value;
-    return { on: true, joint, kind: $('m-kind').value, axis, ...(axis === 'view' ? { vec: axisVec.slice() } : {}), expr: $('m-expr').value.trim(), shape, amount: num('m-amt', 10), reps: num('m-reps', 1), a, b };
+    const [a, b] = span();
+    return { on: true, joint, kind: kind(), amt: drag ? drag.prev.map(r1) : amount(), expr: $('m-expr').value.trim(), shape, reps: num('m-reps', 1), a, b,
+             after: $('m-after').value, twin: $('m-twin-on').checked && twin ? { joint: twin, mirror: $('m-mirror').checked } : null };
   }
   // preview: the form's motion is shown as it changes (in place of the one being edited); Add keeps it
   let previewTimer = null;
@@ -174,7 +221,9 @@
   }
   $('m-preview').addEventListener('change', updatePreview);
   function previewOff() { $('m-preview').checked = false; V.P.preview = null; }
-  const motionText = (m) => `${m.joint} · ${KIND_WORD[m.kind]} ${m.kind === 'rot' ? 'around' : 'along'} ${AXIS_WORD[m.axis] || m.axis} · ${m.expr} ${m.kind === 'rot' ? '°' : 'cm'} · ${Math.round(m.a * 1000)}–${Math.round(m.b * 1000)} ms`;
+  const amountText = (m) => (m.kind === 'rot'
+    ? `yaw ${r1(m.amt[2])}°, tilt ${r1(m.amt[0])}°, roll ${r1(m.amt[1])}°` : `left ${r1(m.amt[0])}, up ${r1(m.amt[1])}, forward ${r1(m.amt[2])} cm`);
+  const motionText = (m) => `${m.joint}${m.twin ? ' and ' + m.twin.joint + (m.twin.mirror ? ' (mirrored)' : '') : ''} · ${m.kind === 'rot' ? 'rotation' : 'offset'} ${amountText(m)} · ${m.expr} · ${Math.round(m.a * 1000)}–${Math.round(m.b * 1000)} ms${m.after === 'stay' ? ', then stays' : ''}`;
   function renderMotions() {
     const el = $('m-list'); el.innerHTML = '';
     for (const m of V.P.motions) {
@@ -193,14 +242,19 @@
   function afterMotions() { $('mo-undo').hidden = true; renderMotions(); edited('motions'); }
   function addMotion(m) { m.id = ++motionSeq; V.P.motions.push(m); afterMotions(); }
   function editMotion(m) {
-    motionEdit = m.id; motionJoints(); setJoint(m.joint); $('m-kind').value = m.kind; axisVec = m.vec ? m.vec.slice() : null; axisWorldDir = m.vec ? V.axisToWorld(m.joint, m.vec) : null; $('m-axis').value = m.axis; syncAxis();
-    shape = m.shape || 'custom'; if (m.amount != null) $('m-amt').value = m.amount; if (m.reps != null) $('m-reps').value = m.reps; $('m-expr').value = m.expr;
-    let keep = $('m-span').querySelector('option[value=keep]'); if (!keep) { keep = document.createElement('option'); keep.value = 'keep'; $('m-span').prepend(keep); }
-    keep.textContent = `its own time (${Math.round(m.a * 1000)}–${Math.round(m.b * 1000)} ms)`; $('m-span').value = 'keep';
+    motionEdit = m.id; motionJoints(); twin = m.twin ? m.twin.joint : null; setJoint(m.joint); if (m.twin) twin = m.twin.joint;
+    $('m-twin-on').checked = !!m.twin; $('m-mirror').checked = m.twin ? m.twin.mirror : true; renderTwin();
+    $('m-kind').value = m.kind; setAmount(m.amt); $('m-after').value = m.after || 'back';
+    shape = m.shape || 'custom'; if (m.reps != null) $('m-reps').value = m.reps; $('m-expr').value = m.expr;
+    $('m-span').value = 'times'; $('m-from').value = String(Math.round(m.a * 1000)); $('m-to').value = String(Math.round(m.b * 1000));
     $('m-add').textContent = 'Update'; $('m-cancel').hidden = false; syncMotionForm(false); renderMotions();
   }
-  function reset() { previewOff(); arm(null); V.P.motions = []; cancelEdit(); motionJoints(); renderMotions(); }   // a new animation: no motions
-  function cancelEdit() { motionEdit = null; $('m-add').textContent = 'Add'; $('m-cancel').hidden = true; const k = $('m-span').querySelector('option[value=keep]'); if (k) k.remove(); renderMotions(); updatePreview(); }
+  function reset() { previewOff(); arm(false); V.P.motions = []; cancelEdit(); motionJoints(); renderMotions(); }   // a new animation: no motions
+  function cancelEdit() {
+    motionEdit = null; $('m-add').textContent = 'Add'; $('m-cancel').hidden = true;
+    if ($('m-span').value === 'times') { $('m-span').value = 'sel'; $('m-timesw').hidden = true; }
+    renderMotions(); updatePreview();
+  }
   $('m-cancel').addEventListener('click', cancelEdit);
   $('m-add').addEventListener('click', () => {
     const m = formMotion(); if (!m) return;

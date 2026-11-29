@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const { $ } = limbo.Core;
-  const { Formula, Gizmos, Skeleton } = limbo;   // the other parts this one uses
+  const { Formula, Gizmos, Skeleton, Turns } = limbo;   // the other parts this one uses
 
   const V = (() => {
     const view = $('view');
@@ -45,6 +45,7 @@
     const ORBIT_SPEED = 0.0045;   // radians per pixel of drag (was 0.008: too quick)
     let press = null;   // a click (not a drag) on the view toggles playback
     renderer.domElement.addEventListener('pointerdown', e => {
+      if (e.button === 0 && startHandleDrag(e)) { drag = null; press = null; return; }   // a Motion handle, not the view
       drag = { x: e.clientX, y: e.clientY, pan: e.shiftKey || e.button === 2 || e.button === 1 };
       press = e.button === 0 && !e.shiftKey ? { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 } : null;
     });
@@ -52,8 +53,6 @@
       if (press && e.button === 0) {
         const far = Math.max(press.moved, Math.hypot(e.clientX - press.x, e.clientY - press.y));
         if (far <= 4 && performance.now() - press.t < 350) {
-          const ax = pickAxis(e.clientX, e.clientY);   // a ring of Motion's axis picker
-          if (ax) { window.dispatchEvent(new CustomEvent('limbo-axis', { detail: ax })); press = null; return; }
           const gz = pickGizmo(e.clientX, e.clientY);
           if (gz) { if (gz !== 'inside') setView({ fwd: 'front', left: 'side', up: 'top' }[gz]); press = null; return; }   // a click on the gizmo: look along that axis
           const hit = pickJoint(e.clientX, e.clientY);
@@ -207,12 +206,13 @@
     // per-limb adjustments: rotation scaled around a reference pose, then a fixed tilt; position likewise
     const offsetQ = (r) => new THREE.Quaternion().setFromEuler(new THREE.Euler(-r[0] * Math.PI / 180, r[2] * Math.PI / 180, r[1] * Math.PI / 180, 'ZXY'));
     const fade = (d, w) => (d >= w ? 0 : 0.5 * (1 + Math.cos(Math.PI * d / w)));   // 1 at the moment, 0 at ±w
-    // ---- Motion: added motions, each a formula over a stretch of time ----
-    // a motion: { on, joint, kind: 'rot' | 'pos', axis: 'up' | 'left' | 'fwd', expr, a, b (seconds) }; the formula gives
-    // degrees (rotation, about the axis in the joint's parent frame) or cm (offset); u runs 0..1 from a to b (held at 0
-    // before a and at 1 after b), t is the time in seconds
-    const AXIS = { up: [0, 1, 0], left: [1, 0, 0], fwd: [0, 0, 1] };
-    const ROT_SIGN = { up: 1, left: -1, fwd: 1 };   // so a rotation about up / left / fwd adds to yaw / tilt / roll as the fields show them
+    // ---- Motion: added motions, each a shape over a stretch of time ----
+    // a motion: { on, joint, kind: 'rot' | 'pos', amt: [tilt, roll, yaw] degrees or [left, up, fwd] cm (the full amount),
+    // expr (the share of the amount at each moment: 1 = all of it), a, b (seconds), after: 'back' | 'stay', twin: null or
+    // { joint, mirror } (the same motion on a second joint, left and right reversed when mirrored) }. u runs 0..1 from a
+    // to b, t is the time in seconds. Before a a motion adds nothing; after b nothing ('back') or its share at b ('stay').
+    // A rotation turns in the joint's own frame (Turns: yaw, then tilt, then roll); an offset moves along the parent's
+    // left, up and forward as Motion has turned the joint when the offset starts, so a turn before it steers it.
     const compileExpr = (src) => Formula.compile(src, { known: (j) => !!seqByClassic[j], moving: () => Object.keys(seqByClassic).filter(moves) });
     const { VALUE_NAMES } = Formula;
     // a joint's value at a moment, as the sequence has it with the limb adjustments (Motion not included: no feedback)
@@ -224,30 +224,37 @@
     }
     const fnCache = new Map();
     function fnOf(expr) { if (!fnCache.has(expr)) { let f = null; try { f = compileExpr(expr); } catch (e) { f = null; } fnCache.set(expr, f); } return fnCache.get(expr); }
-    // the motions in play: P.preview ({ motion, replaces: id or null }) is Motion's form, previewed: shown, never saved
-    const motionList = (forSave) => (P.preview && !forSave ? P.motions.filter(m => m.id !== P.preview.replaces).concat([P.preview.motion]) : P.motions);
-    function motionsFor(classic, kind, forSave) { return motionList(forSave).filter(m => m.on && m.joint === classic && m.kind === kind && fnOf(m.expr)); }
-    function motionValue(m, ts) {
-      const u = Math.min(1, Math.max(0, (ts - m.a) / Math.max(1e-6, m.b - m.a)));
-      const v = fnOf(m.expr)(u, ts, (j, comp) => jointValue(j || m.joint, comp, ts)); return isFinite(v) ? v : 0;
+    // the motions in play, twins as motions of their own: P.preview ({ motion or null, replaces: id or null }) is
+    // Motion's form, previewed: shown, never saved (motion null: the one it edits left out, for the handles' base pose)
+    function motionList(forSave) {
+      const list = P.preview && !forSave ? P.motions.filter(m => m.id !== P.preview.replaces).concat(P.preview.motion ? [P.preview.motion] : []) : P.motions;
+      return list.flatMap(m => (m.twin && m.twin.joint && m.twin.joint !== m.joint
+        ? [m, { ...m, joint: m.twin.joint, amt: m.twin.mirror ? Turns.mirror(m.kind, m.amt) : m.amt, twin: null }] : [m]));
     }
-    // a rotation's axis: up / left / fwd in the frame the joint turns in, a set direction (m.vec, in that frame), or
-    // 'bone': along the joint's own bone, a twist, which turns in the joint's own frame (after its pose, not before)
-    function motionRot(classic, ts, forSave) {
-      let pre = null, post = null;
-      for (const m of motionsFor(classic, 'rot', forSave)) {
-        const ang = motionValue(m, ts) * Math.PI / 180;
-        if (m.axis === 'bone') { const a = boneAxis(classic); if (!a) continue; const r = new THREE.Quaternion().setFromAxisAngle(a, ang); post = post ? post.multiply(r) : r; continue; }
-        const v = m.vec ? new THREE.Vector3(...m.vec).normalize() : new THREE.Vector3(...(AXIS[m.axis] || AXIS.up)), sg = m.vec ? 1 : ROT_SIGN[m.axis] || 1;
-        const r = new THREE.Quaternion().setFromAxisAngle(v, sg * ang); pre = pre ? r.multiply(pre) : r;
-      }
-      return pre || post ? { pre, post } : null;
+    function motionsFor(classic, kind, forSave) { return motionList(forSave).filter(m => m.on && m.joint === classic && m.kind === kind && fnOf(m.expr)); }
+    function motionShare(m, ts) {   // how much of the amount applies at ts (seconds)
+      if (ts < m.a) return 0;
+      if (ts > m.b && m.after !== 'stay') return 0;
+      const u = Math.min(1, (Math.min(ts, m.b) - m.a) / Math.max(1e-6, m.b - m.a)), tt = Math.min(ts, m.b);
+      const v = fnOf(m.expr)(u, tt, (j, comp) => jointValue(j || m.joint, comp, tt)); return isFinite(v) ? v : 0;
+    }
+    const scaled = (m, ts) => { const s = motionShare(m, ts); return [m.amt[0] * s, m.amt[1] * s, m.amt[2] * s]; };
+    function motionRot(classic, ts, forSave) {   // the turn Motion adds, in the joint's own frame (multiplied after its pose)
+      let out = null;
+      for (const m of motionsFor(classic, 'rot', forSave)) { const r = scaled(m, ts); if (!(r[0] || r[1] || r[2])) continue; const q = Turns.toQ(r); out = out ? out.multiply(q) : q; }
+      return out;
+    }
+    function motionTurnAt(classic, ts, forSave) {   // Motion's turn of the joint at ts, as its parent sees it (steers offsets)
+      const M = motionRot(classic, ts, forSave), l = seqByClassic[classic]; if (!M) return null;
+      const tw = warp(classic, ts * 1000), q = l && l.keys.length ? scaleRotLimb(classic, sampleSeq(l.keys, tw).q, forSave, tw) : new THREE.Quaternion();
+      return q.clone().multiply(M).multiply(q.clone().invert());
     }
     function motionPos(classic, ts, forSave) {
       let v = null;
       for (const m of motionsFor(classic, 'pos', forSave)) {
-        if (m.axis === 'bone') continue;
-        const d = (m.vec ? new THREE.Vector3(...m.vec).normalize() : new THREE.Vector3(...(AXIS[m.axis] || AXIS.up))).multiplyScalar(motionValue(m, ts) / 100); v = v ? v.add(d) : d;
+        const c = scaled(m, ts); if (!(c[0] || c[1] || c[2])) continue;
+        const d = new THREE.Vector3(c[0], c[1], c[2]).multiplyScalar(1 / 100), turn = motionTurnAt(classic, m.a, forSave); if (turn) d.applyQuaternion(turn);
+        v = v ? v.add(d) : d;
       }
       return v;
     }
@@ -255,9 +262,7 @@
     function scaleRot(classic, q, forSave = false, tms = null) {
       const mq = tms != null && motionsOn(forSave) ? motionRot(classic, tms / 1000, forSave) : null;
       const out0 = scaleRotLimb(classic, q, forSave, tms);
-      if (!mq) return out0;
-      let out = mq.post ? out0.clone().multiply(mq.post) : out0;
-      return mq.pre ? mq.pre.clone().multiply(out) : out;
+      return mq ? out0.clone().multiply(mq) : out0;
     }
     function scaleRotLimb(classic, q, forSave, tms) {
       const a = P.limbAdj[classic]; if (!a || (P.showOriginal && !forSave)) return q;
@@ -308,8 +313,9 @@
     }
     const slMat = new THREE.MeshStandardMaterial({ color: 0x3fb8af, emissive: 0x0f3b38 }), slLine = new THREE.LineBasicMaterial({ color: 0x3fb8af });
     const awMat = new THREE.MeshStandardMaterial({ color: 0xf2b134, emissive: 0x4a3410 }), awLine = new THREE.LineBasicMaterial({ color: 0xf2b134 });
-    const P = { motions: [], preview: null, axisPickOf: null, jointClick: true, pickCursor: null, focusOf: null, hideMotions: false, bob: 1, lift: 0, floorOff: 0, hideFloor: false, hideBridge: false, srcBob: 1, heightScale: 1, plantCurve: null, PLANT_N: 70, turn: false, lock: false, limbAdj: {}, selected: null, jointsOnly: false, bridge: null };
-    const skel = Skeleton.make(scene, { camera, canvas: renderer.domElement, pxWorld: (p) => pxWorld(p), P, moves: (c) => moves(c) });   // the joint dots and bones (skeleton.js)
+    const P = { motions: [], preview: null, handlesOf: null, jointClick: true, pickCursor: null, focusOf: null, hideMotions: false, bob: 1, lift: 0, floorOff: 0, hideFloor: false, hideBridge: false, srcBob: 1, heightScale: 1, plantCurve: null, PLANT_N: 70, turn: false, lock: false, limbAdj: {}, selected: null, jointsOnly: false, bridge: null };
+    let hoverJoint = null;   // while a pick button waits: the joint under the pointer, lit
+    const skel = Skeleton.make(scene, { camera, canvas: renderer.domElement, pxWorld: (p) => pxWorld(p), P, moves: (c) => moves(c), hovered: () => hoverJoint });   // the joint dots and bones (skeleton.js)
     function dispose(root) { if (!root) return; root.traverse(o => { if (o.geometry && o.geometry !== jointGeom) o.geometry.dispose(); }); scene.remove(root); }
 
     function load(data) {
@@ -429,7 +435,7 @@
     // where Set floor puts the floor: its snapping curve, or its offset ('here'); hidden by its 'show original' (never when saving)
     function floorPart(ts, forSave = false) { if (P.hideFloor && !forSave) return 0; return P.plantCurve ? plantLift(ts) : P.floorOff; }
     function update(ts) {
-      if (!D) return;
+      if (!D) return; shownTs = ts;
       for (const b of D.skeleton) {
         const g = slNodes[b.name], tr = D.source.tracks[b.name];
         if (!tr) { g.quaternion.identity(); g.position.copy(g.userData.rest); continue; }
@@ -556,11 +562,12 @@
     }
     const srcLowest = () => lowestOf(srcRoot);
     const gizmo = Gizmos.corner();   // the direction gizmo in the top-right corner (gizmos.js)
-    // ---- the axis picker for Motion: round the joint, a ring per axis it can turn about (red left, green up, blue
-    // forward, in the frame it turns in), a white ring facing you (about the direction you look along) and its bone (a
-    // twist); P.axisPickOf() (Motion's) says { joint, axis } while its pick button waits, a click picks ('limbo-axis') ----
+    // ---- Motion's handles (gizmos.js): rings for its three turns and an arrow to where the joint's bone points at the
+    // full amount; for an offset, arrows along left, up and forward and one to where the joint moves. P.handlesOf()
+    // (Motion's) gives { joint, kind, amt, a, replaces, drag(phase, info) } or null. They sit on the joint as it is
+    // without the form's own motion, so a drag never moves what it is measured from. ----
     const v3 = () => new THREE.Vector3();
-    let boneCache = {};
+    let boneCache = {}, shownTs = 0;
     function frameOf(node) { return hasAvatar && node.userData.hasFrame ? node.userData.frameQ : null; }
     function boneOf(classic) {   // the joint's longest bone to a child: [child node, its direction in the joint's own frame]
       const node = awNodes[classic]; if (!node) return null;
@@ -572,59 +579,90 @@
       }
       return (boneCache[classic] = best);
     }
-    function boneAxis(classic) {   // the twist axis in the sequence's terms (cached: it is fixed in the joint's frame)
+    function boneAxis(classic) {   // the bone in the sequence's terms (cached: it is fixed in the joint's own frame)
       const b = boneOf(classic); if (!b) return null; const node = awNodes[classic], a = b[1].clone();
       if (hasAvatar) { a.applyQuaternion(node.userData.restQ); const F = frameOf(node); if (F) a.applyQuaternion(F); }
       return a.normalize();
     }
-    function axisWorld(classic, v) {   // a direction in the frame the joint turns in, in the world now
-      const node = awNodes[classic], F = frameOf(node), d = new THREE.Vector3(...v);
-      if (F) d.applyQuaternion(F.clone().invert());
-      return d.applyQuaternion(node.parent.getWorldQuaternion(new THREE.Quaternion())).normalize();
+    function attached(classic) {   // does turning the joint show: a joint below it, or a part of the avatar on it
+      const node = awNodes[classic]; if (!node) return false;
+      if (Object.values(skel.parentOf).includes(classic)) return true;
+      let found = false;
+      node.traverse(o => { if (!found && o !== node && (o.isMesh || o.isSkinnedMesh) && !o.userData.isJoint && !o.userData.noMeasure) found = true; });
+      if (!found && hasAvatar) awRoot.traverse(o => { if (!found && o.isSkinnedMesh && o.skeleton && o.skeleton.bones.includes(node)) found = true; });
+      return found;
     }
-    function axisFromWorld(classic, w) {   // a direction in the world now, in the frame the joint turns in
-      const node = awNodes[classic]; if (!node || !w) return null; awRoot.updateMatrixWorld(true);
-      const d = new THREE.Vector3(...w).normalize().applyQuaternion(node.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
-      const F = frameOf(node); if (F) d.applyQuaternion(F);
-      return [+d.x.toFixed(4), +d.y.toFixed(4), +d.z.toFixed(4)];
+    function handleFrame(spec) {   // where the handles go: the joint's own frame and its parent's, in the world
+      const node = awNodes[spec.joint], l = seqByClassic[spec.joint]; if (!node) return null;
+      const measure = () => {
+        awRoot.updateMatrixWorld(true);
+        const F = frameOf(node), Fi = F ? F.clone().invert() : new THREE.Quaternion();
+        const parentQ = node.parent.getWorldQuaternion(new THREE.Quaternion()).multiply(Fi);
+        const q = l && l.keys.length ? poseAt(l, shownTs * 1000).q : new THREE.Quaternion();
+        const turn = spec.kind === 'pos' ? motionTurnAt(spec.joint, spec.a, false) : null;
+        const a0 = node.parent.localToWorld(v3()), a1 = node.parent.localToWorld(new THREE.Vector3(0.01 * (hasAvatar ? 0.1 : 1) * P.heightScale, 0, 0));
+        return { origin: node.getWorldPosition(v3()), own: parentQ.clone().multiply(q), parentQ: turn ? parentQ.clone().multiply(turn) : parentQ,
+                 bone: boneAxis(spec.joint) || new THREE.Vector3(0, 0, 1), cmWorld: a0.distanceTo(a1) };
+      };
+      if (!P.preview && spec.replaces == null) return measure();
+      const fr = withP({ preview: { motion: null, replaces: spec.replaces } }, () => { update(shownTs); return measure(); });
+      update(shownTs); return fr;
     }
-    function viewDirection(classic) {   // from the joint to the camera, in the world
-      const node = awNodes[classic]; if (!node) return null; awRoot.updateMatrixWorld(true);
-      const d = camera.position.clone().sub(node.getWorldPosition(v3())).normalize(); return [d.x, d.y, d.z];
+    const handles = Gizmos.motionHandles(scene, { camera, canvas: renderer.domElement, pxWorld: (p) => pxWorld(p) });
+    let handleSpec = null, hdrag = null;
+    function startHandleDrag(e) {
+      const k = handleSpec && handles.pick(e.clientX, e.clientY); if (!k) return false;
+      hdrag = { k, x: e.clientX, y: e.clientY, spec: handleSpec }; handleSpec.drag('start', { k });
+      renderer.domElement.setPointerCapture && renderer.domElement.setPointerCapture(e.pointerId); return true;
     }
-    const axisRings = Gizmos.axisRings(scene, {   // Motion's axis rings (gizmos.js): what they need from here
-      camera, canvas: renderer.domElement, pxWorld: (p) => pxWorld(p), nodeOf: (c) => awNodes[c],
-      axisWorld: (c, k) => axisWorld(c, AXIS[k]), boneOf: (c) => boneOf(c),
+    function endHandleDrag(phase) { if (!hdrag) return; const h = hdrag; hdrag = null; h.spec.drag(phase, { k: h.k }); }
+    window.addEventListener('pointermove', e => {
+      if (!hdrag) return;
+      const info = handles.delta(hdrag.k, [hdrag.x, hdrag.y], [e.clientX, e.clientY], { twist: e.ctrlKey || e.metaKey });
+      hdrag.x = e.clientX; hdrag.y = e.clientY; if (info) hdrag.spec.drag('move', info);
     });
-    const pickAxis = (x, y) => axisRings.pick(x, y);
+    window.addEventListener('pointerup', () => endHandleDrag('end'));
+    window.addEventListener('keydown', e => { if (e.key === 'Escape' && hdrag) { e.preventDefault(); e.stopImmediatePropagation(); endHandleDrag('cancel'); } }, true);
+    renderer.domElement.addEventListener('contextmenu', () => endHandleDrag('cancel'));   // right-click: put it back, as for any drag
     renderer.domElement.addEventListener('pointermove', e => {
-      if (drag && (e.buttons & 1)) return;
-      const k = pickAxis(e.clientX, e.clientY); axisRings.hover(k);
+      if (hdrag || (drag && (e.buttons & 1))) return;
+      const k = handleSpec ? handles.pick(e.clientX, e.clientY) : null; handles.hover(k);
       const j = !k && (P.jointClick || P.pickCursor) ? pickJoint(e.clientX, e.clientY) : null;   // a joint the selected tool takes a click on
-      renderer.domElement.style.cursor = k || j ? 'pointer' : (P.pickCursor || '');
-      renderer.domElement.title = k ? Gizmos.AXIS_TIP[k] : (j || '');
+      hoverJoint = P.pickCursor ? j : null;   // a pick button waiting: the cursor stays its own, the joint lights up
+      renderer.domElement.style.cursor = k ? 'grab' : (P.pickCursor || (j ? 'pointer' : ''));
+      renderer.domElement.title = k ? Gizmos.HANDLE_TIP[k] : (j || '');
     });
     function render() {
       drawJoints(); if (P.showJoints || P.jointsOnly) { awRoot && awRoot.updateMatrixWorld(true); sizeJointDots(); }
-      if (awRoot) { awRoot.updateMatrixWorld(true); axisRings.place(P.axisPickOf && P.axisPickOf()); }
+      if (awRoot) {
+        if (!P.pickCursor) hoverJoint = null;
+        handleSpec = (P.handlesOf && P.handlesOf()) || null;   // fresh each frame: the amounts as the form has them now
+        const fr = handleSpec && handleFrame(handleSpec); if (!fr) handleSpec = null;
+        awRoot.updateMatrixWorld(true); handles.place(handleSpec, fr);
+      }
       renderer.render(scene, camera);
       gizmo.draw(renderer, camera, orbit.target, P.turn);
     }
     function adjustedLimbs() {
       const hs = P.heightScale;
       const withNudgeKeys = (l) => {   // a correction's fade needs keys inside its window, every 1/30 s
-        const a = P.limbAdj[l.classic], mots = P.motions.filter(m => m.on && m.joint === l.classic && fnOf(m.expr));
+        const a = P.limbAdj[l.classic], mots = motionList(true).filter(m => m.on && m.joint === l.classic && fnOf(m.expr));
         if (((!a || !a.nudges || !a.nudges.length) && !mots.length) || !l.keys.length) return l.keys;
         const ts = new Set(l.keys.map(k => k[0]));
         if (a && a.nudges) for (const n of a.nudges.filter(n => n.mode !== 'key')) for (let x = Math.max(0, n.t - n.w); x <= Math.min(duration * 1000, n.t + n.w); x += 1000 / 30) ts.add(Math.round(x));
-        for (const m of mots) { for (let x = m.a * 1000; x <= m.b * 1000; x += 1000 / 30) ts.add(Math.round(x)); ts.add(Math.round(m.b * 1000)); }   // a key every 1/30 s through each motion
+        for (const m of mots) {   // a key every 1/30 s through each motion, and one either side where it starts and stops
+          for (let x = m.a * 1000; x <= m.b * 1000; x += 1000 / 30) ts.add(Math.round(x));
+          ts.add(Math.round(m.b * 1000)); if (m.a > 0) ts.add(Math.round(m.a * 1000) - 1);
+          if (m.after !== 'stay' && m.b * 1000 + 1 < duration * 1000) ts.add(Math.round(m.b * 1000) + 1);
+        }
         return [...ts].sort((x, y) => x - y).map(tm => { const k0 = l.keys.find(k => k[0] === tm); if (k0) return k0;
           const s = sampleSeq(l.keys, tm), q = s.q.clone().normalize(), sn = Math.sqrt(Math.max(0, 1 - q.w * q.w)), sg = q.w < 0 ? -1 : 1;
           return sn < 1e-9 ? [tm, 0, 1, 0, 0, s.p.x, s.p.y, s.p.z] : [tm, sg * q.x / sn, sg * q.y / sn, sg * q.z / sn, 2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI, s.p.x, s.p.y, s.p.z]; });
       };
+      const moving = new Set(motionList(true).filter(m => m.on).map(m => m.joint));   // joints with added motions (twins too)
       const moved = (l, keys) => (warpPairs(l.classic) ? keys.map(k => [Math.round(unwarp(l.classic, k[0])), ...k.slice(1)]) : keys);
       return D.seq.limbs.map(l => ({ name: l.name, classic: l.classic, keys: moved(l, withNudgeKeys(l).map(k => {
-        if (P.limbAdj[l.classic] || P.motions.some(m => m.on && m.joint === l.classic)) {   // bake the limb's adjustments (and added motions) into the key
+        if (P.limbAdj[l.classic] || moving.has(l.classic)) {   // bake the limb's adjustments (and added motions) into the key
           const q = scaleRot(l.classic, qOfKey(k), true, k[0]).normalize(), sn = Math.sqrt(Math.max(0, 1 - q.w * q.w)), sg = q.w < 0 ? -1 : 1;
           const ang = 2 * Math.acos(Math.min(1, Math.abs(q.w))) * 180 / Math.PI;
           const pp = adjPos(l.classic, new THREE.Vector3(k[5], k[6], k[7]), true, k[0]);
@@ -751,8 +789,7 @@
     const eulerOf = (q) => { const e = new THREE.Euler().setFromQuaternion(q, 'ZXY'), d = 180 / Math.PI; return [-e.x * d, e.z * d, e.y * d]; };   // [tilt, roll, yaw], as offsetQ takes them (corrections)
     // a pose's angles: the heading (yaw) outermost, so turning the whole avatar changes only the yaw; tilt is the pitch
     // along the way the joint points, roll the lean across it; tilt 0 and roll 0 = level whatever the heading
-    const poseEuler = (q) => { const e = new THREE.Euler().setFromQuaternion(q, 'YXZ'), d = 180 / Math.PI; return [-e.x * d, e.z * d, e.y * d]; };
-    const poseQ = (r) => new THREE.Quaternion().setFromEuler(new THREE.Euler(-r[0] * Math.PI / 180, r[2] * Math.PI / 180, r[1] * Math.PI / 180, 'YXZ'));
+    const poseEuler = Turns.ofQ, poseQ = Turns.toQ;   // a pose's [tilt, roll, yaw] (turns.js)
     function jointPose(c, ts, frame = 'ground') {
       const node = awNodes[c], l = seqByClassic[c]; if (!node) return null;
       const rest = restPoses()[c]; update(ts); awRoot.updateMatrixWorld(true);
@@ -804,7 +841,7 @@
       const up = new THREE.Vector3(0, 1, 0).applyQuaternion(now.multiply(rest.invert()));
       return Math.acos(Math.min(1, Math.max(-1, up.y))) * 180 / Math.PI;
     }
-    return { clearTextures: () => { texObjs = {}; }, compileExpr, axisFromWorld, axisToWorld: (c, v) => (awNodes[c] ? axisWorld(c, v).toArray() : null), viewDirection, hasBone: (c) => !!boneOf(c), jointScreen, moves, levelError, jointPose, solveCorrection, textureUrl: null, get hasImages() { return texMats.length > 0; }, get slNodes() { return slNodes; }, syncSkelDist, centerX, setView: (p) => setView(p), cropSource, warp, unwarp, keyTimesOrig, P, load, layout, update, render, clearanceOf, jointHeight, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, withP, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
+    return { clearTextures: () => { texObjs = {}; }, compileExpr, attached, jointScreen, moves, levelError, jointPose, solveCorrection, textureUrl: null, get hasImages() { return texMats.length > 0; }, get slNodes() { return slNodes; }, syncSkelDist, centerX, setView: (p) => setView(p), cropSource, warp, unwarp, keyTimesOrig, P, load, layout, update, render, clearanceOf, jointHeight, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, withP, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
              get hasSource() { return !!(D && D.source && D.source.duration > 0); }, get pelvisMoves() { const l = seqByClassic['pelvis']; return !!(l && l.keys.some(k => Math.abs(k[6] - pelvisMeanY) > 1e-4)); } };
   })();
 

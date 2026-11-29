@@ -3,8 +3,8 @@
 (function () {
   'use strict';
 
-  // make(scene, view): view gives camera, canvas, pxWorld(p) (metres per pixel there), P (the viewer's settings) and
-  // moves(joint). build() after each load, with the avatar's joint nodes; draw() and size() every frame.
+  // make(scene, view): view gives camera, canvas, pxWorld(p) (metres per pixel there), P (the viewer's settings),
+  // moves(joint) and hovered() (the joint to light up, or null). build() after each load, with the avatar's joint nodes; draw() and size() every frame.
   const DOT_PX = 8;   // full size at the normal viewing distance (about 16 px across); zooming in they stop growing at that
   const dotGeom = new THREE.SphereGeometry(1, 12, 9);
   const dotMat = new THREE.MeshBasicMaterial({ color: 0xf2b134, depthTest: false, transparent: true, opacity: .95 });
@@ -43,8 +43,9 @@
       const show = P.showJoints || P.jointsOnly; if (!lines || !root) return;
       const fo = P.focusOf && P.focusOf(), focus = fo ? fo.joint : P.selected;   // the joint the selected tool is on, white (Adjust a limb's, with its rings, unless another tool says)
       lines.visible = show; root.visible = show;
+      const hv = view.hovered && view.hovered();   // a pick button waiting: the joint under the pointer, lit
       for (const m of marks) { const c = m.userData.classic, still = !view.moves(c);
-        m.material.color.setHex(c === focus ? 0xffffff : (still ? 0x6b7385 : (P.limbAdj[c] ? 0x7fd4ff : 0xf2b134))); m.material.opacity = still && c !== focus ? 0.6 : 0.95; }
+        m.material.color.setHex(c === hv ? 0x5ef0c0 : (c === focus ? 0xffffff : (still ? 0x6b7385 : (P.limbAdj[c] ? 0x7fd4ff : 0xf2b134)))); m.material.opacity = still && c !== focus && c !== hv ? 0.6 : 0.95; }
       if (!show) return;
       awRoot.updateMatrixWorld(true);
       const wp = new THREE.Vector3(), wq = new THREE.Quaternion();
@@ -52,7 +53,7 @@
       const sel = !fo && marks.find(m => m.userData.classic === P.selected);
       rings.visible = !!sel; if (sel) { rings.position.copy(sel.userData.group.position); rings.quaternion.copy(sel.userData.group.quaternion); }
       const mc = !fo && P.selected && P.mirrorShown ?   // its mirror's rings: like its own, only while Adjust a limb is the tool
-        (P.selected.startsWith('lf') ? 'rt' + P.selected.slice(2) : (P.selected.startsWith('rt') ? 'lf' + P.selected.slice(2) : null)) : null;
+        limbo.Turns.mirrorJoint(P.selected) : null;
       const ms = mc && marks.find(m => m.userData.classic === mc);
       mirrorRings.visible = !!ms; if (ms) { mirrorRings.position.copy(ms.userData.group.position); mirrorRings.quaternion.copy(ms.userData.group.quaternion); mirrorRings.scale.copy(rings.scale); }
       const pts = [], a = new THREE.Vector3(), b = new THREE.Vector3();
@@ -61,7 +62,8 @@
     }
     function size() {   // the dots keep about the same size on the screen, up to their size in the world
       const v = new THREE.Vector3();
-      for (const m of marks) { m.getWorldPosition(v); const r = Math.min(m.userData.rMax, DOT_PX * view.pxWorld(v)); m.userData.r = r; m.scale.setScalar(r); m.userData.axes.scale.setScalar(r * 3.2); m.userData.axes.visible = P.showAxes !== false;
+      const hv = view.hovered && view.hovered();
+      for (const m of marks) { m.getWorldPosition(v); const r = Math.min(m.userData.rMax, DOT_PX * view.pxWorld(v)); m.userData.r = r; m.scale.setScalar(m.userData.classic === hv ? r * 1.5 : r); m.userData.axes.scale.setScalar(r * 3.2); m.userData.axes.visible = P.showAxes !== false;
         if (m.userData.classic === P.selected) rings.scale.setScalar(r * 4.5); }
     }
     function screen(c) {   // where a joint's dot is on the screen (page pixels), or null

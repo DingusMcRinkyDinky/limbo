@@ -41,7 +41,8 @@ function and puts what it offers on the shared `limbo` object.
 | py.js | Python in the page (Pyodide) and the limbo package |
 | state.js | what is loaded (`S`) and the part that plays (`R`) |
 | formula.js | Motion's formula reader (pure: the joints a formula may name are given to it) |
-| gizmos.js | the view's gizmos: the direction gizmo in the corner and Motion's axis rings (drawing and picking; the viewer says where a joint's axes point) |
+| turns.js | the app's rotation words: [tilt, roll, yaw] to and from a quaternion (yaw, then tilt, then roll), the gimbal axes, the reading nearest a given one (for drags that count turns or not), mirroring |
+| gizmos.js | the view's gizmos: the direction gizmo in the corner and Motion's handles (rings, arrows: drawing, picking, what a drag changes; the viewer says where a joint's frames are) |
 | skeleton.js | the joint dots, bones and Adjust a limb's rings over the avatar, and which dot is under the pointer |
 | viewer.js | the 3D view: the figures, posing, corrections, Motion's maths, measuring, the camera |
 | playback.js | the playhead, speed, the frame loop |
@@ -90,8 +91,8 @@ will be saved) never changes and restores them by hand: `V.withP({ plantCurve: n
 and puts them back whatever happens. What goes into the file is measured as saved: no Motion preview
 (`preview: null`), the motions shown (`hideMotions: false`).
 
-What the viewer asks while it draws (which joint is white, where Motion's axis rings are) is a function the owner sets
-once (`P.focusOf`, `P.axisPickOf`), not a value another part keeps up to date on a timer.
+What the viewer asks while it draws (which joint is white, where Motion's handles are and what their drags do) is a function the owner sets
+once (`P.focusOf`, `P.handlesOf`), not a value another part keeps up to date on a timer.
 
 ## Signals
 

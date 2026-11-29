@@ -120,9 +120,14 @@ def _pick_joint(p, joint, button="#m-joint"):   # the searchable joint list: typ
     p.click(button); p.fill("#pick-search", joint); p.keyboard.press("Enter"); p.wait_for_timeout(100)
 
 
-def _add_motion(app, joint, kind, axis, expr):
+def _amount(p, **amt):   # Motion's amount fields: yaw=, tilt=, roll= (degrees) or left=, up=, fwd= (cm)
+    for k, v in amt.items():
+        p.fill(f"#m-{k}", str(v)); p.dispatch_event(f"#m-{k}", "input")
+
+
+def _add_motion(app, joint, kind, expr, **amt):
     p = app.page
-    _pick_joint(p, joint); p.select_option("#m-kind", kind); p.select_option("#m-axis", axis)
+    _pick_joint(p, joint); p.select_option("#m-kind", kind); _amount(p, **amt)
     p.fill("#m-expr", expr); p.dispatch_event("#m-expr", "input"); p.select_option("#m-span", "all"); p.click("#m-add"); p.wait_for_timeout(300)
 
 
@@ -130,10 +135,10 @@ def test_motion_wave_bob_values_and_errors(app):
     app.pause(); app.tool("mot")
     pose = lambda c, ts: app.js(f"limboDebug.V.jointPose('{c}', {ts}, 'parent')")
     y0 = pose("head", 0.2625)["rot"][2]
-    _add_motion(app, "head", "rot", "up", "15*sin(2*pi*2*u)")
-    assert abs(pose("head", 0.2625)["rot"][2] - y0 - 15) < 0.6
+    _add_motion(app, "head", "rot", "sin(2*pi*2*u)", yaw=15)
+    assert abs(pose("head", 0.2625)["rot"][2] - y0 - 15) < 1.0
     t0 = pose("lfknee", 0.9)["rot"][0]
-    _add_motion(app, "lfknee", "rot", "left", "0.5*tilt")
+    _add_motion(app, "lfknee", "rot", "0.5*tilt", yaw=0, tilt=1)
     assert abs(pose("lfknee", 0.9)["rot"][0] - 1.5 * t0) < 0.6
     app.page.fill("#m-expr", "3*sine(u)"); app.page.dispatch_event("#m-expr", "input")
     assert "unknown word" in app.page.inner_text("#m-err") and app.page.is_disabled("#m-add")
@@ -149,21 +154,22 @@ def test_motion_preview_shapes_and_formula_words(app):
     _pick_joint(p, "head"); p.select_option("#m-span", "all")
     p.click("#m-shape"); p.fill("#pick-search", "wave"); p.keyboard.press("Enter"); p.wait_for_timeout(100)
     assert "a wave" in p.inner_text("#m-shape") and "sin(" in p.input_value("#m-expr")
+    _amount(p, yaw=10)
     p.check("#optbar [data-m='m-preview']"); p.wait_for_timeout(400)   # the bar's tick box is the window's
     assert p.is_checked("#m-preview") and abs(pose() - y0) > 3 and app.js("limboDebug.V.P.motions.length") == 0
-    p.fill("#m-amt", "20"); p.dispatch_event("#m-amt", "input"); p.wait_for_timeout(400)   # live: follows the form
+    _amount(p, yaw=20); p.wait_for_timeout(400)   # live: follows the form
     y20 = pose(); assert abs(y20 - y0) > 10
     p.uncheck("#m-preview"); p.wait_for_timeout(400)
     assert abs(pose() - y0) < 0.3
     # your own formula: saved under a name, listed first, picked back
-    p.fill("#m-expr", "5*u"); p.dispatch_event("#m-expr", "input")
+    p.fill("#m-expr", "u^2"); p.dispatch_event("#m-expr", "input")
     p.click("#m-save"); p.fill("#m-save-name", "slow turn"); p.keyboard.press("Enter")
     assert "slow turn" in p.inner_text("#m-shape") and "slow turn" in p.inner_text("#status")
     p.click("#m-shape"); p.fill("#pick-search", "wave"); p.keyboard.press("Enter")
     p.click("#m-shape"); p.fill("#pick-search", ""); p.wait_for_timeout(100)
     assert p.inner_text("#pick-list .pick-head >> nth=0") == "Your formulas"
     p.fill("#pick-search", "slow turn"); p.keyboard.press("Enter")
-    assert p.input_value("#m-expr") == "5*u"
+    assert p.input_value("#m-expr") == "u^2"
     # removing it asks first: cancel keeps it, Remove removes it
     p.click("#m-shape"); p.click("#pick-list .pick-row:has-text('slow turn') button[title=remove]")
     assert p.is_visible("#ask") and "slow turn" in p.inner_text("#ask-title")
@@ -179,28 +185,76 @@ def test_motion_preview_shapes_and_formula_words(app):
     assert p.inner_text("#status").startswith("Added head")
 
 
-def test_motion_axis_from_the_rings_bone_twist_and_view(app):
+def _handle(app, k, **info):   # one drag of a Motion handle, as the view sends it (start, a move, end)
+    app.js("(() => { const s = limboDebug.V.P.handlesOf(); s.drag('start', { k: '%s' }); s.drag('move', Object.assign({ k: '%s' }, %s)); s.drag('end', {}); return null; })()"
+           % (k, k, info.get("js", "{}")))
+
+
+def test_motion_handles_rings_aim_turns_and_twist(app):
     p = app.page; app.pause(); app.tool("mot")
     h = lambda c: app.js(f"limboDebug.V.jointHeight('{c}')")
     _pick_joint(p, "lfshoulder"); p.select_option("#m-span", "all")
-    p.fill("#m-expr", "60"); p.dispatch_event("#m-expr", "input")
-    assert not app.js("limboDebug.V.P.axisPickOf()")   # no rings until the pick button asks for them
-    p.click("#m-apick"); p.wait_for_timeout(300)
-    assert (app.js("limboDebug.V.P.axisPickOf()") or {}).get("joint") == "lfshoulder"   # the rings are up
+    assert p.inner_text("#m-twin").startswith("Right shoulder")   # the twin is the mirror until another is chosen
+    spec = app.js("(() => { const s = limboDebug.V.P.handlesOf(); return s && { joint: s.joint, kind: s.kind, amt: s.amt }; })()")
+    assert spec == {"joint": "lfshoulder", "kind": "rot", "amt": [0, 0, 0]}   # the rings start at no change
+    _handle(app, "yaw", js="{ deg: 30 }"); assert p.input_value("#m-yaw") == "30"   # round a ring: that number alone
+    _amount(p, yaw=0, tilt=400)
+    tilt_axis = "new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(-1, 0, 0), 100 * Math.PI / 180)"
+    round_once = "(() => { const s = limboDebug.V.P.handlesOf(), q = () => %s; s.drag('start', { k: 'aim' }); for (let i = 0; i < 4; i++) s.drag('move', { k: 'aim', pre: q() }); s.drag('end', {}); return null; })()" % tilt_axis
+    app.js(round_once)   # aims: dragged round more than once it adds no turn, and keeps the one typed in
+    assert abs(float(p.input_value("#m-tilt")) - 440) < 0.5, p.input_value("#m-tilt")
+    p.select_option("#m-aim", "count"); _amount(p, tilt=0)
+    app.js(round_once)
+    assert abs(float(p.input_value("#m-tilt")) - 400) < 0.5, p.input_value("#m-tilt")   # counts turns: round once and more
+    _amount(p, tilt=60); p.check("#m-preview"); p.wait_for_timeout(400)
     e0 = h("lfelbow")
-    app.js("window.dispatchEvent(new CustomEvent('limbo-axis', { detail: 'bone' }))")   # as a click on the bone does
-    assert p.input_value("#m-axis") == "bone" and p.get_attribute("#m-apick", "aria-pressed") == "false"   # picked: the rings go
-    p.click("#m-add"); p.wait_for_timeout(500)
-    assert abs(h("lfelbow") - e0) < 0.002   # a twist about the bone leaves the elbow where it was
-    assert "around its bone" in p.inner_text("#m-list")
-    app.js("window.dispatchEvent(new CustomEvent('limbo-axis', { detail: 'fwd' }))"); p.click("#m-add"); p.wait_for_timeout(500)
-    assert abs(h("lfelbow") - e0) > 0.02    # about forward it swings the arm
-    app.js("window.dispatchEvent(new CustomEvent('limbo-axis', { detail: 'view' }))")
-    assert p.input_value("#m-axis") == "view" and p.is_visible("#m-reaim")
+    app.js("(() => { const s = limboDebug.V.P.handlesOf(); s.drag('start', { k: 'aim' }); s.drag('move', { k: 'aim', post: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, -1, 0), 0.8) }); return null; })()")
+    p.wait_for_timeout(400)
+    app.js("(() => { limboDebug.V.P.handlesOf().drag('cancel', {}); return null; })()")   # Escape or a right-click puts it back
+    assert abs(float(p.input_value("#m-tilt")) - 60) < 0.01
+    # the twin, mirrored: the right shoulder turns the same way, left and right reversed
+    p.uncheck("#m-preview"); _amount(p, tilt=0, yaw=30); p.check("#m-twin-on"); p.click("#m-add"); p.wait_for_timeout(500)
+    m = app.js("limboDebug.V.P.motions.at(-1)")
+    assert m["twin"] == {"joint": "rtshoulder", "mirror": True}
+    # what Motion turned each shoulder by, in its own frame (a steady change, 1.0 s into 2.1): the same, mirrored
+    turned = app.js("""(() => { const V = limboDebug.V, out = {};
+      for (const c of ['lfshoulder', 'rtshoulder']) { const w = V.jointPose(c, 1.0, 'parent').dq; const b = V.withP({ hideMotions: true }, () => V.jointPose(c, 1.0, 'parent').dq);
+        out[c] = limbo.Turns.ofQ(b.clone().invert().multiply(w)); }
+      return out; })()""")
+    share = 1.0 / app.js("limboDebug.V.duration")
+    assert abs(turned["lfshoulder"][2] - 30 * share) < 0.5 and abs(turned["rtshoulder"][2] + 30 * share) < 0.5, turned
+
+
+def test_motion_range_ends_offsets_follow_turns_and_shapes_are_named(app):
+    p = app.page; app.pause(); app.tool("mot")
+    pose = lambda c, t: app.js(f"limboDebug.V.jointPose('{c}', {t}, 'parent')")
+    _pick_joint(p, "lfknee"); _amount(p, tilt=30); p.select_option("#m-span", "times")
+    p.fill("#m-from", "0"); p.fill("#m-to", "500"); p.dispatch_event("#m-to", "input")
     p.click("#m-add"); p.wait_for_timeout(300)
-    vec = app.js("limboDebug.V.P.motions.at(-1).vec")
-    assert vec and abs(sum(x * x for x in vec) - 1) < 0.01   # the direction is kept with the motion
-    p.select_option("#m-kind", "pos"); assert p.is_hidden("#m-axis option[value=bone]")
+    base = lambda t: (p.click("#mo-orig"), pose("lfknee", t)["rot"][0], p.click("#mo-orig"))[1]
+    assert abs(pose("lfknee", 0.8)["rot"][0] - base(0.8)) < 0.3   # after its range it goes back
+    p.click("#m-list .m-row button:has-text('edit')"); p.select_option("#m-after", "stay"); p.click("#m-add"); p.wait_for_timeout(300)
+    assert abs(pose("lfknee", 0.8)["rot"][0] - base(0.8) - 30) < 2   # or stays
+    p.click("#mo-reset")
+    # the turtle: turn the pelvis a quarter left and keep it, then move forward: it moves to the avatar's left
+    _pick_joint(p, "pelvis"); _amount(p, yaw=90, tilt=0); p.select_option("#m-span", "times")
+    p.fill("#m-from", "0"); p.fill("#m-to", "300"); p.dispatch_event("#m-to", "input"); p.select_option("#m-after", "stay"); p.click("#m-add")
+    p.select_option("#m-kind", "pos"); _amount(p, left=0, up=0, fwd=20); p.fill("#m-from", "400"); p.fill("#m-to", "800"); p.dispatch_event("#m-to", "input"); p.click("#m-add"); p.wait_for_timeout(300)
+    moved = [a - b for a, b in zip(pose("pelvis", 1.0)["pos"], (p.click("#mo-orig"), pose("pelvis", 1.0)["pos"], p.click("#mo-orig"))[1])]
+    assert abs(moved[0] - 20) < 3 and abs(moved[2]) < 3, moved
+    # a typed formula that is one of the shapes shows its name
+    p.fill("#m-expr", "sin(2 * pi * 3 * u)"); p.dispatch_event("#m-expr", "input")
+    assert p.inner_text("#m-shape").startswith("a wave") and p.input_value("#m-reps") == "3"
+    p.fill("#m-expr", "u^3"); p.dispatch_event("#m-expr", "input"); assert p.inner_text("#m-shape").startswith("custom")
+
+
+def test_joint_pick_keeps_the_cross_hair_and_hides_the_handles(app):
+    p = app.page; app.pause(); app.tool("mot")
+    assert app.js("!!limboDebug.V.P.handlesOf()")
+    p.click("#m-jpick"); assert not app.js("limboDebug.V.P.handlesOf()")   # while a pick waits: no rings in the way
+    x, y = app.js("limboDebug.V.jointScreen('rtknee')"); p.mouse.move(x, y); p.wait_for_timeout(200)
+    assert app.js("document.querySelector('#view canvas').style.cursor") == "crosshair"
+    p.keyboard.press("Escape"); assert app.js("!!limboDebug.V.P.handlesOf()")
 
 
 def test_the_selected_tool_decides_what_a_joint_click_does(app):
@@ -239,13 +293,13 @@ def test_the_selected_tool_decides_what_a_joint_click_does(app):
 
 def test_escape_puts_a_dragged_value_back(app):
     p = app.page; app.pause(); app.tool("mot")
-    box = p.locator(".scrub[data-scrub='m-amt']").bounding_box(); x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    box = p.locator(".scrub[data-scrub='m-yaw']").bounding_box(); x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
     p.mouse.move(x, y); p.mouse.down(); p.mouse.move(x + 60, y, steps=6)
-    assert p.input_value("#m-amt") != "10"
+    assert p.input_value("#m-yaw") != "0"
     p.keyboard.press("Escape"); p.mouse.up()
-    assert p.input_value("#m-amt") == "10"
-    p.focus("#m-amt"); p.fill("#m-amt", "44"); p.keyboard.press("Escape")
-    assert p.input_value("#m-amt") == "10"
+    assert p.input_value("#m-yaw") == "0"
+    p.focus("#m-yaw"); p.fill("#m-yaw", "44"); p.keyboard.press("Escape")
+    assert p.input_value("#m-yaw") == "0"
 
 
 def test_review_fixes_preview_close_search_undo_ask_and_pick(app):
@@ -254,13 +308,11 @@ def test_review_fixes_preview_close_search_undo_ask_and_pick(app):
     app.tool("floor"); p.check("#snap-on"); p.wait_for_timeout(900)
     curve0 = app.js("JSON.stringify(limboDebug.V.P.plantCurve)")
     app.tool("mot"); _pick_joint(p, "pelvis"); p.select_option("#m-kind", "pos"); p.select_option("#m-span", "all")
-    p.fill("#m-expr", "20"); p.dispatch_event("#m-expr", "input"); p.check("#m-preview"); p.wait_for_timeout(1200)
+    _amount(p, up=20); p.fill("#m-expr", "1"); p.dispatch_event("#m-expr", "input"); p.check("#m-preview"); p.wait_for_timeout(1200)
     assert app.js("JSON.stringify(limboDebug.V.P.plantCurve)") == curve0
     p.uncheck("#m-preview"); p.wait_for_timeout(300)
-    # an axis pick waiting stops when the kind becomes an offset, and when another tool is selected
-    p.select_option("#m-kind", "rot"); p.click("#m-apick"); p.select_option("#m-kind", "pos")
-    assert p.get_attribute("#m-apick", "aria-pressed") == "false" and not app.js("limboDebug.V.P.pickCursor")
-    p.click("#m-jpick"); p.click("#t-seam"); assert p.get_attribute("#m-jpick", "aria-pressed") == "false"
+    # a joint pick waiting stops when another tool is selected
+    p.click("#m-jpick"); p.click("#t-seam"); assert p.get_attribute("#m-jpick", "aria-pressed") == "false" and not app.js("limboDebug.V.P.pickCursor")
     # closing a window is not using it: the tool stays
     app.tool("skip"); p.click("#t-seam"); p.click("#g-skip [data-close-win]")
     assert p.get_attribute("#t-seam", "aria-pressed") == "true"
@@ -286,7 +338,7 @@ def test_the_curves_follow_the_selected_tools_joint(app):
 
 def test_motion_is_saved_in_the_file(app, tmp_path):
     app.pause(); app.tool("mot")
-    _add_motion(app, "head", "rot", "up", "30*sin(2*pi*2*u)")
+    _add_motion(app, "head", "rot", "sin(2*pi*2*u)", yaw=30)
     with app.page.expect_download() as dl:
         app.page.click("#save")
     f = tmp_path / "out.seq"; dl.value.save_as(f)
@@ -358,7 +410,7 @@ def test_undo_and_redo_step_back_through_every_kind_of_edit(app):
     # 2. Set floor: snapping on (a trusted click)
     app.tool("floor"); p.check("#snap-on"); p.wait_for_timeout(900)
     # 3. Motion: a wave on the head
-    app.tool("mot"); _pick_joint(p, "head"); p.select_option("#m-span", "all"); p.click("#m-add"); p.wait_for_timeout(900)
+    app.tool("mot"); _pick_joint(p, "head"); _amount(p, yaw=10); p.select_option("#m-span", "all"); p.click("#m-add"); p.wait_for_timeout(900)
     assert hist()["undo"] >= 3, hist()
     assert app.js("limboDebug.V.P.motions.length") == 1
     p.mouse.click(700, 400) if False else None

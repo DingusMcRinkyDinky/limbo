@@ -16,7 +16,7 @@ if (check) console.log = (() => { const out = []; const f = (...a) => out.push(a
 // without the snap, say) uses V.withP(settings, fn), which puts them back. A new setting goes in this table.
 const P_OWNERS = {
   motions: ['motions', 'seam: an applied bridge cuts and shifts them', 'hist: undo'],
-  preview: ['motions'], axisPickOf: ['motions'], pickCursor: ['motions'],
+  preview: ['motions'], handlesOf: ['motions'], pickCursor: ['motions'],
   limbAdj: ['limbs', 'feet: its automatic corrections', 'seam: an applied bridge cuts them', 'clip: a new clip', 'hist: undo'],
   selected: ['limbs'], mirrorShown: ['limbs'],
   bridge: ['seam', 'timeline: a bracket moved, it no longer fits', 'clip: a new clip', 'hist: undo'],

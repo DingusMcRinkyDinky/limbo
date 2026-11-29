@@ -5,6 +5,7 @@ splash.js
 py.js
 state.js
 formula.js
+turns.js
 gizmos.js
 skeleton.js
 viewer.js

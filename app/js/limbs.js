@@ -6,7 +6,7 @@
   const { V } = limbo.Viewer;
   const { Picker, Playback, Timeline, Tools } = limbo;   // the other parts this one uses
 
-  const mirrorOf = (c) => c.startsWith('lf') ? 'rt' + c.slice(2) : (c.startsWith('rt') ? 'lf' + c.slice(2) : null);
+  const mirrorOf = limbo.Turns.mirrorJoint;
   const NEUTRAL = { f: 1, fax: null, about: 'avg', wr: 0, rot: [0, 0, 0], tf: 1, tfax: null, tabout: 'avg', wp: 0, pos: [0, 0, 0], nudges: [], retimes: [] };
   const isNeutral = (a) => Math.abs(a.f - 1) < 1e-6 && Math.abs(a.tf - 1) < 1e-6 && !(a.fax && a.fax.some(v => Math.abs(v - 1) > 1e-6)) && !(a.tfax && a.tfax.some(v => Math.abs(v - 1) > 1e-6)) && !a.rot.some(v => Math.abs(v) > 1e-6) && !a.pos.some(v => Math.abs(v) > 1e-6) && !(a.nudges && a.nudges.length) && !(a.retimes && a.retimes.length);
   const swapLR = (n) => ({ left: 'right', right: 'left' }[n] || n);

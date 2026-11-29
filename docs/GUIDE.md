@@ -71,25 +71,32 @@ has there. The bridge is first a preview ("remove", "apply"); applying makes it 
 the clip: the clip is cut to the brackets, the bridge is added and the timeline grows;
 "undo bridge" restores the clip from before. Its "show original" plays the loop without
 the bridge. Adjust a limb, Set floor and Loop seam each have a "show original"; the
-banner at the top says what is hidden, and O flips the one in the window used last. Motion (a tool) adds rotations or offsets to a joint (or the whole avatar; the joint comes
-from the same searchable list as Locate frame's, with its own favourites) over the
-selected range or the whole clip, each defined by a formula in u (0 to 1 across the range)
-and t (seconds): pick a shape (a steady change, a wave, a bob, an ease in and out) with an
-amount and repeats and it writes the formula, or type your own (+ - * / ^, brackets, pi,
-sin, cos, abs, min, max, sqrt, ...). The shape is picked from a searchable list with
-favourites; "save as…" keeps the formula under a name, and your formulas come first in that
-list (× removes one). "insert ▾" lists every word a formula understands, each with what it
-means, and puts the one you pick where the cursor is. "preview" (in the bar and the window)
-shows the motion as you change it, before it is added; Add keeps it. What a rotation turns
-"about" is up, left or fwd (the joint's own), "its bone" (a twist along the bone, so the
-bone itself stays put) or "your view" (the direction you look along when you pick it; ↻
-takes it again). The pick button beside it draws rings round the joint in the view: red,
-green and blue for left, up and forward, a white one facing you for your view, and the bone
-in light blue; click one to pick it. The pick button beside the joint waits for a click on a
-joint (with Motion selected a click on a joint picks it anyway). A formula can use the joint's own values at that
+banner at the top says what is hidden, and O flips the one in the window used last. Motion (a tool) adds a rotation or an offset to a joint (the joint comes from the same
+searchable list as Locate frame's, with its own favourites, or from a click on it in the
+view; the pick button waits for that click with a cross-hair and lights up the joint under
+it). "and" adds the same motion to a second joint, its mirror at first, "mirrored" with left
+and right reversed. The amount is three numbers: yaw, tilt and roll in degrees, applied one
+after another in the joint's own frame (as the curves read them back; past 360° it turns
+round more than once), or left, up and forward in cm. An offset moves along the directions
+the joint faces after the motions before it, so a turn that stays steers the moves after it.
+On the joint in the view, rings show the three turns (green yaw, red tilt, blue roll; drag
+round one to change that number) and an arrow where the joint's bone points at the full
+amount: drag it to aim, Ctrl+drag to twist along the bone; "the arrow aims" keeps whole
+turns already typed in and adds none, "counts turns" counts them as it goes round. For an
+offset, an arrow along each direction and one to where the joint moves to, all draggable.
+Escape or a right-click while dragging puts it back; "rings and arrow" hides them. The shape
+says how much of the amount applies at each moment (1 = all of it), over the selected range,
+the whole clip or times you type, and then "goes back" (adds nothing after its range) or
+"stays": a steady change, a wave, a bob, an ease in and out, your own formulas (saved with
+"save as…", listed first, × removes one), or a formula you type in u (0 to 1 across the
+range) and t (seconds); a typed formula that is one of the shapes shows its name. "insert ▾"
+lists every word a formula understands, each with what it means, and puts the one you pick
+where the cursor is. "preview" (in the bar and the window) shows the motion as you change
+it, before it is added; Add keeps it. A formula can use the joint's own values at that
 moment, tilt, roll, yaw (degrees) and left, up, fwd (cm), as the sequence has them with
 the limb adjustments but before Motion, and another joint's as head.tilt, pelvis.up and
-the like: 0.5*tilt makes a joint swing half as far again, 0.3*pelvis.up adds a little of
+the like: with tilt 1° as the amount, 0.5*tilt makes a joint swing half as far again;
+with up 1 cm, 0.3*pelvis.up adds a little of
 the hips' bob to the head. Each is listed with an on/off box, edit and remove;
 the window has reset (every added motion, with undo) and its own "show original"; saving bakes them in with a
 key every 1/30 s. "Fit as a walk", in the Fit section, does the usual steps for a walk in
