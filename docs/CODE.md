@@ -100,3 +100,11 @@ once (`P.focusOf`, `P.axisPickOf`), not a value another part keeps up to date on
   for a part that keeps something going only while its tool is in use (a pick waiting for a click).
 - The options bar's mirrors are the one deliberate poll (every 150 ms): the windows' controls also change without
   events (a new clip, undo), and reading a few of them is cheap.
+
+## The stylesheet
+
+`app/style.css` is in sections, each headed `/* ---- ... ---- */`: the page and shared controls, the layout, the side
+panel, the tool column, the options bar, the view toolbar, the view, the timeline, tool windows in general, then one
+section per tool (Adjust a limb, Locate frame, Set floor, Loop seam, Motion, settings), the pop-ups and the start-up
+screen. A new rule goes in its part's section, after the rules it builds on (the order within a section matters where
+two rules are equally specific).
