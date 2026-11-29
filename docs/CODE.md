@@ -81,7 +81,11 @@ depending on what is picked in it: what follows a choice that changes length get
 
 The options bar stays on one line on a 1080p screen (1920 px wide, side panel open; a test checks every tool's): it holds what you use while working in the view (for Motion: the joint and its
 pick, rotation or offset, the three numbers, Add, preview, the rings); everything else is in the window, opened from
-"More options…". A choice that does not apply now (its tick box off) is greyed (`.dim`), not hidden.
+"More options…". A choice that does not apply now (its tick box off) is greyed (`.dim`), not hidden. On a
+narrower screen the bar leaves out words, least needed first (`data-drop="1"`, then `"2"`, ...; tools.js `fitBar`),
+until it fits; they come back when there is room. Anything the bar forwards to the window carries the bar's copy as
+`detail.from` (clicks and changes alike), and code that opens a popup for the user passes it on, so the popup opens
+where the user clicked.
 
 ## The viewer's settings (`V.P`)
 

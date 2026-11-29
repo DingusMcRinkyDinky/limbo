@@ -170,7 +170,8 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 #optbar.off .ob { display: none !important; }
 #optbar .grow { flex: 1; }
 #optbar .sep { width: 1px; height: 20px; background: var(--line); }
-#optbar .ob-end { margin-left: auto; }   /* the links at the end: on the right, also when the bar has to wrap */
+#optbar .ob-end { margin-left: auto; }
+#optbar .dropped { display: none !important; }   /* a word left out so the bar fits one line (tools.js, fitBar) */   /* the links at the end: on the right, also when the bar has to wrap */
 #optbar .hint { color: var(--muted); }
 #optbar b { color: var(--aw); font-weight: 600; }
 #optbar label { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }

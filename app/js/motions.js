@@ -52,7 +52,10 @@
     $('m-mirrorw').hidden = !twin;
     $('m-twinp').classList.toggle('dim', !$('m-twin-on').checked);   // greyed while "and" is off: it does not apply
   }
-  $('m-twin-on').addEventListener('change', () => { if ($('m-twin-on').checked && !twin) { $('m-twin-on').checked = false; $('m-twin').click(); } renderTwin(); updatePreview(); });
+  $('m-twin-on').addEventListener('change', (e) => {   // ticked with no joint chosen yet: the list opens, under the box ticked
+    if ($('m-twin-on').checked && !twin) { $('m-twin-on').checked = false; $('m-twin').dispatchEvent(new CustomEvent('click', { detail: { user: true, from: (e.detail && e.detail.from) || null } })); }
+    renderTwin(); updatePreview();
+  });
   $('m-mirror').addEventListener('change', updatePreview);
   function warnStill() {   // turning a joint with nothing on it shows nothing: say so (it is still allowed)
     if (V.D && kind() === 'rot' && !V.attached(joint)) status('Turning ' + nameOf(joint) + ' changes nothing you can see: nothing is attached to it.');

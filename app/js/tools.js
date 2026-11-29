@@ -94,12 +94,26 @@
     } else if (m.textContent !== o.textContent) m.textContent = o.textContent;
     if ('disabled' in o && m.disabled !== o.disabled) m.disabled = o.disabled;
   }
+  let shownText = '';
   function sync() {
     const box = $('ob-' + selected); if (!box || bar.classList.contains('off')) return;
     box.querySelectorAll('[data-m]').forEach(syncOne);
+    if (box.textContent !== shownText) { shownText = box.textContent; fitBar(); }   // longer words (a joint's name): fit again
     box.querySelectorAll('[data-m-hide]').forEach(e => { const h = $(e.dataset.mHide).hidden; if (e.hidden !== h) e.hidden = h; });
     box.querySelectorAll('[data-m-show]').forEach(e => { const h = !$(e.dataset.mShow).hidden; if (e.hidden !== h) e.hidden = h; });
   }
+  // a bar that would need a second line drops words, least needed first (data-drop="1", then "2", ...), until it
+  // fits; wider again, they come back. A line is broken when an item starts below the first item's bottom.
+  function fitBar() {
+    const box = $('ob-' + selected); if (!box || box.hidden) return;
+    const drops = [...box.querySelectorAll('[data-drop]')].sort((a, b) => a.dataset.drop - b.dataset.drop);
+    drops.forEach(e => e.classList.remove('dropped'));
+    const broken = () => { const kids = [...box.children].filter(e => e.getClientRects().length); if (kids.length < 2) return false;
+      const first = kids[0].getBoundingClientRect(); return kids.some(e => e.getBoundingClientRect().top >= first.bottom - 1); };
+    for (const e of drops) { if (!broken()) break; e.classList.add('dropped'); }
+  }
+  let barWidth = 0;   // refit when the bar's width changes (not its height: that is what fitting changes)
+  new ResizeObserver(() => { if (bar.clientWidth !== barWidth) { barWidth = bar.clientWidth; requestAnimationFrame(fitBar); } }).observe(bar);
   // the side panel button shares the bar's bottom line, so it is as tall as the bar
   new ResizeObserver(() => $('app').style.setProperty('--bar-h', bar.offsetHeight + 'px')).observe(bar);
   // the joint the selected tool is on, white in the view: Adjust a limb's selected limb (with its rings), Motion's
@@ -121,7 +135,7 @@
     const m = e.target.closest('[data-m]'); if (!m) return; const o = $(m.dataset.m);
     if (m.type === 'checkbox') o.checked = m.checked; else o.value = m.value;
     if (m.tagName === 'INPUT' && m.type !== 'checkbox') o.dispatchEvent(userEvent('input'));
-    o.dispatchEvent(userEvent('change')); sync();
+    o.dispatchEvent(userEvent('change', m)); sync();   // from: the bar's copy, for anything the change opens
   });
   bar.addEventListener('click', e => { const m = e.target.closest('button[data-m]'); if (!m) return; $(m.dataset.m).dispatchEvent(userEvent('click', m)); sync(); });
 

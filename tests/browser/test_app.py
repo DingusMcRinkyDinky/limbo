@@ -196,6 +196,15 @@ def test_every_tools_bar_fits_one_line_on_a_1080p_screen(app):
     for t in ["adj", "skip", "floor", "seam", "mot"]:
         p.click(f"#t-{t}"); p.wait_for_timeout(200)
         assert app.js("document.getElementById('optbar').offsetHeight") <= 46, t   # one line (44 px), side panel open
+        assert not app.js("document.querySelectorAll('#optbar .dropped').length"), t   # with every word
+
+
+def test_a_narrower_bar_drops_words_least_needed_first(app):
+    p = app.page; app.pause(); p.click("#t-mot"); p.wait_for_timeout(300)
+    dropped = lambda: app.js("[...document.querySelectorAll('#ob-mot .dropped')].map(e => e.textContent)")
+    assert dropped() in (["add"], ["To", "add"]) and app.js("document.getElementById('optbar').offsetHeight") <= 46   # 1400 px: "add" first, one line
+    p.set_viewport_size({"width": 1920, "height": 960}); p.wait_for_timeout(400)
+    assert dropped() == []   # room again: it comes back
 
 
 def test_motion_handles_rings_aim_turns_and_twist(app):
