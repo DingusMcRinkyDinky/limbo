@@ -446,7 +446,7 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 #g-mot #m-err { flex-basis: 100%; }
 #g-mot #m-err:empty { display: none; }
 /* a pick button: the next click in the view picks (a joint, an axis); pressed while it waits */
-.pick-btn { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border-radius: 6px; color: var(--muted); background: transparent; border: 1px solid transparent; }
+.pick-btn { display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 6px; color: var(--muted); background: transparent; border: 1px solid transparent; }
 .pick-btn:hover:not(:disabled) { color: var(--fg); border-color: var(--line); }
 .pick-btn[aria-pressed="true"] { color: var(--aw); background: rgba(242,177,52,.16); border-color: rgba(242,177,52,.5); }
 #g-mot.changing { box-shadow: 0 6px 24px rgba(0,0,0,.35), inset 3px 0 0 var(--aw); border-color: rgba(242,177,52,.5); }
