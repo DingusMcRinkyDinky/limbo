@@ -79,7 +79,7 @@
         remove: async () => {
           const sure = await Ask.confirm({ title: 'Remove "' + f.name + '"?', text: 'The formula ' + f.expr + ' leaves your formulas. Motions already added with it keep it.', ok: 'Remove', danger: true });
           if (!sure) return;
-          mine = mine.filter(x => x !== f); saveMine(); if (shape === 'user:' + f.name) shape = 'custom'; renderShape(); status('Removed "' + f.name + '" from your formulas.'); } })),
+          mine = mine.filter(x => x !== f); saveMine(); if (shape === 'user:' + f.name) shape = 'custom'; renderShape(); renderMotions(); status('Removed "' + f.name + '" from your formulas.'); } })),
       ...Object.keys(SHAPES).map(k => ({ id: k, name: SHAPE_NAMES[k], tag: SHAPES[k]('N'), section: 'Built in' })),
     ],
     value: () => shape, pick: (id) => { shape = id; syncMotionForm(true); }, changed: () => renderShape(),
@@ -91,7 +91,7 @@
   function saveFormula() {
     const name = $('m-save-name').value.trim(), expr = $('m-expr').value.trim(); if (!name || !checkMotionExpr()) return;
     const f = mine.find(x => x.name === name); if (f) f.expr = expr; else mine.push({ name, expr });
-    saveMine(); shape = 'user:' + name; closeSave(); syncMotionForm(false); status('Saved "' + name + '" in your formulas.');
+    saveMine(); shape = 'user:' + name; closeSave(); syncMotionForm(false); renderMotions(); status('Saved "' + name + '" in your formulas.');
   }
   $('m-save-ok').addEventListener('click', saveFormula);
   $('m-save-x').addEventListener('click', closeSave);
@@ -227,21 +227,27 @@
   function previewOff() { $('m-preview').checked = false; V.P.preview = null; }
   const amountText = (m) => (m.kind === 'rot'
     ? `yaw ${r1(m.amt[2])}°, tilt ${r1(m.amt[0])}°, roll ${r1(m.amt[1])}°` : `left ${r1(m.amt[0])}, up ${r1(m.amt[1])}, forward ${r1(m.amt[2])} cm`);
-  const motionText = (m) => `${m.joint}${m.twin ? ' and ' + m.twin.joint + (m.twin.mirror ? ' (mirrored)' : '') : ''} · ${m.kind === 'rot' ? 'rotation' : 'offset'} ${amountText(m)} · ${m.expr} · ${Math.round(m.a * 1000)}–${Math.round(m.b * 1000)} ms${m.after === 'stay' ? ', then stays' : ''}`;
-  function renderMotions() {   // the list, with "remove all" over it (or, just after that, "undo")
+  // a motion's shape in words: the shape's name when its formula is one of the shapes (read from the formula, so it
+  // is never a stale name), else the formula; exact: always the formula (a saved file's note, read elsewhere)
+  function shapeText(m, exact) {
+    const [k, n] = exact ? ['custom'] : shapeOf(m.expr), times = (one, many) => (Number(n) === 1 ? one : n + ' ' + many);
+    if (k.startsWith('user:')) return '“' + k.slice(5) + '”';
+    return { steady: 'steady', ease: 'ease in and out', wave: times('a wave', 'waves'), bob: times('a bob', 'bobs') }[k] || m.expr;
+  }
+  const motionText = (m, exact) => `${m.joint}${m.twin ? ' and ' + m.twin.joint + (m.twin.mirror ? ' (mirrored)' : '') : ''} · ${m.kind === 'rot' ? 'rotation' : 'offset'} ${amountText(m)} · ${shapeText(m, exact)} · ${Math.round(m.a * 1000)}–${Math.round(m.b * 1000)} ms${m.after === 'stay' ? ', then stays' : ''}`;
+  function renderMotions() {   // the list, with "remove all" over it (the main undo brings them back)
     const el = $('m-list'); el.innerHTML = '';
-    if (V.P.motions.length || S.motUndo) {
+    if (V.P.motions.length) {
       const head = document.createElement('div'); head.className = 'm-listhead';
-      const b = document.createElement('button'); b.className = 'linkbtn';
-      if (V.P.motions.length) { b.textContent = 'remove all'; b.title = 'remove every added motion (undo brings them back)'; b.onclick = removeAll; }
-      else { head.append('Every added motion removed.'); b.textContent = 'undo'; b.title = 'bring them back'; b.onclick = undoRemoveAll; }
+      const b = document.createElement('button'); b.className = 'linkbtn'; b.textContent = 'remove all';
+      b.title = 'remove every added motion (undo, Ctrl+Z, brings them back)'; b.onclick = removeAll;
       head.append(b); el.append(head);
     }
     for (const m of V.P.motions) {
       const row = document.createElement('div'); row.className = 'm-row' + (motionEdit === m.id ? ' on' : '');
       const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = m.on; cb.title = 'on or off (kept in the list)';
       cb.onchange = () => { m.on = cb.checked; afterMotions(); };
-      const txt = document.createElement('span'); txt.textContent = motionText(m);
+      const txt = document.createElement('span'); txt.textContent = motionText(m); txt.title = 'the formula: ' + m.expr;
       const ed = document.createElement('button'); ed.className = 'linkbtn'; ed.textContent = 'edit'; ed.onclick = () => editMotion(m);
       const x = document.createElement('button'); x.className = 'linkbtn'; x.textContent = 'remove';
       x.onclick = () => { V.P.motions = V.P.motions.filter(y => y !== m); if (motionEdit === m.id) cancelEdit(); afterMotions(); status('Removed ' + motionText(m) + '.'); };
@@ -250,9 +256,8 @@
     const n = V.P.motions.filter(m => m.on).length;
     $('g-mot').classList.toggle('changing', n > 0); Tools.mark('mot', n > 0 ? 'changing' : '', n ? String(n) : '', n ? (n === 1 ? 'One added motion is on.' : n + ' added motions are on.') : '');
   }
-  function afterMotions() { S.motUndo = null; renderMotions(); edited('motions'); }
-  function removeAll() { const all = V.P.motions; V.P.motions = []; cancelEdit(); S.motUndo = all; renderMotions(); edited('motions'); status('Removed every added motion.'); }
-  function undoRemoveAll() { const all = S.motUndo; if (!all) return; V.P.motions = all; afterMotions(); status('Brought the motions back.'); }
+  function afterMotions() { renderMotions(); edited('motions'); }
+  function removeAll() { V.P.motions = []; cancelEdit(); afterMotions(); status('Removed every added motion. Undo (Ctrl+Z) brings them back.'); }
   function addMotion(m) { m.id = ++motionSeq; V.P.motions.push(m); afterMotions(); }
   function editMotion(m) {
     motionEdit = m.id; motionJoints(); twin = m.twin ? m.twin.joint : null; setJoint(m.joint); if (m.twin) twin = m.twin.joint;
@@ -288,6 +293,7 @@
   });
   for (const b of [$('t-mot'), document.querySelector('[data-win="g-mot"]')]) b.addEventListener('click', () => { motionJoints(); syncMotionForm(true); });   // the tool or its window opened: this clip's joints
 
+  checkMotionExpr();   // at load (the window may open by itself, restored): Add is off while every amount is 0
   onEdit((kind) => { if (kind === 'restore') renderMotions(); if (kind === 'range' || kind === 'restore') updatePreview(); });   // the selected part moved: so does a previewed motion over it
 
   Object.assign(limbo.Motions, { motionJoints, motionText, renderMotions, reset });

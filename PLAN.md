@@ -354,7 +354,8 @@ model, which makes it a good in-world calibration case for the floor reference
    way the joint points at that moment (only turn and forward/back commands), not along fixed directions; and
    moves at a set speed, so the distance decides how long it takes.
 14. Later, other windows like Motion: "reset" sets the window's choices back to how they start; removing
-   everything (where there is a list) sits with the list as "remove all", with undo.
+   everything (where there is a list) sits with the list as "remove all". No undo of their own in the windows: the one at the top
+   (Ctrl+Z, Ctrl+Shift+Z) covers it. A list of past actions to go back to: some later version, not now.
 12. Undecided: grey out Motion's "and then" while "over the whole clip" is chosen (it has no effect then).
 13. Much later, a big one: walking made from motions, worked out for the avatar in question, with sliders for
    the feel of the walk.

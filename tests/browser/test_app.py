@@ -132,6 +132,7 @@ def _add_motion(app, joint, kind, expr, **amt):
 
 
 def test_motion_wave_bob_values_and_errors(app):
+    assert app.page.is_disabled("#m-add")   # at load, before the tool is clicked: every amount is 0, nothing to add
     app.pause(); app.tool("mot")
     pose = lambda c, ts: app.js(f"limboDebug.V.jointPose('{c}', {ts}, 'parent')")
     y0 = pose("head", 0.2625)["rot"][2]
@@ -140,6 +141,9 @@ def test_motion_wave_bob_values_and_errors(app):
     t0 = pose("lfknee", 0.9)["rot"][0]
     _add_motion(app, "lfknee", "rot", "0.5*tilt", yaw=0, tilt=1)
     assert abs(pose("lfknee", 0.9)["rot"][0] - 1.5 * t0) < 0.6
+    rows = app.page.locator("#m-list .m-row span")   # a shape's name in the list, the formula when it is none
+    assert "· 2 waves ·" in rows.nth(0).inner_text() and "· 0.5*tilt ·" in rows.nth(1).inner_text()
+    assert rows.nth(0).get_attribute("title") == "the formula: sin(2*pi*2*u)"
     app.page.fill("#m-expr", "3*sine(u)"); app.page.dispatch_event("#m-expr", "input")
     assert "unknown word" in app.page.inner_text("#m-err") and app.page.is_disabled("#m-add")
     app.page.click("#mo-orig"); app.page.wait_for_timeout(200)
@@ -264,7 +268,8 @@ def test_motion_range_ends_offsets_follow_turns_and_shapes_are_named(app):
     p.click("#m-list .m-row button:has-text('edit')"); p.select_option("#m-after", "stay"); p.click("#m-add"); p.wait_for_timeout(300)
     assert abs(pose("lfknee", 0.8)["rot"][0] - base(0.8) - 30) < 2   # or stays
     p.click("#m-list button:has-text('remove all')"); assert app.js("limboDebug.V.P.motions.length") == 0
-    p.click("#m-list button:has-text('undo')"); assert app.js("limboDebug.V.P.motions.length") == 1   # brought back
+    assert p.inner_text("#m-list") == ""; p.wait_for_timeout(400)   # nothing left to list; the main undo brings them back
+    p.click("#h-undo"); p.wait_for_timeout(300); assert app.js("limboDebug.V.P.motions.length") == 1
     p.click("#m-list button:has-text('remove all')")
     # the turtle: turn the pelvis a quarter left and keep it, then move forward: it moves to the avatar's left
     _pick_joint(p, "pelvis"); _amount(p, yaw=90, tilt=0); p.select_option("#m-span", "times")
@@ -372,6 +377,7 @@ def test_motion_is_saved_in_the_file(app, tmp_path):
     with app.page.expect_download() as dl:
         app.page.click("#save")
     f = tmp_path / "out.seq"; dl.value.save_as(f)
+    assert "sin(2*pi*2*u)" in f.read_text(encoding="latin-1")   # the file's note has the formula itself, not its name
     from limbo import seq_text
     seq = seq_text.parse_text_seq(f.read_text(encoding="latin-1"))
     head = [l for l in seq.limbs if l.name.lower() == "head"][0]

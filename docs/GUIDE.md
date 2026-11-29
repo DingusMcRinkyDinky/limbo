@@ -86,7 +86,7 @@ turns already typed in and adds none, "counts turns" counts them as it goes roun
 offset, an arrow along each direction and one to where the joint moves to, all draggable.
 Escape or a right-click while dragging puts it back; "rings and arrow" hides them. Add (or Update) keeps the motion and sets the amounts back to 0. "reset" in the window's
 title bar sets its choices back to how they start (the added motions stay); "remove all", over the list, removes every
-added motion, with "undo" right after. The shape
+added motion (undo, at the top or Ctrl+Z, brings them back). The shape
 says how much of the amount applies at each moment (1 = all of it), over the selected range,
 the whole clip or times you type, and then "goes back" (adds nothing after its range) or
 "stays": a steady change, a wave, a bob, an ease in and out, your own formulas (saved with
@@ -100,7 +100,7 @@ the limb adjustments but before Motion, and another joint's as head.tilt, pelvis
 the like: with tilt 1° as the amount, 0.5*tilt makes a joint swing half as far again;
 with up 1 cm, 0.3*pelvis.up adds a little of
 the hips' bob to the head. Each is listed with an on/off box, edit and remove;
-the window has reset (every added motion, with undo) and its own "show original"; saving bakes them in with a
+the window has reset, "remove all" and its own "show original"; saving bakes them in with a
 key every 1/30 s. "Fit as a walk", in the Fit section, does the usual steps for a walk in
 one go (bounce from its guess, snapping footfalls, toes kept out of the floor). A click on the view starts and stops playback; a drag turns the camera.
 
