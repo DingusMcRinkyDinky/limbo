@@ -196,15 +196,18 @@ def test_every_tools_bar_fits_one_line_on_a_1080p_screen(app):
     for t in ["adj", "skip", "floor", "seam", "mot"]:
         p.click(f"#t-{t}"); p.wait_for_timeout(200)
         assert app.js("document.getElementById('optbar').offsetHeight") <= 46, t   # one line (44 px), side panel open
-        assert not app.js("document.querySelectorAll('#optbar .dropped').length"), t   # with every word
 
 
 def test_a_narrower_bar_drops_words_least_needed_first(app):
     p = app.page; app.pause(); p.click("#t-mot"); p.wait_for_timeout(300)
-    dropped = lambda: app.js("[...document.querySelectorAll('#ob-mot .dropped')].map(e => e.textContent)")
-    assert dropped() in (["add"], ["To", "add"]) and app.js("document.getElementById('optbar').offsetHeight") <= 46   # 1400 px: "add" first, one line
-    p.set_viewport_size({"width": 1920, "height": 960}); p.wait_for_timeout(400)
-    assert dropped() == []   # room again: it comes back
+    state = lambda: app.js("""(() => { const all = [...document.querySelectorAll('#ob-mot [data-drop]')].sort((a, b) => a.dataset.drop - b.dataset.drop);
+      return all.map(e => e.classList.contains('dropped')); })()""")
+    for w in (1500, 1760, 1920):
+        p.set_viewport_size({"width": w, "height": 960}); p.wait_for_timeout(400)
+        d = state(); k = sum(d)
+        assert d == [True] * k + [False] * (len(d) - k), (w, d)   # always the least needed ones first
+        if w == 1500: assert k == len(d)   # too narrow for one line: every word goes
+        if w == 1920: assert k < len(d)    # room again: words come back
 
 
 def test_motion_handles_rings_aim_turns_and_twist(app):

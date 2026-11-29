@@ -93,14 +93,16 @@
       if (o.title && m.title !== o.title) m.title = o.title;
     } else if (m.textContent !== o.textContent) m.textContent = o.textContent;
     if ('disabled' in o && m.disabled !== o.disabled) m.disabled = o.disabled;
+    if (m.classList.contains('dim') !== o.classList.contains('dim')) m.classList.toggle('dim');   // greyed: does not apply now
   }
   let shownText = '';
   function sync() {
     const box = $('ob-' + selected); if (!box || bar.classList.contains('off')) return;
     box.querySelectorAll('[data-m]').forEach(syncOne);
-    if (box.textContent !== shownText) { shownText = box.textContent; fitBar(); }   // longer words (a joint's name): fit again
-    box.querySelectorAll('[data-m-hide]').forEach(e => { const h = $(e.dataset.mHide).hidden; if (e.hidden !== h) e.hidden = h; });
-    box.querySelectorAll('[data-m-show]').forEach(e => { const h = !$(e.dataset.mShow).hidden; if (e.hidden !== h) e.hidden = h; });
+    let shown = false;
+    box.querySelectorAll('[data-m-hide]').forEach(e => { const h = $(e.dataset.mHide).hidden; if (e.hidden !== h) { e.hidden = h; shown = true; } });
+    box.querySelectorAll('[data-m-show]').forEach(e => { const h = !$(e.dataset.mShow).hidden; if (e.hidden !== h) { e.hidden = h; shown = true; } });
+    if (shown || box.textContent !== shownText) { shownText = box.textContent; fitBar(); }   // a part shown or hidden, longer words: fit again
   }
   // a bar that would need a second line drops words, least needed first (data-drop="1", then "2", ...), until it
   // fits; wider again, they come back. A line is broken when an item starts below the first item's bottom.
