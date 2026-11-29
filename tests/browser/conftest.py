@@ -48,10 +48,18 @@ def _build_once():
             mark.write_text(run)
 
 
+def _need_browser():
+    """Skip when Playwright or its Chromium is missing, except on the deploy (LIMBO_BROWSER_TESTS=required),
+    where a missing browser must fail the run rather than quietly skip every test."""
+    if sync_playwright is None or _chromium() is None:
+        if os.environ.get("LIMBO_BROWSER_TESTS") == "required":
+            pytest.fail("Playwright or its Chromium is not installed, and the browser tests are required here")
+        pytest.skip("Playwright or its Chromium is not installed")
+
+
 @pytest.fixture(scope="session")
 def server():
-    if sync_playwright is None or _chromium() is None:
-        pytest.skip("Playwright or its Chromium is not installed")
+    _need_browser()
     _build_once()
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0)); port = s.getsockname()[1]
@@ -68,8 +76,7 @@ def server():
 
 @pytest.fixture(scope="session")
 def browser():
-    if sync_playwright is None or _chromium() is None:
-        pytest.skip("Playwright or its Chromium is not installed")
+    _need_browser()
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path=_chromium(), args=["--use-gl=swiftshader", "--enable-unsafe-swiftshader"])
         yield b

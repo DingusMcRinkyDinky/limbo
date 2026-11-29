@@ -10,8 +10,9 @@ uv venv .venv && uv pip install -e . pytest
 ```
 
 Tests: `tools/check.sh` runs everything, the Python tests and then the browser tests in
-`tests/browser` (a real page in headless Chromium through Playwright, about two minutes; they
-serve the object library from a local copy in `~/src/limbo-objects` when there is one).
+`tests/browser` (a real page in headless Chromium through Playwright, about 80 seconds on 8
+workers; they serve the object library from a local copy in `~/src/limbo-objects` when there is
+one). The deploy runs them too, on the alpha, and leaves /alpha/ out if any fail.
 
 ## Usage
 
