@@ -33,8 +33,9 @@
   const editListeners = { compute: [], show: [] };
   const onEdit = (fn, stage = 'show') => { editListeners[stage].push(fn); };
   const edited = (kind) => { for (const fn of [...editListeners.compute, ...editListeners.show]) fn(kind); };
-  // the interface changed: another tool selected ('tool') or a window opened or closed ('window'); for parts that keep
-  // something going only while their tool is in use (a pick waiting for a click)
+  // the interface changed: another tool selected ('tool'), a window opened or closed ('window'), or the joint a tool is
+  // on changed ('focus'); for parts that keep something going only while their tool is in use (a pick waiting for a
+  // click), or show the selected tool's joint (the timeline's curves)
   const uiListeners = [];
   const onUi = (fn) => { uiListeners.push(fn); };
   const uiChanged = (what) => { for (const fn of uiListeners) fn(what); };

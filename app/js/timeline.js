@@ -1,10 +1,14 @@
 /* limbo: the timeline: track, range handles, key ticks, key lane, curves, scrubbing. */
 (function () {
   'use strict';
-  const { $, num, onEdit, edited } = limbo.Core;
+  const { $, num, onEdit, onUi, edited } = limbo.Core;
   const { R, rangeEnd, MIN_SPAN } = limbo.State;
   const { V } = limbo.Viewer;
-  const { Playback, Seam, Limbs } = limbo;   // the other parts this one uses
+  const { Playback, Seam, Limbs, Tools } = limbo;   // the other parts this one uses
+  // the joint the curves and the key lane show: the selected tool's (Adjust a limb's selected limb, Motion's joint,
+  // Locate frame's when it finds one; none for Set floor and Loop seam). Only Adjust a limb moves keys in the lane.
+  const shownJoint = () => { const fo = V.P.focusOf && V.P.focusOf(); return fo ? fo.joint : V.P.selected; };
+  const movesKeys = () => Tools.selected === 'adj';
 
   function resetRange() { R.a = 0; R.b = null; R.keys = V.D ? V.keyTimes() : []; drawTicks(); updateRange(false); }
   function drawTicks() {
@@ -21,12 +25,12 @@
     const cv = $('keylane'), w = cv.clientWidth, h = cv.clientHeight, dpr = window.devicePixelRatio || 1; if (!V.D || w < 10) return;
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
-    const dur = V.duration, sel = V.P.selected;
+    const dur = V.duration, sel = shownJoint();
     g.fillStyle = 'rgba(141,153,171,.12)'; g.fillRect(0, h / 2 - 0.5, w, 1);
     const say = (txt) => { g.fillStyle = 'rgba(141,153,171,.75)'; g.font = '10px system-ui, sans-serif'; g.textBaseline = 'middle'; g.fillText(txt, 4, h / 2 + 0.5); };
-    if (!sel) { say('click a joint to see and move its keys here'); return; }
+    if (!sel) { say(Tools.selected === 'adj' ? 'click a joint to see and move its keys here' : 'the selected tool has no joint: its keys would show here'); return; }
     if (!V.moves(sel)) { say(sel + ' has no keys: this sequence does not move it'); return; }
-    if (!$('limb-panel').hidden) {   // what the open tab reaches
+    if (movesKeys() && !$('limb-panel').hidden) {   // what the open tab reaches
       if (Limbs.panelTab === 'global') { g.fillStyle = 'rgba(242,177,52,.16)'; g.fillRect(R.a / dur * w, 0, (rangeEnd() - R.a) / dur * w, h); }
       else if (Limbs.keyMode()) { const k = Limbs.nearestKey(sel, Playback.t * 1000); if (k) { const lo = (k.aLo != null ? k.aLo : k.at) / 1000, hi = (k.aHi != null ? k.aHi : k.at) / 1000;
         g.fillStyle = 'rgba(127,212,255,.2)'; g.fillRect(lo / dur * w, 0, (hi - lo) / dur * w, h); } }
@@ -35,7 +39,7 @@
     g.fillStyle = LIMB_COLOR;   // the selected limb's own keyframes, in the limb panel's colour
     for (const k of V.limbKeyTimes(sel)) g.fillRect(Math.round(k / dur * w) - 1, 3, 3, h - 6);
     const a = V.P.limbAdj[sel];
-    if (a && a.nudges) for (const n of a.nudges) {   // its corrections: a diamond and the fade span
+    if (movesKeys() && a && a.nudges) for (const n of a.nudges) {   // its corrections: a diamond and the fade span
       const x = V.unwarp(sel, n.t) / 1000 / dur * w, half = (n.w || 0) / 1000 / dur * w;
       g.fillStyle = 'rgba(127,212,255,.25)'; g.fillRect(x - half, h / 2 - 2, 2 * half, 4);
       g.fillStyle = '#ffffff'; g.beginPath(); g.moveTo(x, h / 2 - 5); g.lineTo(x + 5, h / 2); g.lineTo(x, h / 2 + 5); g.lineTo(x - 5, h / 2); g.closePath(); g.fill();
@@ -45,7 +49,7 @@
   new ResizeObserver(drawLane).observe($('keylane'));
   // curves: the selected limb over the clip (tilt red, yaw green, roll blue; or position), keys as dots, the original faint
   function drawCurves() {
-    const box = $('curves'), c = V.P.selected;
+    const box = $('curves'), c = shownJoint();
     if (!V.D || !c) { box.hidden = true; return; }
     box.hidden = false;
     const cv = $('curve-cv'), w = cv.clientWidth, h = cv.clientHeight, dpr = window.devicePixelRatio || 1; if (w < 10) return;
@@ -81,7 +85,7 @@
   // the key lane: drag one of the selected limb's keys to move it in time; click anywhere else to go there
   $('keylane').addEventListener('pointerdown', e => {
     if (!V.D || e.button !== 0) return; e.preventDefault();
-    const lane = $('keylane'), r = lane.getBoundingClientRect(), dur = V.duration, c = V.P.selected;
+    const lane = $('keylane'), r = lane.getBoundingClientRect(), dur = V.duration, c = movesKeys() ? V.P.selected : null;   // keys move in Adjust a limb only
     let hit = -1, bd = 6;
     if (c) V.limbKeyTimes(c).forEach((k, i) => { const d = Math.abs(r.left + k / dur * r.width - e.clientX); if (d < bd) { bd = d; hit = i; } });
     lane.setPointerCapture(e.pointerId);
@@ -197,8 +201,9 @@
 
   onEdit((kind) => {
     if (kind === 'restore') updateRange(false);   // 'restore' already covers the range
-    if (['adjust', 'feet', 'original', 'restore'].includes(kind)) drawTicks();
+    if (['adjust', 'feet', 'original', 'restore', 'motions'].includes(kind)) drawTicks();   // (motions: added, removed, previewed)
   });
+  onUi(() => drawTicks());   // another tool, or its joint changed: the curves follow
 
   Object.assign(limbo.Timeline, { drawTicks, resetRange, seek, setEdge, updateRange });
 })();

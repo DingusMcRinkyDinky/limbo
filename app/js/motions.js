@@ -1,7 +1,7 @@
 /* limbo: Motion: added motion on joints, by shape or formula. */
 (function () {
   'use strict';
-  const { $, num, onEdit, edited, onUi, status, store, KEY_PREFIX } = limbo.Core;
+  const { $, num, onEdit, edited, onUi, uiChanged, status, store, KEY_PREFIX } = limbo.Core;
   const { S, R, rangeEnd } = limbo.State;
   const { V } = limbo.Viewer;
   const { Ask, Picker, Tools, Windows } = limbo;   // the other parts this one uses
@@ -29,6 +29,7 @@
     joint = id;
     const r = jointRows().find(x => x.id === id);
     $('m-joint').textContent = (picker.isFav(id) ? '★ ' : '') + (r ? r.name : Picker.nice(id)) + ' ▾';
+    uiChanged('focus');   // the timeline's curves follow the selected tool's joint
   }
   function motionJoints() {   // a new clip, or the tool opened: keep the joint if this clip has it
     const rows = jointRows();

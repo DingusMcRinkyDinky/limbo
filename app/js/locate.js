@@ -1,7 +1,7 @@
 /* limbo: Locate frame: the moments a foot, the whole avatar or any joint is at its lowest, highest or halfway. */
 (function () {
   'use strict';
-  const { $, onEdit, KEY_PREFIX, store } = limbo.Core;
+  const { $, onEdit, uiChanged, KEY_PREFIX, store } = limbo.Core;
   const { R, rangeEnd } = limbo.State;
   const { V } = limbo.Viewer;
   const { Playback, Picker, Tools, Windows } = limbo;   // the other parts this one uses
@@ -222,6 +222,7 @@
     changed: () => renderTarget(),
   });
   function renderTarget() {
+    uiChanged('focus');   // the timeline's curves follow the joint it finds
     $('loc-target').textContent = (picker.isFav(target) ? '★ ' : '') + nameOf(target) + ' ▾';
     $('loc-by').hidden = !isFoot();
   }

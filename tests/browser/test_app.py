@@ -263,6 +263,16 @@ def test_review_fixes_preview_close_search_undo_ask_and_pick(app):
     assert not p.is_visible("#ask") and app.js("window.__ans") is False
 
 
+def test_the_curves_follow_the_selected_tools_joint(app):
+    p = app.page; app.pause()
+    p.click("#t-adj"); assert not p.is_visible("#curves")   # no joint selected in Adjust a limb
+    app.tool("mot"); _pick_joint(p, "lfknee"); p.wait_for_timeout(300)
+    assert p.is_visible("#curves") and "lfknee" in app.js("String(limboDebug.V.P.focusOf().joint)")
+    p.click("#t-floor"); p.wait_for_timeout(300)
+    assert not p.is_visible("#curves")   # Set floor has no joint
+    p.click("#t-mot"); p.wait_for_timeout(300); assert p.is_visible("#curves")
+
+
 def test_motion_is_saved_in_the_file(app, tmp_path):
     app.pause(); app.tool("mot")
     _add_motion(app, "head", "rot", "up", "30*sin(2*pi*2*u)")
