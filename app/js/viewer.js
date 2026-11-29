@@ -56,7 +56,8 @@
           const gz = pickGizmo(e.clientX, e.clientY);
           if (gz) { if (gz !== 'inside') setView({ fwd: 'front', left: 'side', up: 'top' }[gz]); press = null; return; }   // a click on the gizmo: look along that axis
           const hit = pickJoint(e.clientX, e.clientY);
-          if (hit) window.dispatchEvent(new CustomEvent('limbo-pick', { detail: hit })); else $('play').click();
+          if (hit && (P.jointClick || P.pickCursor)) window.dispatchEvent(new CustomEvent('limbo-pick', { detail: hit }));   // the selected tool's (Adjust a limb, Locate frame, Motion)
+          else if (!P.pickCursor) $('play').click();   // a pick button waiting: an empty click does nothing
         }
       }
       press = null;
@@ -346,7 +347,7 @@
     }
     const slMat = new THREE.MeshStandardMaterial({ color: 0x3fb8af, emissive: 0x0f3b38 }), slLine = new THREE.LineBasicMaterial({ color: 0x3fb8af });
     const awMat = new THREE.MeshStandardMaterial({ color: 0xf2b134, emissive: 0x4a3410 }), awLine = new THREE.LineBasicMaterial({ color: 0xf2b134 });
-    const P = { motions: [], preview: null, axisPick: null, hideMotions: false, bob: 1, lift: 0, floorOff: 0, hideFloor: false, hideBridge: false, srcBob: 1, heightScale: 1, plantCurve: null, PLANT_N: 70, turn: false, lock: false, limbAdj: {}, selected: null, jointsOnly: false, bridge: null };
+    const P = { motions: [], preview: null, axisPick: null, jointClick: true, pickCursor: null, focus: null, hideMotions: false, bob: 1, lift: 0, floorOff: 0, hideFloor: false, hideBridge: false, srcBob: 1, heightScale: 1, plantCurve: null, PLANT_N: 70, turn: false, lock: false, limbAdj: {}, selected: null, jointsOnly: false, bridge: null };
     function dispose(root) { if (!root) return; root.traverse(o => { if (o.geometry && o.geometry !== jointGeom) o.geometry.dispose(); }); scene.remove(root); }
 
     function load(data) {
@@ -521,14 +522,15 @@
     const skelOffset = () => skelOffsetVec().x;
     function drawJoints() {
       const show = P.showJoints || P.jointsOnly; if (!boneLines || !skelRoot) return;
+      const focus = P.focus ? P.focus.joint : P.selected;   // the joint the selected tool is on, white (Adjust a limb's, with its rings, unless another tool says)
       boneLines.visible = show; skelRoot.visible = show;
       for (const m of jointMarks) { const c = m.userData.classic, still = !moves(c);
-        m.material.color.setHex(c === P.selected ? 0xffffff : (still ? 0x6b7385 : (P.limbAdj[c] ? 0x7fd4ff : 0xf2b134))); m.material.opacity = still && c !== P.selected ? 0.6 : 0.95; }
+        m.material.color.setHex(c === focus ? 0xffffff : (still ? 0x6b7385 : (P.limbAdj[c] ? 0x7fd4ff : 0xf2b134))); m.material.opacity = still && c !== focus ? 0.6 : 0.95; }
       if (!show) return;
       awRoot.updateMatrixWorld(true);
       const off = skelOffsetVec(), wp = new THREE.Vector3(), wq = new THREE.Quaternion();
       for (const m of jointMarks) { const n = m.userData.node, jg = m.userData.group; n.getWorldPosition(wp); n.getWorldQuaternion(wq); jg.position.copy(wp).add(off); jg.quaternion.copy(wq); }
-      const sel = jointMarks.find(m => m.userData.classic === P.selected);
+      const sel = !P.focus && jointMarks.find(m => m.userData.classic === P.selected);
       ringGroup.visible = !!sel; if (sel) { ringGroup.position.copy(sel.userData.group.position); ringGroup.quaternion.copy(sel.userData.group.quaternion); }
       const mc = P.selected && P.mirrorShown ? (P.selected.startsWith('lf') ? 'rt' + P.selected.slice(2) : (P.selected.startsWith('rt') ? 'lf' + P.selected.slice(2) : null)) : null;
       const ms = mc && jointMarks.find(m => m.userData.classic === mc);
@@ -562,6 +564,11 @@
       let best = null, bd = 40;
       for (const e of gizmo.ends) { const v = e.pos.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), P.turn ? Math.PI : 0).project(gizmo.cam), px = (v.x + 1) / 2 * g.S, py = (1 - v.y) / 2 * g.S, d = Math.hypot(px - lx, py - ly); if (d < bd) { bd = d; best = e.txt; } }
       return best || 'inside';
+    }
+    function jointScreen(c) {   // where a joint's dot is on the screen (page pixels), or null
+      const m = jointMarks.find(x => x.userData.classic === c); if (!m) return null;
+      const rect = renderer.domElement.getBoundingClientRect(), v = m.getWorldPosition(new THREE.Vector3()).project(camera);
+      return [rect.left + (v.x + 1) / 2 * rect.width, rect.top + (1 - v.y) / 2 * rect.height];
     }
     function pickJoint(clientX, clientY) {   // the joint dot under the pointer: anywhere on the dot plus a small margin; nearest centre wins
       if (!(P.showJoints || P.jointsOnly) || !jointMarks.length) return null;
@@ -742,8 +749,9 @@
     renderer.domElement.addEventListener('pointermove', e => {
       if (drag && (e.buttons & 1)) return;
       const k = pickAxis(e.clientX, e.clientY); axisGizmo.hover = k;
-      renderer.domElement.style.cursor = k ? 'pointer' : '';
-      renderer.domElement.title = k ? ({ left: 'about left (red)', up: 'about up (green)', fwd: 'about forward (blue)', view: 'about the direction you look along (white)', bone: 'about its bone: a twist' })[k] : '';
+      const j = !k && (P.jointClick || P.pickCursor) ? pickJoint(e.clientX, e.clientY) : null;   // a joint the selected tool takes a click on
+      renderer.domElement.style.cursor = k || j ? 'pointer' : (P.pickCursor || '');
+      renderer.domElement.title = k ? ({ left: 'around left (red)', up: 'around up (green)', fwd: 'around forward (blue)', view: 'around the direction you look along (white)', bone: 'around its bone: a twist' })[k] : (j || '');
     });
     function render() {
       drawJoints(); if (P.showJoints || P.jointsOnly) { awRoot && awRoot.updateMatrixWorld(true); sizeJointDots(); }
@@ -952,7 +960,7 @@
       const up = new THREE.Vector3(0, 1, 0).applyQuaternion(now.multiply(rest.invert()));
       return Math.acos(Math.min(1, Math.max(-1, up.y))) * 180 / Math.PI;
     }
-    return { clearTextures: () => { texObjs = {}; }, compileExpr, axisFromView, hasBone: (c) => !!boneOf(c), moves, levelError, jointPose, solveCorrection, textureUrl: null, get hasImages() { return texMats.length > 0; }, get slNodes() { return slNodes; }, syncSkelDist, centerX, setView: (p) => setView(p), cropSource, warp, unwarp, keyTimesOrig, P, load, layout, update, render, clearance, clearanceOf, jointHeight, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
+    return { clearTextures: () => { texObjs = {}; }, compileExpr, axisFromView, hasBone: (c) => !!boneOf(c), jointScreen, moves, levelError, jointPose, solveCorrection, textureUrl: null, get hasImages() { return texMats.length > 0; }, get slNodes() { return slNodes; }, syncSkelDist, centerX, setView: (p) => setView(p), cropSource, warp, unwarp, keyTimesOrig, P, load, layout, update, render, clearance, clearanceOf, jointHeight, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
              get hasSource() { return !!(D && D.source && D.source.duration > 0); }, get pelvisMoves() { const l = seqByClassic['pelvis']; return !!(l && l.keys.some(k => Math.abs(k[6] - pelvisMeanY) > 1e-4)); } };
   })();
 

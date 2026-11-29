@@ -344,7 +344,9 @@ model, which makes it a good in-world calibration case for the floor reference
 6. Loose ends: the single-file build (tools/build_single.py) builds again but stops at
    'Starting the converter' when opened from disk (start-up expects the online library); the "Using N images" note is overwritten; check the OCM micro avatars
    (m_ versions) after the frame fix; more Actions (fits for idles, dances).
-7. Later, not soon: configurable keybindings and gestures.
+7. Later, not soon: configurable keybindings and gestures (a shortcut per tool, for power users).
+8. Later: show or hide each of the timeline's curves (yaw, tilt, roll) by clicking its name in the strip above
+   them, to look at one alone.
 
 ## Operations and where they go (agreed 2026-11-29)
 

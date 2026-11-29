@@ -49,7 +49,12 @@ under both columns. The bar above the view holds the selected tool's everyday
 controls; its "More options…" (or similar) link opens the tool's full window, where every
 setting is spelled out. Undo, redo and the settings are at the right end of that bar.
 Messages ("Saved…", "Bridge applied…", an error) show for a few seconds just above the
-timeline; an error stays until you click it.
+timeline; an error stays until you click it. The selected tool decides what a click on a
+joint does: Adjust a limb opens it, Motion takes it as its joint, Locate frame finds it;
+Set floor and Loop seam leave joints alone. The joint the selected tool is on is white.
+A click inside a tool's window selects that tool, and the selected tool's window has its
+title bar lit. Escape (or a right-click) while dragging a value puts it back where the drag
+started; Escape in a number box puts back the number it had when you clicked into it.
 
 The timeline under the view has three handles: the round playhead and two brackets
 that set the part that plays and is saved (they snap to keyframes; hold Alt for any
@@ -68,7 +73,7 @@ the clip: the clip is cut to the brackets, the bridge is added and the timeline 
 the bridge. Adjust a limb, Set floor and Loop seam each have a "show original"; the
 banner at the top says what is hidden, and O flips the one in the window used last. Motion (a tool) adds rotations or offsets to a joint (or the whole avatar; the joint comes
 from the same searchable list as Locate frame's, with its own favourites) over the
-selected part or the whole clip, each defined by a formula in u (0 to 1 across the part)
+selected range or the whole clip, each defined by a formula in u (0 to 1 across the range)
 and t (seconds): pick a shape (a steady change, a wave, a bob, an ease in and out) with an
 amount and repeats and it writes the formula, or type your own (+ - * / ^, brackets, pi,
 sin, cos, abs, min, max, sqrt, ...). The shape is picked from a searchable list with
@@ -78,9 +83,10 @@ means, and puts the one you pick where the cursor is. "preview" (in the bar and 
 shows the motion as you change it, before it is added; Add keeps it. What a rotation turns
 "about" is up, left or fwd (the joint's own), "its bone" (a twist along the bone, so the
 bone itself stays put) or "your view" (the direction you look along when you pick it; ↻
-takes it again). While Motion is in use the view draws rings round the joint: red, green
-and blue for left, up and forward, a white one facing you for your view, and the bone in
-light blue; click one to pick it. A formula can use the joint's own values at that
+takes it again). The pick button beside it draws rings round the joint in the view: red,
+green and blue for left, up and forward, a white one facing you for your view, and the bone
+in light blue; click one to pick it. The pick button beside the joint waits for a click on a
+joint (with Motion selected a click on a joint picks it anyway). A formula can use the joint's own values at that
 moment, tilt, roll, yaw (degrees) and left, up, fwd (cm), as the sequence has them with
 the limb adjustments but before Motion, and another joint's as head.tilt, pelvis.up and
 the like: 0.5*tilt makes a joint swing half as far again, 0.3*pelvis.up adds a little of

@@ -4,7 +4,7 @@
   const { $, num, r1, r2, onEdit, edited } = limbo.Core;
   const { S, R, rangeEnd } = limbo.State;
   const { V } = limbo.Viewer;
-  const { Playback, Timeline } = limbo;   // the other parts this one uses
+  const { Playback, Timeline, Tools } = limbo;   // the other parts this one uses
 
   const mirrorOf = (c) => c.startsWith('lf') ? 'rt' + c.slice(2) : (c.startsWith('rt') ? 'lf' + c.slice(2) : null);
   const NEUTRAL = { f: 1, fax: null, about: 'avg', wr: 0, rot: [0, 0, 0], tf: 1, tfax: null, tabout: 'avg', wp: 0, pos: [0, 0, 0], nudges: [], retimes: [] };
@@ -207,7 +207,7 @@
     el.append('Adjusted:');
     for (const [c, a] of items) { const b = document.createElement('button'); b.textContent = c; b.title = describe({ ...a, _c: c }); if (c === V.P.selected) b.className = 'on'; b.onclick = () => selectLimb(c); el.append(b); }
   }
-  window.addEventListener('limbo-pick', e => selectLimb(e.detail === V.P.selected ? null : e.detail));   // clicking the selected joint again deselects it
+  window.addEventListener('limbo-pick', e => { if (Tools.selected === 'adj') selectLimb(e.detail === V.P.selected ? null : e.detail); });   // only with its tool selected; clicking the selected joint again deselects it
   let panelTab = 'global';
   function setTab(tab) {
     panelTab = tab; const lp = $('limb-panel');
@@ -295,7 +295,7 @@
     const decimals = (String(w.dataset.step).split('.')[1] || '').length;
     const fire = (type) => inp.dispatchEvent(new Event(type, { bubbles: true }));
     let d = null;
-    w.title = (w.title ? w.title + ' · ' : '') + 'drag left or right to change; Shift finer, Ctrl coarser; double-click resets';
+    w.title = (w.title ? w.title + ' · ' : '') + 'drag left or right to change; Shift finer, Ctrl coarser; Escape or a right-click while dragging puts it back; double-click resets';
     w.addEventListener('pointerdown', e => { if (e.button !== 0) return; e.preventDefault(); d = { x: e.clientX, v: parseFloat(inp.value) || 0, moved: false }; w.setPointerCapture(e.pointerId); w.classList.add('drag'); });
     w.addEventListener('pointermove', e => {
       if (!d) return; const k = e.shiftKey ? 0.1 : (e.ctrlKey ? 10 : 1);
@@ -307,6 +307,13 @@
     });
     const end = () => { if (!d) return; w.classList.remove('drag'); if (d.moved) fire('change'); d = null; };
     w.addEventListener('pointerup', end); w.addEventListener('pointercancel', end);
+    const cancel = (e) => {   // Escape or a right-click while dragging: back to where the drag started
+      if (!d) return; e.preventDefault(); e.stopPropagation();
+      if (d.moved) { inp.value = d.v; fire('input'); fire('change'); }
+      w.classList.remove('drag'); d = null;
+    };
+    window.addEventListener('keydown', e => { if (e.key === 'Escape') cancel(e); }, true);
+    window.addEventListener('contextmenu', cancel, true);
     w.addEventListener('dblclick', () => { const dv = w.dataset.default; if (dv === '' || dv == null) return; inp.value = dv; fire('input'); fire('change'); });
   });
   // the rotation scale's number box drives its slider

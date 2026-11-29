@@ -16,11 +16,11 @@
   // the joint: picked from the same searchable list as Locate frame's (with its own favourites)
   let joint = 'pelvis';
   const jointRows = () => [
-    ...(V.limbs.includes('pelvis') ? [{ id: 'pelvis', name: 'The whole avatar', tag: 'pelvis', section: 'The whole avatar' }] : []),
+    ...(V.limbs.includes('pelvis') ? [{ id: 'pelvis', name: 'Pelvis', tag: 'pelvis: moves the whole avatar', section: 'Joints' }] : []),
     ...V.limbs.filter(c => c !== 'pelvis' && V.moves(c)).map(c => ({ id: c, name: Picker.nice(c), tag: c, section: 'Joints' })),
   ];
   const picker = Picker.make({
-    title: 'Which joint', sections: ['The whole avatar', 'Joints'], favKey: KEY_PREFIX + 'motion-favs', favDefault: [],
+    title: 'Which joint', sections: ['Joints'], favKey: KEY_PREFIX + 'motion-favs', favDefault: [],
     rows: jointRows, value: () => joint, pick: (id) => { setJoint(id); syncAxis(); updatePreview(); }, changed: () => setJoint(joint),
   });
   Picker.opener($('m-joint'), picker);
@@ -98,7 +98,7 @@
   function syncMotionForm(fromShape = true) {
     const kind = $('m-kind').value, unit = kind === 'rot' ? '°' : 'cm';
     if (shape !== 'custom' && !SHAPES[shape] && !myFormula(shape)) shape = 'custom';
-    $('m-axword').textContent = kind === 'rot' ? 'about' : 'along'; $('m-unit').textContent = unit; $('m-unit2').textContent = unit;
+    $('m-axword').textContent = kind === 'rot' ? 'around' : 'along'; $('m-unit').textContent = unit; $('m-unit2').textContent = unit;
     $('m-amtw').hidden = !SHAPES[shape]; $('m-repw').hidden = !(shape === 'wave' || shape === 'bob');
     if (fromShape && SHAPES[shape]) $('m-expr').value = SHAPES[shape](num('m-amt', 10), num('m-reps', 1));
     else if (fromShape && myFormula(shape)) $('m-expr').value = myFormula(shape).expr;
@@ -124,12 +124,32 @@
     bone.hidden = !canBone; if (!canBone && $('m-axis').value === 'bone') $('m-axis').value = 'up';
     if ($('m-axis').value === 'view' && !axisVec) $('m-axis').value = 'up';
     $('m-reaim').hidden = $('m-axis').value !== 'view';
+    $('m-apick').disabled = $('m-kind').value !== 'rot';   // the rings are for rotations
   }
   $('m-axis').addEventListener('change', () => setAxis($('m-axis').value));
   $('m-reaim').addEventListener('click', () => setAxis('view'));
-  window.addEventListener('limbo-axis', e => setAxis(e.detail));
-  setInterval(() => {   // the rings in the view: while Motion is in use, for a rotation
-    const on = V.D && (Tools.selected === 'mot' || Windows.isOpen('g-mot')) && $('m-kind').value === 'rot';
+  window.addEventListener('limbo-axis', e => { setAxis(e.detail); arm(null); });
+
+  // picking in the view: with Motion selected a click on a joint picks it; the pick buttons say so (and wait for the
+  // click, with a cross-hair); the axis button shows the rings round the joint until one is picked. Escape stops.
+  let armed = null;   // 'joint' | 'axis' | null
+  function arm(k) {
+    armed = k; $('m-jpick').setAttribute('aria-pressed', String(k === 'joint')); $('m-apick').setAttribute('aria-pressed', String(k === 'axis'));
+    V.P.pickCursor = k ? 'crosshair' : null;
+  }
+  $('m-jpick').addEventListener('click', () => arm(armed === 'joint' ? null : 'joint'));
+  $('m-apick').addEventListener('click', () => arm(armed === 'axis' ? null : 'axis'));
+  window.addEventListener('keydown', e => { if (e.key === 'Escape' && armed) { arm(null); e.preventDefault(); } });
+  window.addEventListener('limbo-pick', e => {
+    if (Tools.selected !== 'mot' && armed !== 'joint') return;
+    const id = e.detail;
+    if (!jointRows().some(r => r.id === id)) { status(Picker.nice(id) + ' does not move in this clip, so Motion has nothing to add to.'); return; }
+    setJoint(id); syncAxis(); updatePreview(); if (armed === 'joint') arm(null);
+  });
+  setInterval(() => {   // the rings in the view: while the axis pick button waits, for a rotation
+    const inUse = V.D && (Tools.selected === 'mot' || Windows.isOpen('g-mot'));
+    if (!inUse && armed) arm(null);
+    const on = inUse && armed === 'axis' && $('m-kind').value === 'rot';
     const want = on ? { joint, axis: $('m-axis').value } : null, cur = V.P.axisPick;
     if (!want !== !cur || (want && (want.joint !== cur.joint || want.axis !== cur.axis))) V.P.axisPick = want;
   }, 150);
@@ -154,7 +174,7 @@
   }
   $('m-preview').addEventListener('change', updatePreview);
   function previewOff() { $('m-preview').checked = false; V.P.preview = null; }
-  const motionText = (m) => `${m.joint === 'pelvis' ? 'whole avatar' : m.joint} · ${KIND_WORD[m.kind]} ${m.kind === 'rot' ? 'about' : 'along'} ${AXIS_WORD[m.axis] || m.axis} · ${m.expr} ${m.kind === 'rot' ? '°' : 'cm'} · ${Math.round(m.a * 1000)}–${Math.round(m.b * 1000)} ms`;
+  const motionText = (m) => `${m.joint} · ${KIND_WORD[m.kind]} ${m.kind === 'rot' ? 'around' : 'along'} ${AXIS_WORD[m.axis] || m.axis} · ${m.expr} ${m.kind === 'rot' ? '°' : 'cm'} · ${Math.round(m.a * 1000)}–${Math.round(m.b * 1000)} ms`;
   function renderMotions() {
     const el = $('m-list'); el.innerHTML = '';
     for (const m of V.P.motions) {
@@ -196,4 +216,5 @@
   onEdit((kind) => { if (kind === 'restore') renderMotions(); if (kind === 'range' || kind === 'restore') updatePreview(); });   // the selected part moved: so does a previewed motion over it
 
   Object.assign(limbo.Motions, { motionJoints, motionText, renderMotions, reset });
+  Object.defineProperties(limbo.Motions, { joint: { get: () => joint, enumerable: true } });   // read only: the joint the form is on
 })();

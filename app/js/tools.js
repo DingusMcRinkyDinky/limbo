@@ -3,6 +3,7 @@
   'use strict';
   const { $, KEY_PREFIX, store } = limbo.Core;
   const { Windows } = limbo;   // the other parts this one uses
+  const { V } = limbo.Viewer;
 
   // The options bar shows the selected tool's everyday controls. They are mirrors: each element with data-m="id"
   // shows the state of the control #id in the tool's window and passes the user's changes on to it, so every tool
@@ -10,6 +11,7 @@
   // hidden, data-m-show="id" while it is shown; data-m-text copies a button's words.
   const UI_KEY = KEY_PREFIX + 'ui';
   const TOOLS = ['adj', 'skip', 'floor', 'seam', 'mot'];
+  const JOINT_TOOLS = ['adj', 'skip', 'mot'];   // the tools a click on a joint means something to
   const NAMES = { adj: 'Adjust a limb', skip: 'Locate frame', floor: 'Set floor', seam: 'Loop seam', mot: 'Motion' };
   const TIPS = {
     'r-side': () => [$('app').classList.contains('side-off') ? 'Show the side panel' : 'Hide the side panel', 'Avatar, animation, fit and save. Hide it to give the view more room.'],
@@ -36,7 +38,8 @@
     selected = tool;
     for (const t of TOOLS) { $('t-' + t).setAttribute('aria-pressed', String(t === tool)); $('ob-' + t).hidden = t !== tool; }
     $('ob-name').textContent = NAMES[tool];
-    saveUi(); sync(); Windows.syncTools();
+    V.P.jointClick = JOINT_TOOLS.includes(tool);   // a click on a joint goes to the selected tool; the others leave it alone
+    saveUi(); sync(); lightWindows(); focusJoint(); Windows.syncTools();
   }
   for (const t of TOOLS) $('t-' + t).addEventListener('click', () => select(t));
   $('r-side').addEventListener('click', () => { $('app').classList.toggle('side-off'); $('r-side').setAttribute('aria-pressed', String(!$('app').classList.contains('side-off'))); saveUi(); showTip(null); });
@@ -99,6 +102,20 @@
   }
   // the side panel button shares the bar's bottom line, so it is as tall as the bar
   new ResizeObserver(() => $('app').style.setProperty('--bar-h', bar.offsetHeight + 'px')).observe(bar);
+  // the joint the selected tool is on, white in the view: Adjust a limb's selected limb (with its rings), Motion's
+  // joint, Locate frame's when it finds a joint; Set floor and Loop seam: none. Each tool keeps its own.
+  function focusJoint() {
+    const f = selected === 'adj' ? null : { joint: selected === 'mot' ? limbo.Motions.joint : (selected === 'skip' ? limbo.Locate.joint : null) };
+    if (JSON.stringify(f) !== JSON.stringify(V.P.focus)) V.P.focus = f;
+  }
+  setInterval(focusJoint, 150);
+  // a tool's window: a click inside it selects its tool; the selected tool's window has its title bar lit
+  const WIN_TOOL = { 'limb-panel': 'adj', 'g-skip': 'skip', 'g-floor': 'floor', 'seam-panel': 'seam', 'g-mot': 'mot' };
+  document.addEventListener('pointerdown', e => {
+    const w = e.target.closest && e.target.closest(Object.keys(WIN_TOOL).map(id => '#' + id).join(', '));
+    if (w && WIN_TOOL[w.id] !== selected && !$('rail').classList.contains('off')) select(WIN_TOOL[w.id]);
+  }, true);
+  function lightWindows() { for (const [id, t] of Object.entries(WIN_TOOL)) $(id).classList.toggle('active', t === selected); }
   setInterval(sync, 150);   // the windows' controls also change without events (a new clip, undo); a few reads, cheap
   // the user's change goes to the real control, as the user's own (its listeners may check for that)
   const userEvent = (type, from) => new CustomEvent(type, { bubbles: true, detail: { user: true, from } });   // from: the bar's copy (a popup hangs under it)
@@ -109,6 +126,26 @@
     o.dispatchEvent(userEvent('change')); sync();
   });
   bar.addEventListener('click', e => { const m = e.target.closest('button[data-m]'); if (!m) return; $(m.dataset.m).dispatchEvent(userEvent('click', m)); sync(); });
+
+  // for power users: Escape (or a right-click) while dragging a slider puts it back where the drag started, and
+  // Escape in a number box puts back the number it had when you went in
+  let slide = null;   // { el, v } while a slider is held
+  document.addEventListener('pointerdown', e => { const r = e.target; if (e.button === 0 && r.matches && r.matches('input[type=range]')) slide = { el: r, v: r.value }; }, true);
+  window.addEventListener('pointerup', () => { if (slide && slide.el.disabled && slide.off) slide.el.disabled = false; slide = null; }, true);
+  function putBack(el, v) { if (el.value === v) return; el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
+  function cancelSlide(e) {
+    if (!slide) return false; e.preventDefault(); e.stopPropagation();
+    putBack(slide.el, slide.v); slide.el.disabled = true; slide.off = true;   // let go of the drag (enabled again on release)
+    return true;
+  }
+  window.addEventListener('contextmenu', e => { cancelSlide(e); }, true);
+  const typedFrom = new WeakMap();   // number box -> its value when you went in
+  document.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('input[type=number]')) typedFrom.set(e.target, e.target.value); });
+  window.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (cancelSlide(e)) return;
+    const t = e.target; if (t.matches && t.matches('input[type=number]') && typedFrom.has(t)) { putBack(t, typedFrom.get(t)); t.blur(); }
+  }, true);
 
   Object.assign(limbo.Tools, { select, mark, setEnabled, sync });
   Object.defineProperties(limbo.Tools, {   // read only: change it with select

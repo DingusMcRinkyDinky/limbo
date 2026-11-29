@@ -184,13 +184,15 @@ def test_motion_axis_from_the_rings_bone_twist_and_view(app):
     h = lambda c: app.js(f"limboDebug.V.jointHeight('{c}')")
     _pick_joint(p, "lfshoulder"); p.select_option("#m-span", "all")
     p.fill("#m-expr", "60"); p.dispatch_event("#m-expr", "input")
+    assert not app.js("limboDebug.V.P.axisPick")   # no rings until the pick button asks for them
+    p.click("#m-apick"); p.wait_for_timeout(300)
     assert app.js("limboDebug.V.P.axisPick && limboDebug.V.P.axisPick.joint") == "lfshoulder"   # the rings are up
     e0 = h("lfelbow")
     app.js("window.dispatchEvent(new CustomEvent('limbo-axis', { detail: 'bone' }))")   # as a click on the bone does
-    assert p.input_value("#m-axis") == "bone"
+    assert p.input_value("#m-axis") == "bone" and p.get_attribute("#m-apick", "aria-pressed") == "false"   # picked: the rings go
     p.click("#m-add"); p.wait_for_timeout(500)
     assert abs(h("lfelbow") - e0) < 0.002   # a twist about the bone leaves the elbow where it was
-    assert "about its bone" in p.inner_text("#m-list")
+    assert "around its bone" in p.inner_text("#m-list")
     app.js("window.dispatchEvent(new CustomEvent('limbo-axis', { detail: 'fwd' }))"); p.click("#m-add"); p.wait_for_timeout(500)
     assert abs(h("lfelbow") - e0) > 0.02    # about forward it swings the arm
     app.js("window.dispatchEvent(new CustomEvent('limbo-axis', { detail: 'view' }))")
@@ -199,6 +201,35 @@ def test_motion_axis_from_the_rings_bone_twist_and_view(app):
     vec = app.js("limboDebug.V.P.motions.at(-1).vec")
     assert vec and abs(sum(x * x for x in vec) - 1) < 0.01   # the direction is kept with the motion
     p.select_option("#m-kind", "pos"); assert p.is_hidden("#m-axis option[value=bone]")
+
+
+def test_the_selected_tool_decides_what_a_joint_click_does(app):
+    p = app.page; app.pause()
+    def click_joint(c):
+        x, y = app.js(f"limboDebug.V.jointScreen('{c}')"); p.mouse.click(x, y); p.wait_for_timeout(300)
+    p.click("#t-mot"); click_joint("lfknee")
+    assert "Left knee" in p.inner_text("#optbar [data-m='m-joint']") and not p.is_visible("#limb-panel")
+    p.click("#t-skip"); click_joint("rtankle")
+    assert "Right ankle" in p.inner_text("#loc-target") and not p.is_visible("#limb-panel")
+    p.click("#t-floor"); click_joint("lfknee")
+    assert not p.is_visible("#limb-panel")   # a tool that has no use for joints leaves them alone
+    p.click("#t-adj"); click_joint("lfknee")
+    assert p.is_visible("#limb-panel")
+    assert "active" in p.get_attribute("#limb-panel", "class")   # the selected tool's window is lit
+    app.tool("mot"); assert "active" not in p.get_attribute("#limb-panel", "class")
+    p.click("#limb-panel .fp-head span >> nth=0")   # a click inside a tool's window selects its tool
+    assert p.get_attribute("#t-adj", "aria-pressed") == "true" and "active" in p.get_attribute("#limb-panel", "class")
+
+
+def test_escape_puts_a_dragged_value_back(app):
+    p = app.page; app.pause(); app.tool("mot")
+    box = p.locator(".scrub[data-scrub='m-amt']").bounding_box(); x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    p.mouse.move(x, y); p.mouse.down(); p.mouse.move(x + 60, y, steps=6)
+    assert p.input_value("#m-amt") != "10"
+    p.keyboard.press("Escape"); p.mouse.up()
+    assert p.input_value("#m-amt") == "10"
+    p.focus("#m-amt"); p.fill("#m-amt", "44"); p.keyboard.press("Escape")
+    assert p.input_value("#m-amt") == "10"
 
 
 def test_motion_is_saved_in_the_file(app, tmp_path):

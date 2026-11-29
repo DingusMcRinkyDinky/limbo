@@ -227,6 +227,7 @@
     $('loc-by').hidden = !isFoot();
   }
   Picker.opener($('loc-target'), picker);
+  window.addEventListener('limbo-pick', e => { if (Tools.selected === 'skip' && available(e.detail)) { target = e.detail; save(); renderTarget(); stale(); go(); } });   // a joint clicked in the view: find that
   for (const id of ['loc-cond', 'loc-measure']) $(id).addEventListener('change', () => { save(); stale(); go(); });
 
   // ---- keeping up: the results go stale with any edit; the details follow the playhead while shown ----
@@ -245,4 +246,5 @@
 
   renderTarget();
   Object.assign(limbo.Locate, { newClip, refresh });
+  Object.defineProperties(limbo.Locate, { joint: { get: () => (group(target) ? null : target), enumerable: true } });   // read only: the joint it finds, if one
 })();

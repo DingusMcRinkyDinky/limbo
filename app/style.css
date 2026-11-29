@@ -209,6 +209,7 @@ button.small { padding: 2px 9px; font-size: 12px; }
 /* floating limb panel */
 .floatpanel { position: absolute; top: 56px; left: 14px; z-index: 5; width: min(560px, calc(100% - 28px)); background: rgba(27,34,48,.96); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 6px 24px rgba(0,0,0,.35); font-size: 13px; }
 .fp-head { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); cursor: move; user-select: none; color: var(--muted); }
+.floatpanel.active > .fp-head { background: rgba(242,177,52,.13); color: var(--fg); border-bottom-color: rgba(242,177,52,.35); border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0; }   /* the selected tool's window */
 .floatpanel .sentence { margin: 8px 10px; line-height: 2.1; }
 .floatpanel .sentence + .sentence { border-top: 1px solid var(--line); padding-top: 6px; }
 .floatpanel #lp-name { color: var(--aw); }
@@ -352,17 +353,31 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 /* the Actions window */
 #g-act { width: min(560px, calc(100% - 28px)); }
 /* the Motion window */
-#g-mot { width: min(880px, calc(100% - 28px)); }
+#g-mot { width: min(640px, calc(100% - 28px)); }
+/* Motion's form: a column of words on the left, the choices on the right, one or two parts a line */
+#g-mot .m-form { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 7px 10px; align-items: center; margin: 10px 12px; }
+#g-mot .m-formula { padding-top: 10px; border-top: 1px solid var(--line); align-items: start; }
+#g-mot .m-formula .m-lab { padding-top: 3px; }
+#g-mot .m-form > div { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-width: 0; }
+#g-mot .m-form .m-pair { display: contents; }
+#g-mot .m-form .m-pair[hidden] { display: none; }
+#g-mot .m-lab { color: var(--muted); text-align: right; white-space: nowrap; }
+#g-mot .m-act { padding-top: 2px; }
+#g-mot #m-err { flex-basis: 100%; }
+#g-mot #m-err:empty { display: none; }
+/* a pick button: the next click in the view picks (a joint, an axis); pressed while it waits */
+.pick-btn { display: inline-grid; place-items: center; width: 26px; height: 26px; padding: 0; border-radius: 6px; color: var(--muted); background: transparent; border: 1px solid transparent; }
+.pick-btn:hover:not(:disabled) { color: var(--fg); border-color: var(--line); }
+.pick-btn[aria-pressed="true"] { color: var(--aw); background: rgba(242,177,52,.16); border-color: rgba(242,177,52,.5); }
 #g-mot.changing { box-shadow: 0 6px 24px rgba(0,0,0,.35), inset 3px 0 0 var(--aw); border-color: rgba(242,177,52,.5); }
 #g-mot .m-name { width: 10em; padding: 2px 8px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); color: var(--fg); }
-#g-mot .m-preview { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; color: var(--muted); }
+#g-mot .m-preview { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; color: var(--muted); }
 #g-mot #m-insert, #g-mot #m-save { margin-left: 6px; }
 #g-mot .m-expr { width: 22em; font: 13px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 2px 8px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); color: var(--fg); }
 #g-mot #m-amt, #g-mot #m-reps { width: 4.2em; }
 #g-mot #m-err { color: #ffb0b0; }
-#g-mot .act-list { margin: 0 10px; padding-left: 9px; font-size: 12px; }
-#g-mot .act-list:not(:empty) { margin-bottom: 12px; padding-top: 6px; border-top: 1px solid var(--line); }   /* a line above, and the room under the Add line when there is no list */
-#g-mot #m-add { margin-left: 8px; }
+#g-mot .act-list { margin: 0 12px; font-size: 12px; }
+#g-mot .act-list:not(:empty) { margin-bottom: 12px; padding-top: 8px; border-top: 1px solid var(--line); }   /* a line above, and the room under the Add line when there is no list */
 #g-mot .m-row { display: flex; align-items: center; gap: 4px; padding: 2px 0; color: var(--muted); }
 #g-mot .m-row.on span { color: var(--aw); }
 /* the settings window */
