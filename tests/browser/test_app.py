@@ -179,6 +179,28 @@ def test_motion_preview_shapes_and_formula_words(app):
     assert p.inner_text("#status").startswith("Added head")
 
 
+def test_motion_axis_from_the_rings_bone_twist_and_view(app):
+    p = app.page; app.pause(); app.tool("mot")
+    h = lambda c: app.js(f"limboDebug.V.jointHeight('{c}')")
+    _pick_joint(p, "lfshoulder"); p.select_option("#m-span", "all")
+    p.fill("#m-expr", "60"); p.dispatch_event("#m-expr", "input")
+    assert app.js("limboDebug.V.P.axisPick && limboDebug.V.P.axisPick.joint") == "lfshoulder"   # the rings are up
+    e0 = h("lfelbow")
+    app.js("window.dispatchEvent(new CustomEvent('limbo-axis', { detail: 'bone' }))")   # as a click on the bone does
+    assert p.input_value("#m-axis") == "bone"
+    p.click("#m-add"); p.wait_for_timeout(500)
+    assert abs(h("lfelbow") - e0) < 0.002   # a twist about the bone leaves the elbow where it was
+    assert "about its bone" in p.inner_text("#m-list")
+    app.js("window.dispatchEvent(new CustomEvent('limbo-axis', { detail: 'fwd' }))"); p.click("#m-add"); p.wait_for_timeout(500)
+    assert abs(h("lfelbow") - e0) > 0.02    # about forward it swings the arm
+    app.js("window.dispatchEvent(new CustomEvent('limbo-axis', { detail: 'view' }))")
+    assert p.input_value("#m-axis") == "view" and p.is_visible("#m-reaim")
+    p.click("#m-add"); p.wait_for_timeout(300)
+    vec = app.js("limboDebug.V.P.motions.at(-1).vec")
+    assert vec and abs(sum(x * x for x in vec) - 1) < 0.01   # the direction is kept with the motion
+    p.select_option("#m-kind", "pos"); assert p.is_hidden("#m-axis option[value=bone]")
+
+
 def test_motion_is_saved_in_the_file(app, tmp_path):
     app.pause(); app.tool("mot")
     _add_motion(app, "head", "rot", "up", "30*sin(2*pi*2*u)")

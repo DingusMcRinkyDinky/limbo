@@ -75,7 +75,12 @@ sin, cos, abs, min, max, sqrt, ...). The shape is picked from a searchable list 
 favourites; "save as…" keeps the formula under a name, and your formulas come first in that
 list (× removes one). "insert ▾" lists every word a formula understands, each with what it
 means, and puts the one you pick where the cursor is. "preview" (in the bar and the window)
-shows the motion as you change it, before it is added; Add keeps it. A formula can use the joint's own values at that
+shows the motion as you change it, before it is added; Add keeps it. What a rotation turns
+"about" is up, left or fwd (the joint's own), "its bone" (a twist along the bone, so the
+bone itself stays put) or "your view" (the direction you look along when you pick it; ↻
+takes it again). While Motion is in use the view draws rings round the joint: red, green
+and blue for left, up and forward, a white one facing you for your view, and the bone in
+light blue; click one to pick it. A formula can use the joint's own values at that
 moment, tilt, roll, yaw (degrees) and left, up, fwd (cm), as the sequence has them with
 the limb adjustments but before Motion, and another joint's as head.tilt, pelvis.up and
 the like: 0.5*tilt makes a joint swing half as far again, 0.3*pelvis.up adds a little of

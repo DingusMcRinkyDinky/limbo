@@ -48,7 +48,7 @@
     const box = $('curves'), c = V.P.selected;
     if (!V.D || !c) { box.hidden = true; return; }
     box.hidden = false;
-    const cv = $('curve-cv'), w = box.clientWidth, h = box.clientHeight, dpr = window.devicePixelRatio || 1; if (w < 10) return;
+    const cv = $('curve-cv'), w = cv.clientWidth, h = cv.clientHeight, dpr = window.devicePixelRatio || 1; if (w < 10) return;
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
     const dur = V.duration, N = Math.min(400, Math.max(60, Math.round(w / 2)));
