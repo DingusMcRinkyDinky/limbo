@@ -84,7 +84,9 @@ round one to change that number) and an arrow where the joint's bone points at t
 amount: drag it to aim, Ctrl+drag to twist along the bone; "the arrow aims" keeps whole
 turns already typed in and adds none, "counts turns" counts them as it goes round. For an
 offset, an arrow along each direction and one to where the joint moves to, all draggable.
-Escape or a right-click while dragging puts it back; "rings and arrow" hides them. The shape
+Escape or a right-click while dragging puts it back; "rings and arrow" hides them. Add (or Update) keeps the motion and sets the amounts back to 0. "reset" in the window's
+title bar sets its choices back to how they start (the added motions stay); "remove all", over the list, removes every
+added motion, with "undo" right after. The shape
 says how much of the amount applies at each moment (1 = all of it), over the selected range,
 the whole clip or times you type, and then "goes back" (adds nothing after its range) or
 "stays": a steady change, a wave, a bob, an ease in and out, your own formulas (saved with

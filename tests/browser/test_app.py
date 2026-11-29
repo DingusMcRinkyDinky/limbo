@@ -200,14 +200,19 @@ def test_every_tools_bar_fits_one_line_on_a_1080p_screen(app):
 
 def test_a_narrower_bar_drops_words_least_needed_first(app):
     p = app.page; app.pause(); p.click("#t-mot"); p.wait_for_timeout(300)
-    state = lambda: app.js("""(() => { const all = [...document.querySelectorAll('#ob-mot [data-drop]')].sort((a, b) => a.dataset.drop - b.dataset.drop);
-      return all.map(e => e.classList.contains('dropped')); })()""")
+    state = lambda: app.js("""(() => { const all = [...document.querySelectorAll('#ob-mot [data-drop]')].filter(e => e.getClientRects().length || e.classList.contains('dropped'))
+      .sort((a, b) => a.dataset.drop - b.dataset.drop); return all.map(e => e.classList.contains('dropped')); })()""")
     for w in (1500, 1760, 1920):
         p.set_viewport_size({"width": w, "height": 960}); p.wait_for_timeout(400)
         d = state(); k = sum(d)
         assert d == [True] * k + [False] * (len(d) - k), (w, d)   # always the least needed ones first
         if w == 1500: assert k == len(d)   # too narrow for one line: every word goes
         if w == 1920: assert k < len(d)    # room again: words come back
+    # on a 1080p screen yaw, tilt and roll stay (they are drag handles), and dragging the bar's "yaw" changes it
+    yaw = p.locator("#ob-mot .scrub[data-scrub='m-yaw']"); assert yaw.is_visible()
+    box = yaw.bounding_box(); x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    p.mouse.move(x, y); p.mouse.down(); p.mouse.move(x + 40, y, steps=5); p.mouse.up()
+    assert float(p.input_value("#m-yaw")) > 5
 
 
 def test_motion_handles_rings_aim_turns_and_twist(app):
@@ -236,6 +241,9 @@ def test_motion_handles_rings_aim_turns_and_twist(app):
     p.uncheck("#m-preview"); _amount(p, tilt=0, yaw=30); p.check("#m-twin-on"); p.click("#m-add"); p.wait_for_timeout(500)
     m = app.js("limboDebug.V.P.motions.at(-1)")
     assert m["twin"] == {"joint": "rtshoulder", "mirror": True}
+    assert p.input_value("#m-yaw") == "0" and p.is_disabled("#m-add")   # added: the amounts go back to 0, not added twice
+    p.select_option("#m-span", "all"); p.click("#mo-reset")   # reset: the window's choices as they start, the list kept
+    assert p.input_value("#m-span") == "sel" and not p.is_checked("#m-twin-on") and app.js("limboDebug.V.P.motions.length") >= 1
     # what Motion turned each shoulder by, in its own frame (a steady change, 1.0 s into 2.1): the same, mirrored
     turned = app.js("""(() => { const V = limboDebug.V, out = {};
       for (const c of ['lfshoulder', 'rtshoulder']) { const w = V.jointPose(c, 1.0, 'parent').dq; const b = V.withP({ hideMotions: true }, () => V.jointPose(c, 1.0, 'parent').dq);
@@ -255,7 +263,9 @@ def test_motion_range_ends_offsets_follow_turns_and_shapes_are_named(app):
     assert abs(pose("lfknee", 0.8)["rot"][0] - base(0.8)) < 0.3   # after its range it goes back
     p.click("#m-list .m-row button:has-text('edit')"); p.select_option("#m-after", "stay"); p.click("#m-add"); p.wait_for_timeout(300)
     assert abs(pose("lfknee", 0.8)["rot"][0] - base(0.8) - 30) < 2   # or stays
-    p.click("#mo-reset")
+    p.click("#m-list button:has-text('remove all')"); assert app.js("limboDebug.V.P.motions.length") == 0
+    p.click("#m-list button:has-text('undo')"); assert app.js("limboDebug.V.P.motions.length") == 1   # brought back
+    p.click("#m-list button:has-text('remove all')")
     # the turtle: turn the pelvis a quarter left and keep it, then move forward: it moves to the avatar's left
     _pick_joint(p, "pelvis"); _amount(p, yaw=90, tilt=0); p.select_option("#m-span", "times")
     p.fill("#m-from", "0"); p.fill("#m-to", "300"); p.dispatch_event("#m-to", "input"); p.select_option("#m-after", "stay"); p.click("#m-add")
@@ -313,7 +323,7 @@ def test_the_selected_tool_decides_what_a_joint_click_does(app):
 
 def test_escape_puts_a_dragged_value_back(app):
     p = app.page; app.pause(); app.tool("mot")
-    box = p.locator(".scrub[data-scrub='m-yaw']").bounding_box(); x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    box = p.locator("#g-mot .scrub[data-scrub='m-yaw']").bounding_box(); x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
     p.mouse.move(x, y); p.mouse.down(); p.mouse.move(x + 60, y, steps=6)
     assert p.input_value("#m-yaw") != "0"
     p.keyboard.press("Escape"); p.mouse.up()

@@ -353,6 +353,8 @@ model, which makes it a good in-world calibration case for the floor reference
 11. Later: a turtle mode for building clips, as in the children's programming exercise: every move goes along the
    way the joint points at that moment (only turn and forward/back commands), not along fixed directions; and
    moves at a set speed, so the distance decides how long it takes.
+14. Later, other windows like Motion: "reset" sets the window's choices back to how they start; removing
+   everything (where there is a list) sits with the list as "remove all", with undo.
 12. Undecided: grey out Motion's "and then" while "over the whole clip" is chosen (it has no effect then).
 13. Much later, a big one: walking made from motions, worked out for the avatar in question, with sliders for
    the feel of the walk.

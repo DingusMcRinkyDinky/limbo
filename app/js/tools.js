@@ -108,11 +108,12 @@
   // fits; wider again, they come back. A line is broken when an item starts below the first item's bottom.
   function fitBar() {
     const box = $('ob-' + selected); if (!box || box.hidden) return;
-    const drops = [...box.querySelectorAll('[data-drop]')].sort((a, b) => a.dataset.drop - b.dataset.drop);
-    drops.forEach(e => e.classList.remove('dropped'));
+    const drops = [...box.querySelectorAll('[data-drop]')]; drops.forEach(e => e.classList.remove('dropped'));
     const broken = () => { const kids = [...box.children].filter(e => e.getClientRects().length); if (kids.length < 2) return false;
       const first = kids[0].getBoundingClientRect(); return kids.some(e => e.getBoundingClientRect().top >= first.bottom - 1); };
-    for (const e of drops) { if (!broken()) break; e.classList.add('dropped'); }
+    for (const n of [...new Set(drops.map(e => +e.dataset.drop))].sort((a, b) => a - b)) {   // words of one number go together
+      if (!broken()) break; drops.filter(e => +e.dataset.drop === n).forEach(e => e.classList.add('dropped'));
+    }
   }
   let barWidth = 0;   // refit when the bar's width changes (not its height: that is what fitting changes)
   new ResizeObserver(() => { if (bar.clientWidth !== barWidth) { barWidth = bar.clientWidth; requestAnimationFrame(fitBar); } }).observe(bar);
@@ -141,6 +142,33 @@
   });
   bar.addEventListener('click', e => { const m = e.target.closest('button[data-m]'); if (!m) return; $(m.dataset.m).dispatchEvent(userEvent('click', m)); sync(); });
 
+  // every window's (and the bar's) number words: drag one left/right to change its number (Shift: finer, Ctrl: coarser; double-click: back to the default)
+  document.querySelectorAll('.scrub').forEach(w => {
+    const inp = $(w.dataset.scrub), step = parseFloat(w.dataset.step), dflt = w.dataset.default;
+    const decimals = (String(w.dataset.step).split('.')[1] || '').length;
+    const fire = (type) => inp.dispatchEvent(new Event(type, { bubbles: true }));
+    let d = null;
+    w.title = (w.title ? w.title + ' · ' : '') + 'drag left or right to change; Shift finer, Ctrl coarser; Escape or a right-click while dragging puts it back; double-click resets';
+    w.addEventListener('pointerdown', e => { if (e.button !== 0) return; e.preventDefault(); d = { x: e.clientX, v: parseFloat(inp.value) || 0, moved: false }; w.setPointerCapture(e.pointerId); w.classList.add('drag'); });
+    w.addEventListener('pointermove', e => {
+      if (!d) return; const k = e.shiftKey ? 0.1 : (e.ctrlKey ? 10 : 1);
+      let v = d.v + (e.clientX - d.x) * step * k;
+      if (inp.min !== '') v = Math.max(parseFloat(inp.min), v); if (inp.max !== '') v = Math.min(parseFloat(inp.max), v);
+      v = parseFloat(v.toFixed(Math.max(decimals, e.shiftKey ? decimals + 1 : decimals)));
+      if (w.dataset.int) v = Math.round(v);   // whole numbers (keys)
+      if (String(v) !== inp.value) { inp.value = v; d.moved = true; fire('input'); }
+    });
+    const end = () => { if (!d) return; w.classList.remove('drag'); if (d.moved) fire('change'); d = null; };
+    w.addEventListener('pointerup', end); w.addEventListener('pointercancel', end);
+    const cancel = (e) => {   // Escape or a right-click while dragging: back to where the drag started
+      if (!d) return; e.preventDefault(); e.stopImmediatePropagation();   // (the number box's own Escape must not run too)
+      if (d.moved) { inp.value = d.v; fire('input'); fire('change'); }
+      w.classList.remove('drag'); d = null;
+    };
+    window.addEventListener('keydown', e => { if (e.key === 'Escape') cancel(e); }, true);
+    window.addEventListener('contextmenu', cancel, true);
+    w.addEventListener('dblclick', () => { const dv = w.dataset.default; if (dv === '' || dv == null) return; inp.value = dv; fire('input'); fire('change'); });
+  });
   // for power users: Escape (or a right-click) while dragging a slider puts it back where the drag started, and
   // Escape in a number box puts back the number it had when you went in
   let slide = null;   // { el, v } while a slider is held

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="e8a7a10d66">
+<meta name="limbo-build" content="1963842411">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=e8a7a10d66">
+<link rel="stylesheet" href="style.css?v=1963842411">
 </head>
 <body>
 <div id="app">
@@ -120,8 +120,8 @@
     </div>
     <div class="ob" id="ob-mot" data-tool="mot" hidden>
       <span data-drop="5">To</span> <button class="word-btn" type="button" data-m="m-joint" data-m-text aria-haspopup="dialog" aria-label="joint"></button><button class="pick-btn" type="button" data-m="m-jpick" aria-label="Pick the joint in the view"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/><line x1="2" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="22" y2="12"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg></button> <label title="the same motion on a second joint as well"><input type="checkbox" data-m="m-twin-on"><span data-drop="1"> and</span></label> <button class="word-btn" type="button" data-m="m-twin" data-m-text aria-haspopup="dialog" aria-label="second joint"></button> <span data-drop="4">add</span> <select class="word" data-m="m-kind" aria-label="kind"></select>
-      <span class="trio" data-m-hide="m-rotf"><label class="ax-y" title="yaw (green): turns about up"><input class="num" type="number" step="1" data-m="m-yaw" aria-label="yaw (green): turns about up"></label> <label class="ax-x" title="tilt (red): tips forward or back"><input class="num" type="number" step="1" data-m="m-tilt" aria-label="tilt (red): tips forward or back"></label> <label class="ax-z" title="roll (blue): leans to the side"><input class="num" type="number" step="1" data-m="m-roll" aria-label="roll (blue): leans to the side"></label>°</span>
-      <span class="trio" data-m-hide="m-posf"><label class="ax-x" title="left (red), cm"><input class="num" type="number" step="0.5" data-m="m-left" aria-label="left (red), cm"></label> <label class="ax-y" title="up (green), cm"><input class="num" type="number" step="0.5" data-m="m-up" aria-label="up (green), cm"></label> <label class="ax-z" title="forward (blue), cm"><input class="num" type="number" step="0.5" data-m="m-fwd" aria-label="forward (blue), cm"></label> cm</span>
+      <span class="trio" data-m-hide="m-rotf"><label class="ax-y" title="yaw (green): turns about up"><span data-drop="6"><span class="scrub" data-scrub="m-yaw" data-step="0.5" data-default="0">yaw</span> </span><input class="num" type="number" step="1" data-m="m-yaw" aria-label="yaw (green): turns about up"></label> <label class="ax-x" title="tilt (red): tips forward or back"><span data-drop="6"><span class="scrub" data-scrub="m-tilt" data-step="0.5" data-default="0">tilt</span> </span><input class="num" type="number" step="1" data-m="m-tilt" aria-label="tilt (red): tips forward or back"></label> <label class="ax-z" title="roll (blue): leans to the side"><span data-drop="6"><span class="scrub" data-scrub="m-roll" data-step="0.5" data-default="0">roll</span> </span><input class="num" type="number" step="1" data-m="m-roll" aria-label="roll (blue): leans to the side"></label>°</span>
+      <span class="trio" data-m-hide="m-posf"><label class="ax-x" title="left (red), cm"><span data-drop="6"><span class="scrub" data-scrub="m-left" data-step="0.05" data-default="0">left</span> </span><input class="num" type="number" step="0.5" data-m="m-left" aria-label="left (red), cm"></label> <label class="ax-y" title="up (green), cm"><span data-drop="6"><span class="scrub" data-scrub="m-up" data-step="0.05" data-default="0">up</span> </span><input class="num" type="number" step="0.5" data-m="m-up" aria-label="up (green), cm"></label> <label class="ax-z" title="forward (blue), cm"><span data-drop="6"><span class="scrub" data-scrub="m-fwd" data-step="0.05" data-default="0">fwd</span> </span><input class="num" type="number" step="0.5" data-m="m-fwd" aria-label="forward (blue), cm"></label> cm</span>
       <span data-drop="2">as</span> <button class="word-btn" type="button" data-m="m-shape" data-m-text aria-haspopup="dialog" aria-label="shape"></button> <span data-drop="3">over</span> <select class="word" data-m="m-span" aria-label="over"></select>
       <button class="primary small" data-m="m-add" data-m-text>Add</button> <label title="show the motion as you change it, before adding it"><input type="checkbox" data-m="m-preview"> preview</label> <label title="the rings and the arrow on the joint in the view"><input type="checkbox" data-m="m-handles"> rings</label>
       <span class="sep"></span><button class="linkbtn" data-win="g-mot" title="the second joint, the shape, when it happens, the formula and the list of added motions">More options…</button><button class="linkbtn" data-m="mo-orig" data-m-text>show original</button>
@@ -232,7 +232,7 @@
         <p class="sentence"><span class="hint">Kept in this browser for next time.</span></p>
       </div>
       <div class="floatpanel toolwin" id="g-mot" hidden>
-        <div class="fp-head" data-drag="g-mot" title="drag to move"><span>Motion</span><span><button id="mo-reset" class="linkbtn" title="remove every added motion">reset</button><button id="mo-undo" class="linkbtn" hidden title="bring back what reset removed">undo</button><button id="mo-orig" class="linkbtn" aria-pressed="false" title="show the clip without the added motions (O)">show original</button><button class="linkbtn" data-close-win="g-mot">close</button></span></div>
+        <div class="fp-head" data-drag="g-mot" title="drag to move"><span>Motion</span><span><button id="mo-reset" class="linkbtn" title="set this window's choices back to how they start (the added motions stay)">reset</button><button id="mo-orig" class="linkbtn" aria-pressed="false" title="show the clip without the added motions (O)">show original</button><button class="linkbtn" data-close-win="g-mot">close</button></span></div>
         <div class="m-form">
           <span class="m-lab">To</span>
           <div><button id="m-joint" class="word-btn" type="button" aria-haspopup="dialog" aria-expanded="false" title="the joint: search by name or tag, star the ones you use often; or click a joint in the view">Pelvis ▾</button>
@@ -320,34 +320,34 @@
 <div id="scrubtip" hidden></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="js/core.js?v=e8a7a10d66"></script>
-<script src="js/ask.js?v=e8a7a10d66"></script>
-<script src="js/picker.js?v=e8a7a10d66"></script>
-<script src="js/splash.js?v=e8a7a10d66"></script>
-<script src="js/py.js?v=e8a7a10d66"></script>
-<script src="js/state.js?v=e8a7a10d66"></script>
-<script src="js/formula.js?v=e8a7a10d66"></script>
-<script src="js/turns.js?v=e8a7a10d66"></script>
-<script src="js/gizmos.js?v=e8a7a10d66"></script>
-<script src="js/skeleton.js?v=e8a7a10d66"></script>
-<script src="js/viewer.js?v=e8a7a10d66"></script>
-<script src="js/playback.js?v=e8a7a10d66"></script>
-<script src="js/timeline.js?v=e8a7a10d66"></script>
-<script src="js/seam.js?v=e8a7a10d66"></script>
-<script src="js/limbs.js?v=e8a7a10d66"></script>
-<script src="js/windows.js?v=e8a7a10d66"></script>
-<script src="js/feet.js?v=e8a7a10d66"></script>
-<script src="js/floor.js?v=e8a7a10d66"></script>
-<script src="js/locate.js?v=e8a7a10d66"></script>
-<script src="js/settings.js?v=e8a7a10d66"></script>
-<script src="js/fitting.js?v=e8a7a10d66"></script>
-<script src="js/motions.js?v=e8a7a10d66"></script>
-<script src="js/clip.js?v=e8a7a10d66"></script>
-<script src="js/files.js?v=e8a7a10d66"></script>
-<script src="js/save.js?v=e8a7a10d66"></script>
-<script src="js/library.js?v=e8a7a10d66"></script>
-<script src="js/hist.js?v=e8a7a10d66"></script>
-<script src="js/tools.js?v=e8a7a10d66"></script>
-<script src="js/main.js?v=e8a7a10d66"></script>
+<script src="js/core.js?v=1963842411"></script>
+<script src="js/ask.js?v=1963842411"></script>
+<script src="js/picker.js?v=1963842411"></script>
+<script src="js/splash.js?v=1963842411"></script>
+<script src="js/py.js?v=1963842411"></script>
+<script src="js/state.js?v=1963842411"></script>
+<script src="js/formula.js?v=1963842411"></script>
+<script src="js/turns.js?v=1963842411"></script>
+<script src="js/gizmos.js?v=1963842411"></script>
+<script src="js/skeleton.js?v=1963842411"></script>
+<script src="js/viewer.js?v=1963842411"></script>
+<script src="js/playback.js?v=1963842411"></script>
+<script src="js/timeline.js?v=1963842411"></script>
+<script src="js/seam.js?v=1963842411"></script>
+<script src="js/limbs.js?v=1963842411"></script>
+<script src="js/windows.js?v=1963842411"></script>
+<script src="js/feet.js?v=1963842411"></script>
+<script src="js/floor.js?v=1963842411"></script>
+<script src="js/locate.js?v=1963842411"></script>
+<script src="js/settings.js?v=1963842411"></script>
+<script src="js/fitting.js?v=1963842411"></script>
+<script src="js/motions.js?v=1963842411"></script>
+<script src="js/clip.js?v=1963842411"></script>
+<script src="js/files.js?v=1963842411"></script>
+<script src="js/save.js?v=1963842411"></script>
+<script src="js/library.js?v=1963842411"></script>
+<script src="js/hist.js?v=1963842411"></script>
+<script src="js/tools.js?v=1963842411"></script>
+<script src="js/main.js?v=1963842411"></script>
 </body>
 </html>

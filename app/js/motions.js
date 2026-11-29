@@ -228,8 +228,15 @@
   const amountText = (m) => (m.kind === 'rot'
     ? `yaw ${r1(m.amt[2])}°, tilt ${r1(m.amt[0])}°, roll ${r1(m.amt[1])}°` : `left ${r1(m.amt[0])}, up ${r1(m.amt[1])}, forward ${r1(m.amt[2])} cm`);
   const motionText = (m) => `${m.joint}${m.twin ? ' and ' + m.twin.joint + (m.twin.mirror ? ' (mirrored)' : '') : ''} · ${m.kind === 'rot' ? 'rotation' : 'offset'} ${amountText(m)} · ${m.expr} · ${Math.round(m.a * 1000)}–${Math.round(m.b * 1000)} ms${m.after === 'stay' ? ', then stays' : ''}`;
-  function renderMotions() {
+  function renderMotions() {   // the list, with "remove all" over it (or, just after that, "undo")
     const el = $('m-list'); el.innerHTML = '';
+    if (V.P.motions.length || S.motUndo) {
+      const head = document.createElement('div'); head.className = 'm-listhead';
+      const b = document.createElement('button'); b.className = 'linkbtn';
+      if (V.P.motions.length) { b.textContent = 'remove all'; b.title = 'remove every added motion (undo brings them back)'; b.onclick = removeAll; }
+      else { head.append('Every added motion removed.'); b.textContent = 'undo'; b.title = 'bring them back'; b.onclick = undoRemoveAll; }
+      head.append(b); el.append(head);
+    }
     for (const m of V.P.motions) {
       const row = document.createElement('div'); row.className = 'm-row' + (motionEdit === m.id ? ' on' : '');
       const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = m.on; cb.title = 'on or off (kept in the list)';
@@ -243,7 +250,9 @@
     const n = V.P.motions.filter(m => m.on).length;
     $('g-mot').classList.toggle('changing', n > 0); Tools.mark('mot', n > 0 ? 'changing' : '', n ? String(n) : '', n ? (n === 1 ? 'One added motion is on.' : n + ' added motions are on.') : '');
   }
-  function afterMotions() { $('mo-undo').hidden = true; renderMotions(); edited('motions'); }
+  function afterMotions() { S.motUndo = null; renderMotions(); edited('motions'); }
+  function removeAll() { const all = V.P.motions; V.P.motions = []; cancelEdit(); S.motUndo = all; renderMotions(); edited('motions'); status('Removed every added motion.'); }
+  function undoRemoveAll() { const all = S.motUndo; if (!all) return; V.P.motions = all; afterMotions(); status('Brought the motions back.'); }
   function addMotion(m) { m.id = ++motionSeq; V.P.motions.push(m); afterMotions(); }
   function editMotion(m) {
     motionEdit = m.id; motionJoints(); twin = m.twin ? m.twin.joint : null; setJoint(m.joint); if (m.twin) twin = m.twin.joint;
@@ -260,15 +269,23 @@
     renderMotions(); updatePreview();
   }
   $('m-cancel').addEventListener('click', cancelEdit);
+  // Add (or Update) keeps the motion and sets the amounts back to 0: the same one twice is never wanted; preview stays
+  // as it was (with no amount it shows nothing until the next change)
   $('m-add').addEventListener('click', () => {
     const m = formMotion(); if (!m) return;
     const old = V.P.motions.find(x => x.id === motionEdit);
-    previewOff();
+    zeroAmounts();
     if (old) { Object.assign(old, m); cancelEdit(); afterMotions(); status('Changed to ' + motionText(old) + '.'); }
-    else { addMotion(m); status('Added ' + motionText(m) + '.'); }
+    else { addMotion(m); updatePreview(); status('Added ' + motionText(m) + '.'); }
+    checkMotionExpr();
   });
-  $('mo-reset').addEventListener('click', () => { if (!V.P.motions.length) return; S.motUndo = V.P.motions; V.P.motions = []; cancelEdit(); afterMotions(); $('mo-undo').hidden = false; status('Removed every added motion.'); });
-  $('mo-undo').addEventListener('click', () => { if (S.motUndo) V.P.motions = S.motUndo; S.motUndo = null; afterMotions(); status('Brought the motions back.'); });
+  function zeroAmounts() { for (const id of [...FIELDS.rot, ...FIELDS.pos]) $(id).value = '0'; }
+  // reset: the window's choices back to how they start (the joint, the list, preview and rings are left as they are)
+  $('mo-reset').addEventListener('click', () => {
+    cancelEdit(); zeroAmounts(); $('m-kind').value = 'rot'; shape = 'steady'; $('m-reps').value = '1'; $('m-span').value = 'sel';
+    $('m-after').value = 'back'; $('m-twin-on').checked = false; $('m-mirror').checked = true; $('m-aim').value = 'aim'; renderTwin();
+    syncMotionForm(true); status('Motion\'s choices are back to how they start.');
+  });
   for (const b of [$('t-mot'), document.querySelector('[data-win="g-mot"]')]) b.addEventListener('click', () => { motionJoints(); syncMotionForm(true); });   // the tool or its window opened: this clip's joints
 
   onEdit((kind) => { if (kind === 'restore') renderMotions(); if (kind === 'range' || kind === 'restore') updatePreview(); });   // the selected part moved: so does a previewed motion over it
