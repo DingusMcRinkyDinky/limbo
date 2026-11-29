@@ -205,19 +205,26 @@ def test_motion_axis_from_the_rings_bone_twist_and_view(app):
 
 def test_the_selected_tool_decides_what_a_joint_click_does(app):
     p = app.page; app.pause()
-    until = lambda cond: p.wait_for_function(cond, timeout=5000)   # waits for the result, not a fixed time (busy machines)
-    def click_joint(c):
-        x, y = app.js(f"limboDebug.V.jointScreen('{c}')"); p.mouse.click(x, y)
-    p.click("#t-mot"); click_joint("lfknee")
-    until("document.querySelector(\"#optbar [data-m='m-joint']\").textContent.includes('Left knee')")
+    until = lambda cond: p.wait_for_function(cond, timeout=15000)   # waits for the result, not a fixed time (busy machines)
+    def click_joint(c, cond=None):
+        """On a busy machine a click can be held past the drag threshold and count as a turn of the view:
+        when the result has not come after a while, click once more."""
+        for attempt in range(2):
+            x, y = app.js(f"limboDebug.V.jointScreen('{c}')"); p.mouse.click(x, y)
+            if cond is None:
+                return
+            try:
+                p.wait_for_function(cond, timeout=5000 if attempt == 0 else 15000); return
+            except Exception:
+                if attempt:
+                    raise
+    p.click("#t-mot"); click_joint("lfknee", "document.querySelector(\"#optbar [data-m='m-joint']\").textContent.includes('Left knee')")
     assert not p.is_visible("#limb-panel")
-    p.click("#t-skip"); click_joint("rtankle")
-    until("document.getElementById('loc-target').textContent.includes('Right ankle')")
+    p.click("#t-skip"); click_joint("rtankle", "document.getElementById('loc-target').textContent.includes('Right ankle')")
     assert not p.is_visible("#limb-panel")
     p.click("#t-floor"); click_joint("lfknee"); p.wait_for_timeout(300)
     assert not p.is_visible("#limb-panel")   # a tool that has no use for joints leaves them alone
-    p.click("#t-adj"); click_joint("lfknee")
-    until("!document.getElementById('limb-panel').hidden")
+    p.click("#t-adj"); click_joint("lfknee", "!document.getElementById('limb-panel').hidden")
     assert "active" in p.get_attribute("#limb-panel", "class")   # the selected tool's window is lit
     app.tool("mot"); assert "active" not in p.get_attribute("#limb-panel", "class")
     p.click("#limb-panel .fp-head span >> nth=0")   # a click inside a tool's window selects its tool

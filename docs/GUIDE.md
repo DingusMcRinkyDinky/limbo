@@ -128,12 +128,19 @@ left or right; Shift is finer, Ctrl coarser, double-click resets.
 Switching to another avatar keeps the adjustments and the cut; a new animation starts clean. Adjusted limbs are listed in the panel,
 drawn in blue, and baked into the saved file.
 
-Nothing is dropped between the two worlds: Second Life joints without a limb on
-the avatar (fingers, face, chest and collars when the avatar lacks them) travel in
-the `.seq` under their Second Life names, which Active Worlds ignores, and come back
-exactly when saving to Second Life; limbs only Active Worlds has (hair, props) are
-written into the Second Life file under their own names. Whether the Second Life
-uploader accepts such names is still to be tested.
+Second Life joints without a limb on the avatar (fingers, face, chest and collars
+when the avatar lacks them) travel in the `.seq` under their Second Life names, which
+Active Worlds ignores, and come back exactly when saving to Second Life. Limbs only
+Active Worlds has (hair, glasses, extra spine bones) go into a `.bvh` under their own
+names, which the uploader skips; a `.anim` leaves them out, because the uploader
+refuses a whole `.anim` if any joint name is unknown to it (the save says which were
+left out).
+
+Saving for Second Life follows the viewer's own uploader: hands relaxed, 0.3 s ease
+in and out, priority 4. Second Life takes animations of up to 60 seconds; for a
+longer one, select a part on the timeline and save that. The neutral key at 0 ms
+(the Active Worlds 5.1 habit) is dropped, so Second Life does not flash the standing
+pose at the start of every loop.
 
 Skinned avatars are drawn as a mesh that bends with the bones. They stand in a T-pose,
 the classic ones with arms down, so a sequence made for one kind holds the arms wrong

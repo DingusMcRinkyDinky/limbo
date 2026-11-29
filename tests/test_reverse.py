@@ -84,7 +84,9 @@ def test_round_trip_is_lossless_with_carried_joints():
     assert info.num_joints == len(back.tracks)
 
 
-def test_aw_only_limbs_go_into_second_life_files():
+def test_aw_only_limbs_go_into_the_bvh_and_not_the_anim():
+    """The .bvh keeps them (the uploader skips joints it does not know); the .anim leaves them out
+    (the uploader refuses the whole file), unless asked to keep them."""
     from limbo.seq_text import SeqAnimation, SeqKey, SeqLimb
     from limbo.sl_bvh import parse_bvh, write_bvh
     anim = SeqAnimation(duration_ms=1000, limbs=[
@@ -93,9 +95,40 @@ def test_aw_only_limbs_go_into_second_life_files():
     ])
     back, rep = retarget_reverse(anim)
     assert "rtan,1" in back.tracks and rep.dropped_joints == ["rtan,1"]
-    again, _ = read_anim(write_anim(back))
+    assert "rtan,1" not in read_anim(write_anim(back))[0].tracks
+    again, _ = read_anim(write_anim(back, known_only=False))
     assert "rtan,1" in again.tracks
     assert abs(math.degrees(Q.angle_between(again.tracks["rtan,1"].rot_at(1.0), back.tracks["rtan,1"].rot_at(1.0)))) < 0.1
     text = write_bvh(back)
     assert "JOINT rtan,1" in text
     assert "rtan,1" in parse_bvh(text).joints
+
+
+def _seq(duration_ms, limbs):
+    from limbo.seq_text import SeqAnimation, SeqKey, SeqLimb
+    return SeqAnimation(duration_ms=duration_ms, limbs=[SeqLimb(n, [SeqKey(*k) for k in keys]) for n, keys in limbs.items()])
+
+
+def test_anim_for_upload_follows_the_viewers_rules():
+    """What Second Life's uploader checks (LLKeyframeMotion::deserialize, run with invalid joints refused):
+    no joint names its skeleton lacks; hands relaxed and 0.3 s ease as its own uploader sets them;
+    no rest pose flashed at the start of each loop; at most 60 seconds."""
+    from limbo.sl_anim import unknown_joints, upload_problems
+    turn = ((0, 1, 0), 20.0, (0, 0, 0))
+    anim = _seq(1000, {
+        "pelvis": [(0, (0, 1, 0), 0.0, (0, 0, 0)), (1, *turn), (1000, *turn)],   # 5.1+ neutral key at 0 ms
+        "head": [(0, *turn), (1000, *turn)],
+        "hair": [(0, *turn), (1000, *turn)],                                      # an Active Worlds-only limb
+    })
+    clip, rep = retarget_reverse(anim, ["pelvis", "head", "hair"])
+    assert "hair" in clip.tracks and unknown_joints(clip) == ["hair"]
+    back, info = read_anim(write_anim(clip))
+    assert "hair" not in back.tracks and set(back.tracks) == {"mPelvis", "mHead"}
+    assert back.hand_pose == 1 and abs(back.ease_in - 0.3) < 1e-6 and abs(back.ease_out - 0.3) < 1e-6
+    first_t, first_q = back.tracks["mPelvis"].rot[0]
+    assert first_t == 0.0 and abs(math.degrees(Q.angle_between(Q.IDENTITY, first_q)) - 20.0) < 0.1
+    assert upload_problems(clip) == []
+    long_clip, _ = retarget_reverse(_seq(61000, {"head": [(0, *turn), (61000, *turn)]}), ["head"])
+    assert upload_problems(long_clip) and "60 seconds" in upload_problems(long_clip)[0]
+    only_hair, _ = retarget_reverse(_seq(1000, {"hair": [(0, *turn), (1000, *turn)]}), ["hair"])
+    assert upload_problems(only_hair)

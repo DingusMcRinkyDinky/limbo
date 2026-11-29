@@ -22,7 +22,7 @@ from .retarget import (DEFAULT_MAP, LIMB_SETS, RetargetOptions, RestPose, rest_p
 from .seq_binary import binary_to_text, read_binary_seq, text_to_binary, write_binary_seq, looks_like_binary_seq
 from .seq_dx import format_dx_seq
 from .seq_text import SeqAnimation, SeqKey, SeqLimb, format_text_seq, parse_text_seq, looks_like_text_seq
-from .sl_anim import looks_like_anim, read_anim, write_anim
+from .sl_anim import looks_like_anim, read_anim, unknown_joints, upload_problems, write_anim
 from .sl_bvh import bvh_to_clip, looks_like_bvh, parse_bvh, write_bvh
 from .sl_skeleton import default_skeleton
 
@@ -296,17 +296,24 @@ def export_aw(limbs_json, duration_ms: int, fmt: str, comment: str = "", set_nam
 
 
 def export_sl(limbs_json, duration_ms: int, fmt: str, avatar_id: str | None = None, scale: float = 1.0,
-              name: str = "animation") -> bytes:
-    """AW limbs (as shown on the page) -> Second Life .anim or .bvh."""
+              name: str = "animation") -> dict:
+    """AW limbs (as shown on the page) -> Second Life .anim or .bvh: {data, notes}. Raises ValueError
+    (a plain message) for what the uploader would refuse: over 60 s, or no Second Life joint at all."""
     anim = _seq_from_json(limbs_json, duration_ms)
     rest = None
     limbs = [aw_names.to_classic(lb.name) or lb.name for lb in anim.limbs]
     if avatar_id:
         rest = rest_pose_from_avatar(_avatars[avatar_id]["model"], limbs)
     clip, _ = retarget_reverse(anim, limbs, rest=rest, scale=scale, name=name)
+    problems = upload_problems(clip)
+    if problems:
+        raise ValueError(problems[0])
     if fmt == "bvh":
-        return write_bvh(clip).encode("ascii")
-    return write_anim(clip)
+        return {"data": write_bvh(clip).encode("ascii"), "notes": []}
+    left = unknown_joints(clip)
+    notes = [f"left out {len(left)} limb{'s' if len(left) != 1 else ''} Second Life has no joint for "
+             f"({', '.join(left[:6])}{', …' if len(left) > 6 else ''}): with them the upload is refused"] if left else []
+    return {"data": write_anim(clip), "notes": notes}
 
 
 IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".bmp", ".gif", ".tga")

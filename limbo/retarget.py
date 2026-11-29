@@ -445,6 +445,16 @@ def retarget(clip: Clip, opts: RetargetOptions) -> tuple[SeqAnimation, RetargetR
     return anim, report
 
 
+def _drop_neutral_key(keys: list[SeqKey]) -> list[SeqKey]:
+    """The 5.1+ convention puts a neutral (rest) key at 0 ms and the first pose at 1 ms. Second Life
+    would play that rest pose for a moment at every loop, so the pose takes the 0 ms key's place."""
+    if len(keys) >= 2 and keys[0].t_ms == 0 and keys[1].t_ms <= 1 and abs(keys[0].angle_deg) < 1e-4 \
+            and Q.vlen(keys[0].trans) < 1e-5:
+        k = keys[1]
+        return [SeqKey(0, k.axis, k.angle_deg, k.trans)] + list(keys[2:])
+    return list(keys)
+
+
 def _layout_keys(keys: list[SeqKey], duration_ms: int, neutral_first: bool) -> list[SeqKey]:
     """Make the key list legal for AWSQ: unique increasing times, a key at 0, last key at Duration."""
     out: list[SeqKey] = []
@@ -507,11 +517,13 @@ def retarget_reverse(anim: SeqAnimation, limbs: list[str] | None = None, rest: R
     removed, each limb's rotation placed on its first SL joint (folded joints get
     identity), pelvis translation divided by `scale`.
     q_sl = R(parent) * q_aw * R(limb)^-1  (inverse of the forward formula)."""
+    anim = SeqAnimation(duration_ms=anim.duration_ms, limbs=[SeqLimb(lb.name, _drop_neutral_key(lb.keys)) for lb in anim.limbs])
     present = [aw_names.to_classic(lb.name) or lb.name for lb in anim.limbs]
     limbs = limbs or present
     chains = resolve_chains([l for l in limbs if l in (mapping or DEFAULT_MAP) or l in DEFAULT_MAP], mapping)
+    # ease and hand pose as the viewer's own uploader sets them (0.3 s; hands relaxed: 0 would spread the fingers)
     clip = Clip(name=name, duration=anim.duration_ms / 1000.0, loop=True, loop_in=0.0,
-                loop_out=anim.duration_ms / 1000.0, base_priority=4, source="seq")
+                loop_out=anim.duration_ms / 1000.0, ease_in=0.3, ease_out=0.3, hand_pose=1, base_priority=4, source="seq")
     report = RetargetReport(scale=scale, duration_ms=anim.duration_ms)
     from .sl_skeleton import default_skeleton
     sl_names = set(default_skeleton().bones) | {j for ch in DEFAULT_MAP.values() for j in ch}

@@ -15,6 +15,7 @@ from .clip import Clip, Track
 U16MAX = 65535
 MAX_PELVIS_OFFSET = 5.0  # LL_MAX_PELVIS_OFFSET, metres
 CONSTRAINT_SIZE = 86
+MAX_ANIM_DURATION = 60.0  # seconds; longer files are refused on upload, .anim and .bvh alike
 
 
 class AnimFormatError(ValueError):
@@ -158,16 +159,40 @@ def read_anim(data: bytes, name: str = "") -> tuple[Clip, AnimInfo]:
     return clip, info
 
 
-def write_anim(clip: Clip) -> bytes:
+def unknown_joints(clip: Clip) -> list[str]:
+    """Track names Second Life's skeleton has no joint for (Active Worlds-only limbs such as hair).
+    Uploading a .anim reads it against the avatar's skeleton and refuses the whole file when any
+    joint name is unknown (LLKeyframeMotion::deserialize with allow_invalid_joints=false)."""
+    from .sl_skeleton import default_skeleton
+    skel = default_skeleton()
+    return [n for n in clip.tracks if skel.resolve(n) is None or n in ("mScreen", "mRoot")]
+
+
+def upload_problems(clip: Clip) -> list[str]:
+    """Reasons Second Life would refuse this clip on upload, in plain words (empty: none known)."""
+    out = []
+    if clip.duration > MAX_ANIM_DURATION:
+        out.append(f"Second Life takes animations of up to {MAX_ANIM_DURATION:.0f} seconds; this one is "
+                   f"{clip.duration:.1f} s. Select a part of {MAX_ANIM_DURATION:.0f} s or less and save that.")
+    if not set(clip.tracks) - set(unknown_joints(clip)):
+        out.append("none of the limbs has a Second Life joint, so there is nothing to save")
+    return out
+
+
+def write_anim(clip: Clip, known_only: bool = True) -> bytes:
+    """known_only: leave out the tracks Second Life has no joint for (see unknown_joints); with them,
+    the uploader refuses the file."""
     out = bytearray()
     duration = float(clip.duration)
+    skip = set(unknown_joints(clip)) if known_only else set()
+    tracks = [tr for n, tr in clip.tracks.items() if n not in skip]
     out += struct.pack("<HHif", 1, 0, int(clip.base_priority), duration)
     out += clip.emote.encode("latin-1", "replace") + b"\0"
     out += struct.pack(
         "<ffiffIi", float(clip.loop_in), float(clip.loop_out), 1 if clip.loop else 0,
-        float(clip.ease_in), float(clip.ease_out), int(clip.hand_pose), len(clip.tracks),
+        float(clip.ease_in), float(clip.ease_out), int(clip.hand_pose), len(tracks),
     )
-    for tr in clip.tracks.values():
+    for tr in tracks:
         out += tr.name.encode("latin-1", "replace") + b"\0"
         out += struct.pack("<ii", int(tr.priority), len(tr.rot))
         for t, q in tr.rot:

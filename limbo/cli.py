@@ -381,7 +381,7 @@ def _convert_seq_to_sl(src: Path, args, avatar, out_dir: Path):
     from .retarget import retarget_reverse, rest_pose_from_avatar, scale_factor
     from .seq_binary import binary_to_text, read_binary_seq
     from .seq_text import read_text_seq
-    from .sl_anim import write_anim
+    from .sl_anim import unknown_joints, upload_problems, write_anim
     from .sl_bvh import write_bvh
     from . import aw_names, ground
 
@@ -403,6 +403,9 @@ def _convert_seq_to_sl(src: Path, args, avatar, out_dir: Path):
     else:
         scale = 1.0
     clip, rep = retarget_reverse(anim, limbs, rest=rest, scale=scale, name=src.stem)
+    problems = upload_problems(clip)
+    if problems:
+        raise ValueError(f"{src.name}: {problems[0]}")
     fmts = {"both": {"anim", "bvh"}, "all": {"anim", "bvh"}}.get(args.format, {args.format})
     if not fmts & {"anim", "bvh"}:
         fmts = {"anim"}
@@ -413,7 +416,8 @@ def _convert_seq_to_sl(src: Path, args, avatar, out_dir: Path):
         written.append(p)
     notes = [f"to Second Life: translation scale 1/{scale:.3f}" + (", rest pose compensation removed" if rest else "")]
     if rep.dropped_joints:
-        notes.append("unknown limbs ignored: " + ", ".join(rep.dropped_joints))
+        notes.append("limbs Second Life has no joint for: " + ", ".join(rep.dropped_joints)
+                     + (" (kept in the .bvh, left out of the .anim: with them the upload is refused)" if "anim" in fmts else " (kept in the .bvh)"))
     return written, notes, rep
 
 

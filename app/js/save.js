@@ -19,14 +19,16 @@
       const cut = Clip.cropLimbs(V.adjustedLimbs(), R.a, rangeEnd());
       const limbs = Py.pyodide.toPy(cut.limbs), dms = cut.duration_ms;
       const note = (Math.round(R.a * 1000) > 0 || R.b != null ? `, cut to ${Math.round(R.a * 1000)}-${Math.round(rangeEnd() * 1000)} ms` : '') + (V.P.bridge ? `, loop bridged with ${V.P.bridge.ms} ms` : '');
-      let bytes, name;
+      let bytes, name, notes = [];
       if (fmt === 'anim' || fmt === 'bvh') {
         const scale = (V.D.scale || 1) * V.P.heightScale;
-        bytes = Py.toJs(w.export_sl(limbs, dms, fmt, S.avatarId || null, scale, stem)); name = stem + '.' + fmt;
+        const r = Py.toJs(w.export_sl(limbs, dms, fmt, S.avatarId || null, scale, stem));
+        bytes = r.data; notes = r.notes; name = stem + '.' + fmt;
       } else {
         bytes = Py.toJs(w.export_aw(limbs, dms, fmt, comment + note, stem)); name = stem + '.seq';
       }
-      download(bytes, name, fmt === 'binary' || fmt === 'anim' ? 'application/octet-stream' : 'text/plain'); status('Saved ' + name + '.');
+      download(bytes, name, fmt === 'binary' || fmt === 'anim' ? 'application/octet-stream' : 'text/plain');
+      status('Saved ' + name + (notes.length ? '; ' + notes.join('; ') : '') + '.');
     } catch (e) { status(Py.pyErr(e), true); }
   });
 

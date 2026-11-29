@@ -337,9 +337,14 @@ model, which makes it a good in-world calibration case for the floor reference
    the root, main (the work) under /alpha/.
 3. Motion: turn the walking path too (walk in a circle); a live preview of the formula
    while typing (sampled at a fixed number of points, so long clips stay quick).
-4. Second Life .anim: once the four test uploads (~/Hämtningar/limbo-anim-tests) show the
-   cause, apply option a or b (likely: leave Active Worlds-only joints out of .anim; .bvh
-   keeps them).
+4. Second Life .anim (2026-11-29): the viewer's source settles the earlier refusals. Uploading a
+   .anim reads it against the avatar's skeleton and refuses the whole file on any unknown joint
+   name (LLKeyframeMotion::deserialize, allow_invalid_joints=false). Done: Active Worlds-only
+   limbs are left out of .anim (the .bvh keeps them), hands relaxed and 0.3 s ease as the
+   uploader sets them, the 5.1 neutral key dropped, over 60 s refused with a plain message.
+   Still open: real uploads to confirm (the server checks again after the viewer); whether
+   priority 4 is right (the uploader's default is 2); whether joints folded into a limb
+   (chest, collars) should be held at rest rather than left to the animation underneath.
 5. Textures: classic .rwx textures and masks; the megapath's zipped textures.
 6. Loose ends: the single-file build (tools/build_single.py) builds again but stops at
    'Starting the converter' when opened from disk (start-up expects the online library); the "Using N images" note is overwritten; check the OCM micro avatars
