@@ -110,7 +110,7 @@
     } else {
       const keepA = R.a, keepB = R.b, sel = V.P.selected; Timeline.resetRange();
       R.a = Math.min(keepA, V.duration); R.b = keepB == null ? null : Math.min(keepB, V.duration); Timeline.updateRange(false);
-      Limbs.selectLimb(sel && V.limbs.includes(sel) ? sel : null);
+      Limbs.selectLimb(sel && V.limbs.includes(sel) ? sel : null); Motions.motionJoints();   // another avatar: Motion's joint must be one it has
     }
     Limbs.renderLimbList(); Floor.applyAuto(); Locate.newClip(); if (sameClip || fromBake) Feet.scheduleLevel(); setTimeout(() => { Floor.computeHint(); }, 60);
   }

@@ -24,11 +24,16 @@
   yes.addEventListener('click', () => finish(true));
   no.addEventListener('click', () => finish(false));
   back.addEventListener('pointerdown', e => { if (e.target === back) finish(false); });
-  back.addEventListener('keydown', e => {
-    e.stopPropagation();   // no shortcuts behind it (O, Ctrl+Z) while it asks
+  // its keys wherever the focus is (a click on its text leaves the focus on the page): no shortcuts behind it (O,
+  // Ctrl+Z) while it asks, and the focus kept on its buttons
+  document.addEventListener('focusin', e => { if (done && !back.contains(e.target)) no.focus(); });
+  window.addEventListener('keydown', e => {
+    if (!done) return;
+    e.stopImmediatePropagation();
+    if (e.key !== 'Tab' && e.key !== 'Escape' && !back.contains(e.target)) { e.preventDefault(); return; }
     if (e.key === 'Escape') { e.preventDefault(); finish(false); }
     if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === yes ? no : yes).focus(); }   // only the two buttons
-  });
+  }, true);
 
   Object.assign(limbo.Ask, { confirm });
 })();

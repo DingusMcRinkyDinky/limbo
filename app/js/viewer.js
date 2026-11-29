@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   const { $ } = limbo.Core;
+  const { Formula } = limbo;   // the other parts this one uses
 
   const V = (() => {
     const view = $('view');
@@ -214,46 +215,8 @@
     // before a and at 1 after b), t is the time in seconds
     const AXIS = { up: [0, 1, 0], left: [1, 0, 0], fwd: [0, 0, 1] };
     const ROT_SIGN = { up: 1, left: -1, fwd: 1 };   // so a rotation about up / left / fwd adds to yaw / tilt / roll as the fields show them
-    function compileExpr(src) {   // a small formula reader: numbers, u, t, pi, e, + - * / ^, brackets, and a few functions
-      const toks = [], re = /\s*(?:(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+)|([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)|(\*\*|[-+*\/^(),]))/y; let i = 0; src = String(src);
-      while (i < src.length) {
-        if (/^\s*$/.test(src.slice(i))) break;
-        re.lastIndex = i; const m = re.exec(src); if (!m) throw new Error('cannot read "' + src.slice(i).trim().slice(0, 10) + '"');
-        i = re.lastIndex; toks.push(m[1] != null ? { n: parseFloat(m[1]) } : m[2] != null ? { id: m[2] } : { op: m[3] === '**' ? '^' : m[3] });
-      }
-      if (!toks.length) throw new Error('the formula is empty');
-      let k = 0; const peek = () => toks[k], next = () => toks[k++];
-      const FN = { sin: Math.sin, cos: Math.cos, tan: Math.tan, abs: Math.abs, sqrt: Math.sqrt, exp: Math.exp, log: Math.log, floor: Math.floor, round: Math.round, min: Math.min, max: Math.max, pow: Math.pow, sign: Math.sign };
-      const CONST = { pi: Math.PI, e: Math.E };
-      const close = () => { const c = next(); if (!c || c.op !== ')') throw new Error('a bracket is not closed'); };
-      function sum() { let x = product(); while (peek() && (peek().op === '+' || peek().op === '-')) { const o = next().op, y = product(), x0 = x; x = o === '+' ? (u, t, c) => x0(u, t, c) + y(u, t, c) : (u, t, c) => x0(u, t, c) - y(u, t, c); } return x; }
-      function product() { let x = unary(); while (peek() && (peek().op === '*' || peek().op === '/')) { const o = next().op, y = unary(), x0 = x; x = o === '*' ? (u, t, c) => x0(u, t, c) * y(u, t, c) : (u, t, c) => x0(u, t, c) / y(u, t, c); } return x; }
-      function unary() { if (peek() && (peek().op === '-' || peek().op === '+')) { const o = next().op, x = unary(); return o === '-' ? (u, t, c) => -x(u, t, c) : x; } return power(); }
-      function power() { const x = atom(); if (peek() && peek().op === '^') { next(); const y = unary(); return (u, t, c) => Math.pow(x(u, t, c), y(u, t, c)); } return x; }
-      function atom() {
-        const tk = next(); if (!tk) throw new Error('the formula ends too early');
-        if (tk.n != null) return () => tk.n;
-        if (tk.op === '(') { const x = sum(); close(); return x; }
-        if (tk.id) {
-          const id = tk.id.toLowerCase();
-          if (id === 'u') return (u) => u; if (id === 't') return (u, t) => t; if (id in CONST) return () => CONST[id];
-          if (VALUE_NAMES.includes(id)) return (u, t, c) => c(null, id);   // this joint's own value at that moment
-          if (id.includes('.')) {   // another joint's: lfknee.tilt
-            const [j, comp] = id.split('.');
-            if (!VALUE_NAMES.includes(comp)) throw new Error('"' + tk.id + '": after the dot use ' + VALUE_NAMES.join(', '));
-            if (!seqByClassic[j]) throw new Error('unknown joint "' + j + '" (this sequence moves: ' + Object.keys(seqByClassic).filter(moves).slice(0, 8).join(', ') + ', ...)');
-            return (u, t, c) => c(j, comp);
-          }
-          if (id in FN) { const o = next(); if (!o || o.op !== '(') throw new Error(id + ' needs brackets: ' + id + '(...)');
-            const args = [sum()]; while (peek() && peek().op === ',') { next(); args.push(sum()); } close(); const f = FN[id]; return (u, t, c) => f(...args.map(g => g(u, t, c))); }
-          throw new Error('unknown word "' + tk.id + '" (use u, t, tilt, roll, yaw, left, up, fwd, pi, sin, cos, abs, min, max, ...)');
-        }
-        throw new Error('unexpected "' + tk.op + '"');
-      }
-      const f = sum(); if (k < toks.length) { const x = toks[k]; throw new Error('unexpected "' + (x.op || x.id || x.n) + '" (an operator missing?)'); }
-      return f;
-    }
-    const VALUE_NAMES = ['tilt', 'roll', 'yaw', 'left', 'up', 'fwd'];   // degrees, then cm
+    const compileExpr = (src) => Formula.compile(src, { known: (j) => !!seqByClassic[j], moving: () => Object.keys(seqByClassic).filter(moves) });
+    const { VALUE_NAMES } = Formula;
     // a joint's value at a moment, as the sequence has it with the limb adjustments (Motion not included: no feedback)
     function jointValue(joint, comp, ts) {
       const l = seqByClassic[joint]; if (!l || !l.keys.length) return 0;
@@ -347,7 +310,7 @@
     }
     const slMat = new THREE.MeshStandardMaterial({ color: 0x3fb8af, emissive: 0x0f3b38 }), slLine = new THREE.LineBasicMaterial({ color: 0x3fb8af });
     const awMat = new THREE.MeshStandardMaterial({ color: 0xf2b134, emissive: 0x4a3410 }), awLine = new THREE.LineBasicMaterial({ color: 0xf2b134 });
-    const P = { motions: [], preview: null, axisPick: null, jointClick: true, pickCursor: null, focus: null, hideMotions: false, bob: 1, lift: 0, floorOff: 0, hideFloor: false, hideBridge: false, srcBob: 1, heightScale: 1, plantCurve: null, PLANT_N: 70, turn: false, lock: false, limbAdj: {}, selected: null, jointsOnly: false, bridge: null };
+    const P = { motions: [], preview: null, axisPickOf: null, jointClick: true, pickCursor: null, focusOf: null, hideMotions: false, bob: 1, lift: 0, floorOff: 0, hideFloor: false, hideBridge: false, srcBob: 1, heightScale: 1, plantCurve: null, PLANT_N: 70, turn: false, lock: false, limbAdj: {}, selected: null, jointsOnly: false, bridge: null };
     function dispose(root) { if (!root) return; root.traverse(o => { if (o.geometry && o.geometry !== jointGeom) o.geometry.dispose(); }); scene.remove(root); }
 
     function load(data) {
@@ -522,7 +485,7 @@
     const skelOffset = () => skelOffsetVec().x;
     function drawJoints() {
       const show = P.showJoints || P.jointsOnly; if (!boneLines || !skelRoot) return;
-      const focus = P.focus ? P.focus.joint : P.selected;   // the joint the selected tool is on, white (Adjust a limb's, with its rings, unless another tool says)
+      const fo = P.focusOf && P.focusOf(), focus = fo ? fo.joint : P.selected;   // the joint the selected tool is on, white (Adjust a limb's, with its rings, unless another tool says)
       boneLines.visible = show; skelRoot.visible = show;
       for (const m of jointMarks) { const c = m.userData.classic, still = !moves(c);
         m.material.color.setHex(c === focus ? 0xffffff : (still ? 0x6b7385 : (P.limbAdj[c] ? 0x7fd4ff : 0xf2b134))); m.material.opacity = still && c !== focus ? 0.6 : 0.95; }
@@ -530,9 +493,9 @@
       awRoot.updateMatrixWorld(true);
       const off = skelOffsetVec(), wp = new THREE.Vector3(), wq = new THREE.Quaternion();
       for (const m of jointMarks) { const n = m.userData.node, jg = m.userData.group; n.getWorldPosition(wp); n.getWorldQuaternion(wq); jg.position.copy(wp).add(off); jg.quaternion.copy(wq); }
-      const sel = !P.focus && jointMarks.find(m => m.userData.classic === P.selected);
+      const sel = !fo && jointMarks.find(m => m.userData.classic === P.selected);
       ringGroup.visible = !!sel; if (sel) { ringGroup.position.copy(sel.userData.group.position); ringGroup.quaternion.copy(sel.userData.group.quaternion); }
-      const mc = !P.focus && P.selected && P.mirrorShown ?   // its mirror's rings: like its own, only while Adjust a limb is the tool
+      const mc = !fo && P.selected && P.mirrorShown ?   // its mirror's rings: like its own, only while Adjust a limb is the tool
          (P.selected.startsWith('lf') ? 'rt' + P.selected.slice(2) : (P.selected.startsWith('rt') ? 'lf' + P.selected.slice(2) : null)) : null;
       const ms = mc && jointMarks.find(m => m.userData.classic === mc);
       mirrorRings.visible = !!ms; if (ms) { mirrorRings.position.copy(ms.userData.group.position); mirrorRings.quaternion.copy(ms.userData.group.quaternion); mirrorRings.scale.copy(ringGroup.scale); }
@@ -564,7 +527,7 @@
       const lx = clientX - r.left - g.x, ly = clientY - r.top - g.top; if (lx < 0 || ly < 0 || lx > g.S || ly > g.S) return null;
       let best = null, bd = 40;
       for (const e of gizmo.ends) { const v = e.pos.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), P.turn ? Math.PI : 0).project(gizmo.cam), px = (v.x + 1) / 2 * g.S, py = (1 - v.y) / 2 * g.S, d = Math.hypot(px - lx, py - ly); if (d < bd) { bd = d; best = e.txt; } }
-      return best || 'inside';
+      return best || (Math.hypot(lx - g.S / 2, ly - g.S / 2) < 24 ? 'inside' : null);   // elsewhere in its square: the view's own click
     }
     function jointScreen(c) {   // where a joint's dot is on the screen (page pixels), or null
       const m = jointMarks.find(x => x.userData.classic === c); if (!m) return null;
@@ -619,16 +582,15 @@
       });
       return { low, ankle, tilt };
     }
-    P.part = 'either'; P.measure = 'joint'; P.extreme = 'lowest'; P.plantPart = 'either'; P.plantMeasure = 'joint'; P.plantThreshold = 0.03;
+    P.plantPart = 'either'; P.plantMeasure = 'joint'; P.plantThreshold = 0.03;
     let soleOffset = { L: 0, R: 0 };   // ankle height above the foot's lowest vertex at rest
     function restSoleOffsets() {
-      const saved = { bob: P.bob, lift: P.lift, plant: P.plantCurve, lock: P.lock, off: P.floorOff };
-      P.bob = 0; P.lift = 0; P.plantCurve = null; P.floorOff = 0;
+      withP({ bob: 0, lift: 0, plantCurve: null, floorOff: 0 }, () => {
       // rest pose: identity rotations -> update with no limbs applied is not available; measure at t=0 of a cleared pose
       for (const g of Object.values(awNodes)) { if (hasAvatar) g.matrix.copy(g.userData.rest); else { g.quaternion.identity(); g.position.copy(g.userData.restPos); } }
       const { low, ankle } = lowestGroups();
       soleOffset = { L: isFinite(ankle.L) && isFinite(low.L) ? ankle.L - low.L : 0, R: isFinite(ankle.R) && isFinite(low.R) ? ankle.R - low.R : 0 };
-      P.bob = saved.bob; P.lift = saved.lift; P.plantCurve = saved.plant; P.floorOff = saved.off;
+      });
     }
     let last = { L: Infinity, R: Infinity, body: Infinity, tiltL: Infinity, tiltR: Infinity, soleL: Infinity, soleR: Infinity };
     // metres above the floor of the selected part, measured the selected way (NaN-safe: Infinity when absent)
@@ -647,7 +609,12 @@
       downFoot = (extreme === 'highest' ? last.soleL >= last.soleR : last.soleL <= last.soleR) ? 'L' : 'R';
       return footVal(downFoot);
     }
-    const clearance = () => clearanceOf(P.part, P.measure, P.extreme);   // the part set in P (the foot fixes set it for a while)
+    // run fn with some settings changed for the while (the pose without the snap, say), and put them back after,
+    // whatever happens: the one way for a part to measure with other settings than the ones in force
+    function withP(over, fn) {
+      const saved = {}; for (const k of Object.keys(over)) { saved[k] = P[k]; P[k] = over[k]; }
+      try { return fn(); } finally { Object.assign(P, saved); }
+    }
     const _jh = new THREE.Vector3();
     function jointHeight(c) {   // metres above the floor of a joint, at the current pose (NaN when the avatar has no such limb)
       const n = awNodes[c]; if (!n) return NaN; awRoot.updateMatrixWorld(true); return _jh.setFromMatrixPosition(n.matrixWorld).y;
@@ -673,7 +640,7 @@
     })();
     // ---- the axis picker for Motion: round the joint, a ring per axis it can turn about (red left, green up, blue
     // forward, in the frame it turns in), a white ring facing you (about the direction you look along) and its bone (a
-    // twist); Motion sets P.axisPick = { joint, axis } while its tool is in use, a click picks ('limbo-axis') ----
+    // twist); P.axisPickOf() (Motion's) says { joint, axis } while its pick button waits, a click picks ('limbo-axis') ----
     const v3 = () => new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1);
     let boneCache = {};
     function frameOf(node) { return hasAvatar && node.userData.hasFrame ? node.userData.frameQ : null; }
@@ -697,23 +664,27 @@
       if (F) d.applyQuaternion(F.clone().invert());
       return d.applyQuaternion(node.parent.getWorldQuaternion(new THREE.Quaternion())).normalize();
     }
-    function axisFromView(classic) {   // the direction from the joint to the camera, in the frame the joint turns in
-      const node = awNodes[classic]; if (!node) return null; awRoot.updateMatrixWorld(true);
-      const d = camera.position.clone().sub(node.getWorldPosition(v3())).normalize().applyQuaternion(node.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
+    function axisFromWorld(classic, w) {   // a direction in the world now, in the frame the joint turns in
+      const node = awNodes[classic]; if (!node || !w) return null; awRoot.updateMatrixWorld(true);
+      const d = new THREE.Vector3(...w).normalize().applyQuaternion(node.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
       const F = frameOf(node); if (F) d.applyQuaternion(F);
       return [+d.x.toFixed(4), +d.y.toFixed(4), +d.z.toFixed(4)];
+    }
+    function viewDirection(classic) {   // from the joint to the camera, in the world
+      const node = awNodes[classic]; if (!node) return null; awRoot.updateMatrixWorld(true);
+      const d = camera.position.clone().sub(node.getWorldPosition(v3())).normalize(); return [d.x, d.y, d.z];
     }
     const axisGizmo = (() => {
       const g = new THREE.Group(); g.visible = false; scene.add(g);
       const thin = new THREE.TorusGeometry(1, 0.02, 6, 72), thick = new THREE.TorusGeometry(1, 0.05, 8, 72);
       const ring = (col) => { const m = new THREE.Mesh(thin, new THREE.MeshBasicMaterial({ color: col, depthTest: false, transparent: true, opacity: 0.5 })); m.renderOrder = 12; g.add(m); return m; };
       const rings = { left: ring(0xef6b6b), up: ring(0x6fcf73), fwd: ring(0x6aa8ff), view: ring(0xe8ecf1) };
-      const bone = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 10), new THREE.MeshBasicMaterial({ color: 0x7fd4ff, depthTest: false, transparent: true, opacity: 0.5 })); bone.renderOrder = 12;   // light blue: not the skeleton's amber g.add(bone);
+      const bone = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 10), new THREE.MeshBasicMaterial({ color: 0x7fd4ff, depthTest: false, transparent: true, opacity: 0.5 })); bone.renderOrder = 12; g.add(bone);   // light blue: not the skeleton's amber
       return { g, rings, bone, thin, thick, hover: null, R: 0, at: null, boneEnd: null };
     })();
     const RING_PX = 55;
     function placeAxisGizmo() {
-      const ap = P.axisPick, node = ap && awNodes[ap.joint], G = axisGizmo;
+      const ap = P.axisPickOf && P.axisPickOf(), node = ap && awNodes[ap.joint], G = axisGizmo; G.ap = ap;
       G.g.visible = !!node; G.at = null; if (!node) return;
       awRoot.updateMatrixWorld(true);
       const wp = node.getWorldPosition(v3()), R = RING_PX * pxWorld(wp); G.R = R; G.at = wp;
@@ -733,7 +704,7 @@
       }
     }
     function pickAxis(clientX, clientY) {   // the ring or bone under the pointer: 'left' / 'up' / 'fwd' / 'view' / 'bone', or null
-      const G = axisGizmo, ap = P.axisPick; if (!G.g.visible || !G.at) return null;
+      const G = axisGizmo, ap = G.ap; if (!G.g.visible || !G.at || !ap) return null;
       const rect = renderer.domElement.getBoundingClientRect();
       const scr = (p) => { const v = p.clone().project(camera); return [rect.left + (v.x + 1) / 2 * rect.width, rect.top + (1 - v.y) / 2 * rect.height]; };
       const seg = (a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((clientX - a[0]) * dx + (clientY - a[1]) * dy) / L)); return Math.hypot(clientX - a[0] - t * dx, clientY - a[1] - t * dy); };
@@ -961,7 +932,7 @@
       const up = new THREE.Vector3(0, 1, 0).applyQuaternion(now.multiply(rest.invert()));
       return Math.acos(Math.min(1, Math.max(-1, up.y))) * 180 / Math.PI;
     }
-    return { clearTextures: () => { texObjs = {}; }, compileExpr, axisFromView, hasBone: (c) => !!boneOf(c), jointScreen, moves, levelError, jointPose, solveCorrection, textureUrl: null, get hasImages() { return texMats.length > 0; }, get slNodes() { return slNodes; }, syncSkelDist, centerX, setView: (p) => setView(p), cropSource, warp, unwarp, keyTimesOrig, P, load, layout, update, render, clearance, clearanceOf, jointHeight, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
+    return { clearTextures: () => { texObjs = {}; }, compileExpr, axisFromWorld, axisToWorld: (c, v) => (awNodes[c] ? axisWorld(c, v).toArray() : null), viewDirection, hasBone: (c) => !!boneOf(c), jointScreen, moves, levelError, jointPose, solveCorrection, textureUrl: null, get hasImages() { return texMats.length > 0; }, get slNodes() { return slNodes; }, syncSkelDist, centerX, setView: (p) => setView(p), cropSource, warp, unwarp, keyTimesOrig, P, load, layout, update, render, clearanceOf, jointHeight, pickJoint, drawJoints, limbNow, limbKeyTimes, endNames, bridgeFor, get limbs() { return Object.keys(awNodes); }, srcLowest, adjustedLimbs, restSoleOffsets, withP, poseJump, keyTimes, sample, get last() { return last; }, get downFoot() { return downFoot; }, get duration() { return duration; }, get D() { return D; },
              get hasSource() { return !!(D && D.source && D.source.duration > 0); }, get pelvisMoves() { const l = seqByClassic['pelvis']; return !!(l && l.keys.some(k => Math.abs(k[6] - pelvisMeanY) > 1e-4)); } };
   })();
 

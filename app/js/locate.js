@@ -98,8 +98,7 @@
     const vbest = Math.min(...fnd.map(f => f[1])), ties = fnd.filter(f => f[1] <= vbest + TIE).sort((a, b) => a[0] - b[0]);
     let pick = ties[0], rule = '';
     if (V.P.plantCurve && ties.length > 1) {
-      const savedCurve = V.P.plantCurve;
-      const raw = (ts) => { V.P.plantCurve = null; const v = val(ts); V.P.plantCurve = savedCurve; return v; };
+      const raw = (ts) => V.withP({ plantCurve: null }, () => val(ts));
       const footTilt = () => { const L = V.last; const f = target === 'left' ? 'L' : target === 'right' ? 'R' : V.downFoot; return L['tilt' + f]; };
       const win = [], add = (ts) => { if (val(ts) > vbest + TIE) return; win.push({ ts, tilt: footTilt(), rv: raw(ts) }); };
       for (const f of ties) add(f[0]);

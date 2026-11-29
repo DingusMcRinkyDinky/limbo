@@ -1,7 +1,7 @@
-/* limbo: the Fit section: height, bounce, lift. */
+/* limbo: the Fit section: height, bounce, lift, and Fit as a walk. */
 (function () {
   'use strict';
-  const { $, sg, edited } = limbo.Core;
+  const { $, num, sg, status, edited } = limbo.Core;
   const { V } = limbo.Viewer;
   const { Floor } = limbo;   // the other parts this one uses
 
@@ -21,5 +21,16 @@
     heightEl.dispatchEvent(new Event('input'));
   }
   const height = () => parseFloat(heightEl.value);   // metres, as set
+  // Fit as a walk: the usual steps in one go, each left as an ordinary setting to adjust afterwards
+  $('fitwalk').addEventListener('click', () => {
+    const done = [];
+    if (Floor.hintValue !== null && !$('usehint').disabled) { $('usehint').click(); done.push('bounce x' + Floor.hintValue.toFixed(2) + ' (the guess)'); }
+    if (!$('snap-on').checked) { $('snap-on').checked = true; $('snap-on').dispatchEvent(new Event('change')); }
+    done.push('footfalls snapped onto the floor');
+    if (!$('level-toes').checked) { $('level-toes').checked = true; $('level-toes').dispatchEvent(new Event('change')); }
+    done.push('toes kept out of the floor' + (num('toes-sink', 0) ? ' (sinking up to ' + num('toes-sink', 0) + ' cm)' : ''));
+    status('Fit as a walk: ' + done.join(', ') + '. Each can be changed in the sliders and in Set floor.');
+  });
+
   Object.assign(limbo.Fitting, { baseHeight, setBobEnabled, fitHeightSlider, height });
 })();

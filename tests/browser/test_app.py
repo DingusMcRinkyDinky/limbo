@@ -184,9 +184,9 @@ def test_motion_axis_from_the_rings_bone_twist_and_view(app):
     h = lambda c: app.js(f"limboDebug.V.jointHeight('{c}')")
     _pick_joint(p, "lfshoulder"); p.select_option("#m-span", "all")
     p.fill("#m-expr", "60"); p.dispatch_event("#m-expr", "input")
-    assert not app.js("limboDebug.V.P.axisPick")   # no rings until the pick button asks for them
+    assert not app.js("limboDebug.V.P.axisPickOf()")   # no rings until the pick button asks for them
     p.click("#m-apick"); p.wait_for_timeout(300)
-    assert app.js("limboDebug.V.P.axisPick && limboDebug.V.P.axisPick.joint") == "lfshoulder"   # the rings are up
+    assert (app.js("limboDebug.V.P.axisPickOf()") or {}).get("joint") == "lfshoulder"   # the rings are up
     e0 = h("lfelbow")
     app.js("window.dispatchEvent(new CustomEvent('limbo-axis', { detail: 'bone' }))")   # as a click on the bone does
     assert p.input_value("#m-axis") == "bone" and p.get_attribute("#m-apick", "aria-pressed") == "false"   # picked: the rings go
@@ -223,7 +223,7 @@ def test_the_selected_tool_decides_what_a_joint_click_does(app):
     p.click("#lp-name"); p.fill("#pick-search", "rtelbow"); p.keyboard.press("Enter"); p.wait_for_timeout(200)
     assert app.js("limboDebug.V.P.selected") == "rtelbow" and "Right elbow" in p.inner_text("#lp-name")
     app.tool("mot"); p.wait_for_timeout(300)
-    assert app.js("limboDebug.V.P.focus") is not None   # Adjust a limb's joint and its mirror are no longer marked
+    assert app.js("limboDebug.V.P.focusOf()") is not None   # Adjust a limb's joint and its mirror are no longer marked
 
 
 def test_escape_puts_a_dragged_value_back(app):
@@ -235,6 +235,32 @@ def test_escape_puts_a_dragged_value_back(app):
     assert p.input_value("#m-amt") == "10"
     p.focus("#m-amt"); p.fill("#m-amt", "44"); p.keyboard.press("Escape")
     assert p.input_value("#m-amt") == "10"
+
+
+def test_review_fixes_preview_close_search_undo_ask_and_pick(app):
+    p = app.page; app.pause()
+    # a previewed motion never reaches what is saved: the snap is measured without it
+    app.tool("floor"); p.check("#snap-on"); p.wait_for_timeout(900)
+    curve0 = app.js("JSON.stringify(limboDebug.V.P.plantCurve)")
+    app.tool("mot"); _pick_joint(p, "pelvis"); p.select_option("#m-kind", "pos"); p.select_option("#m-span", "all")
+    p.fill("#m-expr", "20"); p.dispatch_event("#m-expr", "input"); p.check("#m-preview"); p.wait_for_timeout(1200)
+    assert app.js("JSON.stringify(limboDebug.V.P.plantCurve)") == curve0
+    p.uncheck("#m-preview"); p.wait_for_timeout(300)
+    # an axis pick waiting stops when the kind becomes an offset, and when another tool is selected
+    p.select_option("#m-kind", "rot"); p.click("#m-apick"); p.select_option("#m-kind", "pos")
+    assert p.get_attribute("#m-apick", "aria-pressed") == "false" and not app.js("limboDebug.V.P.pickCursor")
+    p.click("#m-jpick"); p.click("#t-seam"); assert p.get_attribute("#m-jpick", "aria-pressed") == "false"
+    # closing a window is not using it: the tool stays
+    app.tool("skip"); p.click("#t-seam"); p.click("#g-skip [data-close-win]")
+    assert p.get_attribute("#t-seam", "aria-pressed") == "true"
+    # Ctrl+Z while typing a search is the box's own
+    n0 = app.js("document.getElementById('h-undo').title")
+    p.click("#t-mot"); p.click("#optbar [data-m='m-joint']"); p.fill("#pick-search", "kn"); p.keyboard.press("Control+z")
+    assert app.js("document.getElementById('h-undo').title") == n0; p.keyboard.press("Escape")
+    # the confirmation window keeps its keys after a click on its text
+    app.js("(() => { limbo.Ask.confirm({ title: 'Sure?', text: 'Some text.' }).then(a => { window.__ans = a; }); return null; })()")   # not waited for: we answer it
+    p.click("#ask-text"); p.keyboard.press("Escape"); p.wait_for_timeout(100)
+    assert not p.is_visible("#ask") and app.js("window.__ans") is False
 
 
 def test_motion_is_saved_in_the_file(app, tmp_path):

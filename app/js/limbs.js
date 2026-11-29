@@ -317,7 +317,7 @@
     const end = () => { if (!d) return; w.classList.remove('drag'); if (d.moved) fire('change'); d = null; };
     w.addEventListener('pointerup', end); w.addEventListener('pointercancel', end);
     const cancel = (e) => {   // Escape or a right-click while dragging: back to where the drag started
-      if (!d) return; e.preventDefault(); e.stopPropagation();
+      if (!d) return; e.preventDefault(); e.stopImmediatePropagation();   // (the number box's own Escape must not run too)
       if (d.moved) { inp.value = d.v; fire('input'); fire('change'); }
       w.classList.remove('drag'); d = null;
     };

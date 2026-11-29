@@ -40,7 +40,8 @@ function and puts what it offers on the shared `limbo` object.
 | splash.js | the start-up splash |
 | py.js | Python in the page (Pyodide) and the limbo package |
 | state.js | what is loaded (`S`) and the part that plays (`R`) |
-| viewer.js | the 3D view: avatar, skeleton, posing, corrections, Motion, measuring |
+| formula.js | Motion's formula reader (pure: the joints a formula may name are given to it) |
+| viewer.js | the 3D view: avatar, skeleton, posing, corrections, Motion's maths, measuring, the axis rings |
 | playback.js | the playhead, speed, the frame loop |
 | timeline.js | track, range handles, key ticks, key lane, curves |
 | seam.js | Loop seam and bridges |
@@ -51,9 +52,8 @@ function and puts what it offers on the shared `limbo` object.
 | picker.js | the searchable joint list with favourites, shared by Locate frame and Motion (one popup) |
 | locate.js | Locate frame: lowest, highest and halfway moments of a foot or any joint |
 | settings.js | the settings window |
-| fitting.js | the Fit section: height, bounce, lift |
+| fitting.js | the Fit section: height, bounce, lift, and Fit as a walk |
 | motions.js | the Motion tool |
-| actions.js | Fit as a walk |
 | clip.js | showing a conversion; cutting and bridging |
 | files.js | reading and dropping files, converting |
 | save.js | saving |
@@ -74,3 +74,27 @@ Motion's window is the template for every tool window: a column of muted words o
 right, the sentence split into its logical parts, one to three a line (room beside a part for extras such as a pick
 button); the action row (Add, preview) under the sentence; a line before the formula and before any list. The CSS is
 `.m-form` (generalise it, rather than copying, when another window takes it up).
+
+## The viewer's settings (`V.P`)
+
+`V.P` holds what the view and the saved file depend on (the motions, the limb adjustments, the snap curve, what is
+hidden by "show original", ...). Each setting has one owner, the part that sets it; a few others may write it for a
+stated reason (undo restores, a new clip resets, an applied bridge cuts). The table is `P_OWNERS` in
+`tools/parts.js`, and `tools/check.sh` fails when a part writes a setting it does not own, or a new setting has no
+owner.
+
+A part that must measure with other settings for a while (the pose without the snap, without the user's lift, as it
+will be saved) never changes and restores them by hand: `V.withP({ plantCurve: null }, () => ...)` sets them, runs,
+and puts them back whatever happens. What goes into the file is measured as saved: no Motion preview
+(`preview: null`), the motions shown (`hideMotions: false`).
+
+What the viewer asks while it draws (which joint is white, where Motion's axis rings are) is a function the owner sets
+once (`P.focusOf`, `P.axisPickOf`), not a value another part keeps up to date on a timer.
+
+## Signals
+
+- `edited(kind)` / `onEdit(fn)`: after an edit (see above).
+- `uiChanged(what)` / `onUi(fn)`: another tool was selected (`'tool'`) or a window opened or closed (`'window'`);
+  for a part that keeps something going only while its tool is in use (a pick waiting for a click).
+- The options bar's mirrors are the one deliberate poll (every 150 ms): the windows' controls also change without
+  events (a new clip, undo), and reading a few of them is cheap.

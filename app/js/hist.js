@@ -61,7 +61,7 @@
   $('h-undo').addEventListener('click', histUndo); $('h-redo').addEventListener('click', histRedo);
   window.addEventListener('keydown', e => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-    if (e.target && (e.target.type === 'text' || e.target.tagName === 'TEXTAREA')) return;   // the formula box keeps its own undo
+    if (e.target && (e.target.type === 'text' || e.target.type === 'search' || e.target.tagName === 'TEXTAREA')) return;   // a text or search box keeps its own undo
     const k = e.key.toLowerCase();
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); histUndo(); }
     else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); histRedo(); }

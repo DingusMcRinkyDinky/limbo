@@ -25,10 +25,11 @@
   }
   function schedulePlant() { clearTimeout(plantTimer); plantTimer = setTimeout(() => { if (plantOn()) computePlant(); }, 150); }   // where the feet land, after an edit
   function clearanceSpread(factor) {
-    const saved = V.P.bob, savedPlant = V.P.plantCurve; V.P.bob = factor; V.P.plantCurve = null;
     const n = 45, a0 = R.a, dur = rangeEnd() - R.a; let s1 = 0, s2 = 0;
-    for (let i = 0; i <= n; i++) { V.update(a0 + dur * i / n); const c = V.clearanceOf('either', 'joint', 'lowest'); s1 += c; s2 += c * c; }
-    V.P.bob = saved; V.P.plantCurve = savedPlant; const m = s1 / (n + 1); return Math.sqrt(Math.max(0, s2 / (n + 1) - m * m));
+    V.withP({ bob: factor, plantCurve: null, preview: null, hideMotions: false }, () => {
+      for (let i = 0; i <= n; i++) { V.update(a0 + dur * i / n); const c = V.clearanceOf('either', 'joint', 'lowest'); s1 += c; s2 += c * c; }
+    });
+    const m = s1 / (n + 1); return Math.sqrt(Math.max(0, s2 / (n + 1) - m * m));
   }
   function computeHint() {
     const el = $('hint'); if (!V.D || !V.D.seq.limbs.length) return;
@@ -45,10 +46,14 @@
     if (!V.D) return;
     if (!plantOn()) { V.P.plantCurve = null; V.P.srcBob = 1; Fitting.setBobEnabled(V.pelvisMoves); return; }
     V.P.plantCurve = null;
-    const keepLift = [V.P.lift, V.P.hideFloor, V.P.floorOff]; V.P.lift = 0; V.P.hideFloor = false; V.P.floorOff = 0;   // the snap puts the feet on the file's floor; the lift goes on top (the offset is for the other modes)
-    // plant exactly as the snapping sentence says; the Skip sentence's words must not leak in
-    const savedPart = V.P.part, savedMeasure = V.P.measure, savedExtreme = V.P.extreme;
-    V.P.part = V.P.plantPart; V.P.measure = V.P.plantMeasure; V.P.extreme = 'lowest';
+    // the snap puts the feet on the file's floor; the lift goes on top (the offset is for the other modes); it plants
+    // exactly as the snapping sentence says (its part, its measure)
+    const curve = V.withP({ lift: 0, hideFloor: false, floorOff: 0, preview: null, hideMotions: false }, () => plantCurveNow());   // as saved: no preview
+    V.P.plantCurve = curve; V.update(Playback.t);
+    Fitting.setBobEnabled(curve.contacts < V.P.PLANT_N + 1 && V.pelvisMoves);
+  }
+  function plantCurveNow() {   // the snap's curve (with .contacts: how many of its points are footfalls)
+    const part = V.P.plantPart, measure = V.P.plantMeasure;
     const n = V.P.PLANT_N, dur = V.duration;
     const useSrc = V.hasSource;
     if (useSrc) {  // fit the source figure's own amplitude so its stance plateaus sit at the minimum
@@ -61,8 +66,8 @@
     for (let i = 0; i <= n; i++) {
       V.update(dur * i / n);
       if (useSrc) ref.push(V.srcLowest());
-      else { V.P.measure = 'joint'; ref.push(V.clearance()); V.P.measure = V.P.plantMeasure; }
-      V.update(dur * i / n); need.push(-V.clearance());
+      else ref.push(V.clearanceOf(part, 'joint', 'lowest'));
+      V.update(dur * i / n); need.push(-V.clearanceOf(part, measure, 'lowest'));
     }
     const thr = isFinite(V.P.plantThreshold) ? V.P.plantThreshold : 0.03;
     const lo = Math.min(...ref), contact = ref.map(v => v - lo <= thr), idx = contact.map((c, i) => c ? i : -1).filter(i => i >= 0);
@@ -74,8 +79,8 @@
       let t0 = prev, t1 = next; if (prev > i) t0 -= n; if (next < i) t1 += n;
       const u = t1 > t0 ? (i - t0) / (t1 - t0) : 0; curve[i] = need[prev] + (need[next] - need[prev]) * u;
     }
-    V.P.plantCurve = curve; V.P.part = savedPart; V.P.measure = savedMeasure; V.P.extreme = savedExtreme; V.P.lift = keepLift[0]; V.P.hideFloor = keepLift[1]; V.P.floorOff = keepLift[2]; V.update(Playback.t);
-    Fitting.setBobEnabled(idx.length < n + 1 && V.pelvisMoves);
+    curve.contacts = idx.length;
+    return curve;
   }
 
   function isAuto() { return $('snap-on').checked; }   // snapping footfalls: its own switch
@@ -95,9 +100,9 @@
   $('snap-on').addEventListener('change', () => { wasAuto = isAuto(); readWords(); applyAuto(); });
   // how far the measured point (the lower foot, or the whole avatar) is above the floor here, without the user's lift
   function floorGap() {
-    const part = $('here-part').value, saved = [V.P.lift, V.P.hideFloor];
-    V.P.lift = 0; V.P.hideFloor = false; V.update(Playback.t); const c = V.clearanceOf(part, part === 'all' ? 'geometry' : $('mode').value, 'lowest');
-    V.P.lift = saved[0]; V.P.hideFloor = saved[1]; V.update(Playback.t); return c;
+    const part = $('here-part').value;
+    const c = V.withP({ lift: 0, hideFloor: false, preview: null }, () => { V.update(Playback.t); return V.clearanceOf(part, part === 'all' ? 'geometry' : $('mode').value, 'lowest'); });
+    V.update(Playback.t); return c;
   }
   $('here-part').addEventListener('change', () => { $('mode').disabled = isAuto() || $('here-part').value === 'all'; updateHereHint(true); });
   $('setfloor').addEventListener('click', () => {

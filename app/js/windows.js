@@ -1,7 +1,7 @@
 /* limbo: tool windows: opening and closing, stacking, placing, positions; Show original. */
 (function () {
   'use strict';
-  const { $, status, KEY_PREFIX, POS_KEY, store, edited } = limbo.Core;
+  const { $, status, KEY_PREFIX, POS_KEY, store, edited, uiChanged } = limbo.Core;
   const { V } = limbo.Viewer;
   const { Seam, Floor, Tools } = limbo;   // the other parts this one uses
 
@@ -13,7 +13,7 @@
     $(id).hidden = !on;
     if (on) winOrder = [id, ...winOrder.filter(x => x !== id)];
     try { localStorage.setItem(KEY_PREFIX + 'win-' + id, on ? '1' : '0'); } catch (e) { /* not remembered */ }
-    syncTools();
+    syncTools(); uiChanged('window');
   }
   function syncTools() {
     document.querySelectorAll('[data-win]').forEach(b => b.setAttribute('aria-pressed', String(isOpen(b.dataset.win))));

@@ -1,7 +1,7 @@
 /* limbo: Motion: added motion on joints, by shape or formula. */
 (function () {
   'use strict';
-  const { $, num, onEdit, edited, status, store, KEY_PREFIX } = limbo.Core;
+  const { $, num, onEdit, edited, onUi, status, store, KEY_PREFIX } = limbo.Core;
   const { S, R, rangeEnd } = limbo.State;
   const { V } = limbo.Viewer;
   const { Ask, Picker, Tools, Windows } = limbo;   // the other parts this one uses
@@ -25,6 +25,7 @@
   });
   Picker.opener($('m-joint'), picker);
   function setJoint(id) {
+    if (id !== joint && $('m-axis').value === 'view' && axisWorldDir) axisVec = V.axisFromWorld(id, axisWorldDir) || axisVec;   // the same direction, for this joint
     joint = id;
     const r = jointRows().find(x => x.id === id);
     $('m-joint').textContent = (picker.isFav(id) ? '★ ' : '') + (r ? r.name : Picker.nice(id)) + ' ▾';
@@ -114,9 +115,9 @@
   // the axis: up / left / fwd, its bone (a twist), or a direction taken from the view (the way you look along, kept
   // in the joint's frame); picked here or by clicking a ring round the joint in the view (the viewer draws them while
   // Motion is in use)
-  let axisVec = null;
+  let axisVec = null, axisWorldDir = null;   // a set direction: in the joint's frame, and in the world (for another joint)
   function setAxis(k) {
-    if (k === 'view') { axisVec = V.axisFromView(joint); if (!axisVec) k = 'up'; }
+    if (k === 'view') { axisWorldDir = V.viewDirection(joint); axisVec = V.axisFromWorld(joint, axisWorldDir); if (!axisVec) k = 'up'; }
     $('m-axis').value = k; syncAxis(); updatePreview();
   }
   function syncAxis() {   // the bone only for a rotation of a joint that has one; "take it again" for a set direction
@@ -125,6 +126,7 @@
     if ($('m-axis').value === 'view' && !axisVec) $('m-axis').value = 'up';
     $('m-reaim').hidden = $('m-axis').value !== 'view';
     $('m-apick').disabled = $('m-kind').value !== 'rot';   // the rings are for rotations
+    if (armed === 'axis' && $('m-kind').value !== 'rot') arm(null);
   }
   $('m-axis').addEventListener('change', () => setAxis($('m-axis').value));
   $('m-reaim').addEventListener('click', () => setAxis('view'));
@@ -146,13 +148,10 @@
     if (!jointRows().some(r => r.id === id)) { status(Picker.nice(id) + ' does not move in this clip, so Motion has nothing to add to.'); return; }
     setJoint(id); syncAxis(); updatePreview(); if (armed === 'joint') arm(null);
   });
-  setInterval(() => {   // the rings in the view: while the axis pick button waits, for a rotation
-    const inUse = V.D && (Tools.selected === 'mot' || Windows.isOpen('g-mot'));
-    if (!inUse && armed) arm(null);
-    const on = inUse && armed === 'axis' && $('m-kind').value === 'rot';
-    const want = on ? { joint, axis: $('m-axis').value } : null, cur = V.P.axisPick;
-    if (!want !== !cur || (want && (want.joint !== cur.joint || want.axis !== cur.axis))) V.P.axisPick = want;
-  }, 150);
+  const inUse = () => !!V.D && (Tools.selected === 'mot' || Windows.isOpen('g-mot'));
+  onUi((what) => { if (armed && (!inUse() || (what === 'tool' && Tools.selected !== 'mot'))) arm(null); });   // left Motion: a waiting pick stops
+  // the rings in the view: while the axis pick button waits, for a rotation (the viewer asks while drawing)
+  V.P.axisPickOf = () => (armed === 'axis' && inUse() && $('m-kind').value === 'rot' ? { joint, axis: $('m-axis').value } : null);
   for (const id of ['m-amt', 'm-reps']) $(id).addEventListener('input', () => syncMotionForm(true));
   $('m-expr').addEventListener('input', () => { if (!myFormula(shape) || myFormula(shape).expr !== $('m-expr').value.trim()) shape = 'custom'; syncMotionForm(false); });
 
@@ -193,13 +192,13 @@
   function afterMotions() { $('mo-undo').hidden = true; renderMotions(); edited('motions'); }
   function addMotion(m) { m.id = ++motionSeq; V.P.motions.push(m); afterMotions(); }
   function editMotion(m) {
-    motionEdit = m.id; motionJoints(); setJoint(m.joint); $('m-kind').value = m.kind; axisVec = m.vec ? m.vec.slice() : null; $('m-axis').value = m.axis; syncAxis();
+    motionEdit = m.id; motionJoints(); setJoint(m.joint); $('m-kind').value = m.kind; axisVec = m.vec ? m.vec.slice() : null; axisWorldDir = m.vec ? V.axisToWorld(m.joint, m.vec) : null; $('m-axis').value = m.axis; syncAxis();
     shape = m.shape || 'custom'; if (m.amount != null) $('m-amt').value = m.amount; if (m.reps != null) $('m-reps').value = m.reps; $('m-expr').value = m.expr;
     let keep = $('m-span').querySelector('option[value=keep]'); if (!keep) { keep = document.createElement('option'); keep.value = 'keep'; $('m-span').prepend(keep); }
     keep.textContent = `its own time (${Math.round(m.a * 1000)}–${Math.round(m.b * 1000)} ms)`; $('m-span').value = 'keep';
     $('m-add').textContent = 'Update'; $('m-cancel').hidden = false; syncMotionForm(false); renderMotions();
   }
-  function reset() { previewOff(); V.P.motions = []; cancelEdit(); renderMotions(); }   // a new animation: no motions
+  function reset() { previewOff(); arm(null); V.P.motions = []; cancelEdit(); motionJoints(); renderMotions(); }   // a new animation: no motions
   function cancelEdit() { motionEdit = null; $('m-add').textContent = 'Add'; $('m-cancel').hidden = true; const k = $('m-span').querySelector('option[value=keep]'); if (k) k.remove(); renderMotions(); updatePreview(); }
   $('m-cancel').addEventListener('click', cancelEdit);
   $('m-add').addEventListener('click', () => {

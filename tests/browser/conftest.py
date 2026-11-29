@@ -114,8 +114,7 @@ class App:
         self.page.wait_for_timeout(250)
 
     def foot(self, side="left", measure="joint", ts=0.5):
-        return self.js(f"""(() => {{ const V = limboDebug.V, P = V.P, sv = [P.part, P.measure]; P.part = '{side}'; P.measure = '{measure}';
-            V.update({ts}); const c = V.clearance(); P.part = sv[0]; P.measure = sv[1]; return c * 100; }})()""")
+        return self.js(f"(() => {{ const V = limboDebug.V; V.update({ts}); return V.clearanceOf('{side}', '{measure}', 'lowest') * 100; }})()")
 
 
 @pytest.fixture

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="limbo-build" content="10a4fc8d85">
+<meta name="limbo-build" content="9e44740e16">
 <title>limbo</title>
 <link rel="stylesheet" href="vendor/fonts.css">
-<link rel="stylesheet" href="style.css?v=10a4fc8d85">
+<link rel="stylesheet" href="style.css?v=9e44740e16">
 </head>
 <body>
 <div id="app">
@@ -132,7 +132,7 @@
     <div id="verdict"></div>
     <input id="turn" type="checkbox" hidden>
     <div id="limb-panel" class="floatpanel limbpanel" hidden>
-      <div class="fp-head" id="lp-drag" title="drag to move"><span>Adjust a limb</span><span><button id="lp-orig" class="linkbtn" aria-pressed="false" title="show the clip without the limb adjustments, your own and the automatic foot fixes (saving always includes them) (O)">show original</button><button id="lp-close" class="linkbtn" title="close (the adjustments stay)">close</button></span></div>
+      <div class="fp-head" id="lp-drag" title="drag to move"><span>Adjust a limb</span><span><button id="lp-orig" class="linkbtn" aria-pressed="false" title="show the clip without the limb adjustments, your own and the automatic foot fixes (saving always includes them) (O)">show original</button><button id="lp-close" class="linkbtn win-close" title="close (the adjustments stay)">close</button></span></div>
       <p class="lp-title"><button id="lp-name" class="word-btn" type="button" aria-haspopup="dialog" aria-expanded="false" title="the joint: search by name or tag, star the ones you use often; or click a joint in the view">pick a joint ▾</button><label class="lp-both" id="lp-both-label" title="apply the same changes to the other side, left and right reversed"><input type="checkbox" id="lp-both" checked> also <span id="lp-mirror"></span></label>
         <button id="lp-reset" class="linkbtn" title="undo this limb's whole-clip changes (the keys keep their corrections)">reset</button><button id="lp-undo" class="linkbtn" hidden title="bring back what reset removed">undo</button><button id="lp-level" class="linkbtn" hidden title="turn the foot (tilt and roll only) so the sole is level, as when standing, at the current key (or moment); shown under This key">level the foot</button><span id="lp-levelnote" class="hint"></span>
         <span class="lp-tabs" role="tablist"><button id="lp-tab-global" role="tab" aria-selected="true" title="changes that apply to the whole clip">Whole clip</button><button id="lp-tab-key" role="tab" aria-selected="false" title="changes at one key (or one moment)">This key</button></span></p>
@@ -180,7 +180,7 @@
       <div id="lp-list"></div>
     </div>
     <div id="seam-panel" class="floatpanel" hidden>
-      <div class="fp-head" id="sp-drag" title="drag to move"><span>Loop seam</span><span><button id="sp-orig" class="linkbtn" aria-pressed="false" title="show the loop without the bridge: a previewed one is skipped, an applied one is cut off when playing to the end (O)">show original</button><button id="sp-close" class="linkbtn">close</button></span></div>
+      <div class="fp-head" id="sp-drag" title="drag to move"><span>Loop seam</span><span><button id="sp-orig" class="linkbtn" aria-pressed="false" title="show the loop without the bridge: a previewed one is skipped, an applied one is cut off when playing to the end (O)">show original</button><button id="sp-close" class="linkbtn win-close">close</button></span></div>
       <p class="sp-row" id="seam"></p>
       <p class="sp-row">Show <button id="sp-end" class="small">end pose</button><button id="sp-start" class="small">start pose</button>
         <label><input type="checkbox" id="sp-alt"> alternate</label> <button id="sp-play" class="small" aria-pressed="false">play the seam slowly</button>
@@ -308,31 +308,31 @@
 <div id="scrubtip" hidden></div>
 <script id="data" type="application/json">null</script>
 <script src="vendor/three.min.js"></script>
-<script src="js/core.js?v=10a4fc8d85"></script>
-<script src="js/ask.js?v=10a4fc8d85"></script>
-<script src="js/picker.js?v=10a4fc8d85"></script>
-<script src="js/splash.js?v=10a4fc8d85"></script>
-<script src="js/py.js?v=10a4fc8d85"></script>
-<script src="js/state.js?v=10a4fc8d85"></script>
-<script src="js/viewer.js?v=10a4fc8d85"></script>
-<script src="js/playback.js?v=10a4fc8d85"></script>
-<script src="js/timeline.js?v=10a4fc8d85"></script>
-<script src="js/seam.js?v=10a4fc8d85"></script>
-<script src="js/limbs.js?v=10a4fc8d85"></script>
-<script src="js/windows.js?v=10a4fc8d85"></script>
-<script src="js/feet.js?v=10a4fc8d85"></script>
-<script src="js/floor.js?v=10a4fc8d85"></script>
-<script src="js/locate.js?v=10a4fc8d85"></script>
-<script src="js/settings.js?v=10a4fc8d85"></script>
-<script src="js/fitting.js?v=10a4fc8d85"></script>
-<script src="js/motions.js?v=10a4fc8d85"></script>
-<script src="js/actions.js?v=10a4fc8d85"></script>
-<script src="js/clip.js?v=10a4fc8d85"></script>
-<script src="js/files.js?v=10a4fc8d85"></script>
-<script src="js/save.js?v=10a4fc8d85"></script>
-<script src="js/library.js?v=10a4fc8d85"></script>
-<script src="js/hist.js?v=10a4fc8d85"></script>
-<script src="js/tools.js?v=10a4fc8d85"></script>
-<script src="js/main.js?v=10a4fc8d85"></script>
+<script src="js/core.js?v=9e44740e16"></script>
+<script src="js/ask.js?v=9e44740e16"></script>
+<script src="js/picker.js?v=9e44740e16"></script>
+<script src="js/splash.js?v=9e44740e16"></script>
+<script src="js/py.js?v=9e44740e16"></script>
+<script src="js/state.js?v=9e44740e16"></script>
+<script src="js/formula.js?v=9e44740e16"></script>
+<script src="js/viewer.js?v=9e44740e16"></script>
+<script src="js/playback.js?v=9e44740e16"></script>
+<script src="js/timeline.js?v=9e44740e16"></script>
+<script src="js/seam.js?v=9e44740e16"></script>
+<script src="js/limbs.js?v=9e44740e16"></script>
+<script src="js/windows.js?v=9e44740e16"></script>
+<script src="js/feet.js?v=9e44740e16"></script>
+<script src="js/floor.js?v=9e44740e16"></script>
+<script src="js/locate.js?v=9e44740e16"></script>
+<script src="js/settings.js?v=9e44740e16"></script>
+<script src="js/fitting.js?v=9e44740e16"></script>
+<script src="js/motions.js?v=9e44740e16"></script>
+<script src="js/clip.js?v=9e44740e16"></script>
+<script src="js/files.js?v=9e44740e16"></script>
+<script src="js/save.js?v=9e44740e16"></script>
+<script src="js/library.js?v=9e44740e16"></script>
+<script src="js/hist.js?v=9e44740e16"></script>
+<script src="js/tools.js?v=9e44740e16"></script>
+<script src="js/main.js?v=9e44740e16"></script>
 </body>
 </html>

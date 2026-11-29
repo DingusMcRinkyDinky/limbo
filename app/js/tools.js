@@ -1,7 +1,7 @@
 /* limbo: the tool column and the options bar: which tool is selected, its everyday controls, tooltips. */
 (function () {
   'use strict';
-  const { $, KEY_PREFIX, store } = limbo.Core;
+  const { $, KEY_PREFIX, store, uiChanged } = limbo.Core;
   const { Windows } = limbo;   // the other parts this one uses
   const { V } = limbo.Viewer;
 
@@ -39,7 +39,7 @@
     for (const t of TOOLS) { $('t-' + t).setAttribute('aria-pressed', String(t === tool)); $('ob-' + t).hidden = t !== tool; }
     $('ob-name').textContent = NAMES[tool];
     V.P.jointClick = JOINT_TOOLS.includes(tool);   // a click on a joint goes to the selected tool; the others leave it alone
-    saveUi(); sync(); lightWindows(); focusJoint(); Windows.syncTools();
+    saveUi(); sync(); lightWindows(); Windows.syncTools(); uiChanged('tool');
   }
   for (const t of TOOLS) $('t-' + t).addEventListener('click', () => select(t));
   $('r-side').addEventListener('click', () => { $('app').classList.toggle('side-off'); $('r-side').setAttribute('aria-pressed', String(!$('app').classList.contains('side-off'))); saveUi(); showTip(null); });
@@ -104,15 +104,13 @@
   new ResizeObserver(() => $('app').style.setProperty('--bar-h', bar.offsetHeight + 'px')).observe(bar);
   // the joint the selected tool is on, white in the view: Adjust a limb's selected limb (with its rings), Motion's
   // joint, Locate frame's when it finds a joint; Set floor and Loop seam: none. Each tool keeps its own.
-  function focusJoint() {
-    const f = selected === 'adj' ? null : { joint: selected === 'mot' ? limbo.Motions.joint : (selected === 'skip' ? limbo.Locate.joint : null) };
-    if (JSON.stringify(f) !== JSON.stringify(V.P.focus)) V.P.focus = f;
-  }
-  setInterval(focusJoint, 150);
+  // (the viewer asks while drawing, so it is never out of date)
+  V.P.focusOf = () => (selected === 'adj' ? null : { joint: selected === 'mot' ? limbo.Motions.joint : (selected === 'skip' ? limbo.Locate.joint : null) });
   // a tool's window: a click inside it selects its tool; the selected tool's window has its title bar lit
   const WIN_TOOL = { 'limb-panel': 'adj', 'g-skip': 'skip', 'g-floor': 'floor', 'seam-panel': 'seam', 'g-mot': 'mot' };
   document.addEventListener('pointerdown', e => {
     const w = e.target.closest && e.target.closest(Object.keys(WIN_TOOL).map(id => '#' + id).join(', '));
+    if (w && e.target.closest('[data-close-win], .win-close')) return;   // closing it is not using it
     if (w && WIN_TOOL[w.id] !== selected && !$('rail').classList.contains('off')) select(WIN_TOOL[w.id]);
   }, true);
   function lightWindows() { for (const [id, t] of Object.entries(WIN_TOOL)) $(id).classList.toggle('active', t === selected); }
@@ -136,6 +134,7 @@
   function cancelSlide(e) {
     if (!slide) return false; e.preventDefault(); e.stopPropagation();
     putBack(slide.el, slide.v); slide.el.disabled = true; slide.off = true;   // let go of the drag (enabled again on release)
+    const el = slide.el; setTimeout(() => { if (!slide || slide.el !== el) el.disabled = false; }, 800);   // in case the release never reaches us
     return true;
   }
   window.addEventListener('contextmenu', e => { cancelSlide(e); }, true);

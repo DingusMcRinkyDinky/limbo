@@ -76,12 +76,13 @@
   }
   function autoLevel() {
     if (!V.D) return;
-    const shown = [V.P.showOriginal, V.P.hideAuto, V.P.hideFloor, V.P.lift]; V.P.showOriginal = false; V.P.hideAuto = false; V.P.hideFloor = false; V.P.lift = 0;
     try {
-      autoLevelNow();
-      const L = levelSettings();   // bending the legs moves the snap a little: measure again once against the new snap
-      if (L.on && (L.bounce || L.heels)) { V.P.showOriginal = false; V.P.hideAuto = false; V.P.hideFloor = false; V.P.lift = 0; autoLevelNow(); }
-    } finally { V.P.showOriginal = shown[0]; V.P.hideAuto = shown[1]; V.P.hideFloor = shown[2]; V.P.lift = shown[3]; V.update(Playback.t); }
+      V.withP({ showOriginal: false, hideAuto: false, hideFloor: false, lift: 0, preview: null, hideMotions: false }, () => {   // measured as saved (no preview), without the user's lift
+        autoLevelNow();
+        const L = levelSettings();   // bending the legs moves the snap a little: measure again once against the new snap
+        if (L.on && (L.bounce || L.heels)) autoLevelNow();
+      });
+    } finally { V.update(Playback.t); }
   }
   function autoLevelNow() {
     const L = levelSettings(), hadAuto = LEG_LIMBS.some(c => V.P.limbAdj[c] && (V.P.limbAdj[c].nudges || []).some(n => n.auto));
@@ -89,9 +90,13 @@
     if (!L.on) { $('level-note').textContent = ''; if (hadAuto) afterFeetChanged(); return; }
     const feet = [['L', 'lfankle'], ['R', 'rtankle']].filter(([side, c]) => V.limbs.includes(c) && V.moves(c) && (V.P.plantPart === 'either' || V.P.plantPart === (side === 'L' ? 'left' : 'right')));
     if (!feet.length) { $('level-note').textContent = 'no ankles to level'; afterFeetChanged(); return; }
-    const savedCurve = V.P.plantCurve, savedPart = V.P.part, savedMeasure = V.P.measure;
-    V.P.plantCurve = null; V.P.part = 'left'; V.P.measure = 'joint';
-    const sole = (ts) => { V.update(ts); V.clearance(); return { L: V.last.soleL, R: V.last.soleR }; };
+    const snapCurve = V.P.plantCurve;   // the soles are measured without the snap; the toes and heels with it
+    const notes = V.withP({ plantCurve: null }, () => levelFeet(feet, L, snapCurve));
+    $('level-note').textContent = notes.join('; ');
+    afterFeetChanged();
+  }
+  function levelFeet(feet, L, snapCurve) {   // the corrections, foot by foot; returns a note per foot
+    const sole = (ts) => { V.update(ts); V.clearanceOf('left', 'joint', 'lowest'); return { L: V.last.soleL, R: V.last.soleR }; };
     const thr = isFinite(V.P.plantThreshold) ? V.P.plantThreshold : 0.03, dur = V.duration, N = 120;
     const low = { L: Infinity, R: Infinity };
     for (let i = 0; i <= N; i++) { const h = sole(dur * i / N); low.L = Math.min(low.L, h.L); low.R = Math.min(low.R, h.R); }
@@ -117,9 +122,8 @@
       // the back of the step: toes down and through the floor -> tilt back until the toes just rest on it
       const toe = keys.map(() => false); let heelN = 0;
       if (L.toes || L.heels) {
-        V.P.plantCurve = savedCurve; V.P.part = side === 'L' ? 'left' : 'right'; V.P.measure = 'geometry';
-        const geo = (ts) => { V.update(ts); return V.clearance(); };
-        keys.forEach((x, i) => {
+        const geo = (ts) => { V.update(ts); return V.clearanceOf(side === 'L' ? 'left' : 'right', 'geometry', 'lowest'); };
+        V.withP({ plantCurve: snapCurve }, () => keys.forEach((x, i) => {
           // toes: behind the body, the foot tipped toes-down; heels: in front, toes up and the heel in the floor.
           // Either way the foot is tilted toward flat just enough that it rests on the floor (or sinks as allowed).
           if (lev[i] || manual[i] || !inside[i] || tilt0[i] === 0) return;
@@ -136,8 +140,7 @@
           if (at(hi) < 0) { /* even flat the toes are below: flat is the best there is */ }
           else { for (let it = 0; it < 16; it++) { const mid = (lo + hi) / 2; if (at(mid) < 0) lo = mid; else hi = mid; } at(hi); }
           n.rot = n.rot.map(r2); toe[i] = true; rot[i] = n.rot; if (n.kind === 'heels') heelN++;
-        });
-        V.P.plantCurve = null; V.P.part = 'left'; V.P.measure = 'joint';
+        }));
       }
       let eased = 0;   // ease out: the nearest corrected key's correction, a share that shrinks with the distance in keys
       if (L.level && L.ease > 0) keys.forEach((x, i) => {   // (toe corrections fade out by themselves as the toes leave the floor)
@@ -161,9 +164,7 @@
       if (L.heels) bits.push(`${heelN} key${heelN === 1 ? '' : 's'} with the heel kept on the floor`);
       notes.push(`${side === 'L' ? 'left' : 'right'} foot: ` + (bits.join(', ') || 'nothing to change'));
     }
-    V.P.plantCurve = savedCurve; V.P.part = savedPart; V.P.measure = savedMeasure;
-    $('level-note').textContent = notes.join('; ');
-    afterFeetChanged();
+    return notes;
   }
   let levelTimer = null;
   function scheduleLevel() { if (!$('level-on').checked && !$('bounce-on').checked && !$('level-toes').checked && !$('level-heels').checked && !$('level-note').textContent) return; clearTimeout(levelTimer); levelTimer = setTimeout(autoLevel, 150); }

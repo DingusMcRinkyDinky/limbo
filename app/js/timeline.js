@@ -52,9 +52,9 @@
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
     const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
     const dur = V.duration, N = Math.min(400, Math.max(60, Math.round(w / 2)));
-    const sample = (orig) => { const keep = V.P.showOriginal; V.P.showOriginal = orig; const out = [];
+    const sample = (orig) => V.withP({ showOriginal: orig }, () => { const out = [];
       for (let i = 0; i <= N; i++) { const n = V.limbNow(c, dur * 1000 * i / N); out.push(n ? [n.fwd, n.turn, n.side, n.left, n.up, n.ahead] : null); }
-      V.P.showOriginal = keep; return out; };
+      return out; });
     const cur = sample(false); if (!cur[0]) { box.hidden = true; return; }
     const adjusted = !!V.P.limbAdj[c], orig = adjusted ? sample(true) : null;
     const range = (arr, i) => { let lo = Infinity, hi = -Infinity; for (const v of arr) { lo = Math.min(lo, v[i]); hi = Math.max(hi, v[i]); } return hi - lo; };
