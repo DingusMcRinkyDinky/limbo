@@ -2,7 +2,7 @@
 """Build dist/limbo.html: one self-contained file that runs from a double-click.
 
 Everything the app needs is embedded (Pyodide WebAssembly and standard library,
-the limbo package, three.js, the font, bundled avatars). A small shim answers
+the limbo package, three.js, the font). A small shim answers
 Pyodide's fetch() calls from memory, because browsers refuse fetch() on file://.
 
     .venv/bin/python tools/build_app.py && .venv/bin/python tools/build_single.py
@@ -43,10 +43,7 @@ def main() -> int:
         "python_stdlib.zip": (VENDOR / "pyodide" / "python_stdlib.zip", "application/zip"),
         "pyodide-lock.json": (VENDOR / "pyodide" / "pyodide-lock.json", "application/json"),
         "limbo.zip": (APP / "limbo.zip", "application/zip"),
-        "avatars/index.json": (APP / "avatars" / "index.json", "application/json"),
     }
-    for a in json.loads((APP / "avatars" / "index.json").read_text()):
-        embeds["avatars/" + a["file"]] = (APP / "avatars" / a["file"], "application/octet-stream")
 
     blob_tags = []
     manifest = {}

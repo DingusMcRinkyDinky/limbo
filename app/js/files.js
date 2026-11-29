@@ -1,7 +1,7 @@
 /* limbo: files: reading, dropping, converting. */
 (function () {
   'use strict';
-  const { $, versioned, status } = limbo.Core;
+  const { $, status } = limbo.Core;
   const { S } = limbo.State;
   const { Splash, Py, Playback, Clip, Library } = limbo;   // the other parts this one uses
 
@@ -55,29 +55,6 @@
       onAvatarChange(); status('');
     } catch (e) { status(Py.pyErr(e), true); }
   }
-  async function loadBundledAvatars() {
-    try {
-      const list = await (await fetch(versioned('avatars/index.json'))).json();
-      S.bundledAvatars = list;
-      for (const a of list) { const opt = document.createElement('option'); opt.value = 'bundled:' + a.file; opt.textContent = a.label; $('avatar-select').appendChild(opt); }
-
-    } catch (e) { /* no bundled avatars */ }
-  }
-  async function loadBundledSeqs() {
-    try {
-      const list = await (await fetch(versioned('seqs/index.json'))).json();
-      for (const q of list) { const opt = document.createElement('option'); opt.value = q.file; opt.textContent = q.label; $('seq-select').appendChild(opt); }
-    } catch (e) { /* no bundled sequences */ }
-  }
-  async function loadBundledSeq(file) {
-    try {
-      status('Loading ' + file + '…');
-      const r = await fetch('seqs/' + file);
-      if (!r.ok) throw new Error(file + ' is not bundled');
-      await loadSource({ name: file }, new Uint8Array(await r.arrayBuffer()));
-    } catch (e) { status(e.message, true); }
-  }
-  $('seq-select').addEventListener('change', e => { if (e.target.value) loadBundledSeq(e.target.value); e.target.value = ''; });
   async function ensureAvatar() {
     const v = $('avatar-select').value;
     if (!v) { S.avatarId = ''; return ''; }
@@ -88,12 +65,7 @@
       const info = Py.toJs(w.load_avatar(stem + '.zip', Py.pyodide.toPy(new Uint8Array(await r.arrayBuffer()))));
       S.avatars[v] = info; S.avatars[info.id] = info; S.avatarId = info.id; status(''); return info.id;
     }
-    if (!v.startsWith('bundled:')) { S.avatarId = v; return v; }
-    const file = v.slice(8), key = 'bundled:' + file;
-    if (S.avatars[key]) { S.avatarId = S.avatars[key].id; return S.avatarId; }
-    const w = await Py.python(); status('Loading avatar ' + file + '…');
-    const info = Py.toJs(w.load_avatar(file, Py.pyodide.toPy(new Uint8Array(await (await fetch('avatars/' + file)).arrayBuffer()))));
-    S.avatars[key] = info; S.avatars[info.id] = info; S.avatarId = info.id; status(''); return info.id;
+    S.avatarId = v; return v;
   }
   async function onAvatarChange() {
     try { await ensureAvatar(); } catch (e) { status(Py.pyErr(e), true); return; }
@@ -149,5 +121,5 @@
   $('avatar-select').addEventListener('change', onAvatarChange);
   for (const id of ['names', 'neutral', 'keepextra']) $(id).addEventListener('change', () => { if (S.source && S.source.side === 'sl') run(); });
 
-  Object.assign(limbo.Files, { loadBundledAvatars, loadBundledSeq, loadBundledSeqs, loadSource, onAvatarChange, showIdle });
+  Object.assign(limbo.Files, { loadSource, onAvatarChange, showIdle });
 })();

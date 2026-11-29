@@ -22,22 +22,18 @@ Active Worlds object paths hosted at
 the megapath): the pickers follow the object path's `avatars.dat`, with its sections (the
 browser's submenus), each avatar's own motions and gesture groups, and a search box. Everything fetched from the library is kept in the browser's own storage, so
 each file comes over the network once. Skinned avatars (.x) wear their own images from the
-object path (Texture: its own images / checkered / none, under the avatar); the bundled
-OCM avatars carry their images; a model you add can bring its own: drop its images
+object path (Texture: its own images / checkered / none, under the avatar); a model you add can bring its own: drop its images
 together with it, or a zip of the model with its images (those are used first, and only
-missing ones are looked up online). .rwx textures are not read yet. An "OCM (bundled)" tab offers the OCM material
-that ships with limbo (it is on neither path). "This
+missing ones are looked up online). .rwx textures are not read yet. "This
 avatar" lists everything the object path's `avatars.dat` assigns to the chosen avatar
 (motions such as walk and wait, and gestures in their groups). Then
-choose an avatar (nine from the official set are bundled, the hoverbike and
-two skinned ones among them, or add your own `.rwx` or `.x`), adjust the fit, and save as Active Worlds `.seq` (text,
+choose an avatar (from the official path or the megapath, or add your own `.rwx` or `.x`), adjust the fit, and save as Active Worlds `.seq` (text,
 binary or DirectX) or as Second Life `.anim` or `.bvh`. A `.seq` loaded on the
 Active Worlds side can be saved to Second Life, which undoes the avatar fit.
 
 Avatars: classic tagged RenderWare `.rwx`, and skinned DirectX `.x` in all its forms
 (text, binary and both compressed variants). Sequences: text, binary and DirectX `.seq`
-(as exported from Blender for skinned avatars). Some OCM avatars and sequences
-(arcticice.net/Mirror) are bundled for now, among them a horse, a cat, dances and a sit. The official skinned avatars are served
+(as exported from Blender for skinned avatars). The official skinned avatars are served
 under `.x` names but are really Assimp binary dumps (`.assbin`), which are read too.
 The tools sit in a column of icons left of the view: Adjust a limb, then Locate frame,
 Set floor, Loop seam and Motion. Hover one for what it does (and what it is doing to the

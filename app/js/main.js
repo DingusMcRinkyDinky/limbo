@@ -10,8 +10,8 @@
   const edits = {}; onEdit((kind) => { edits[kind] = (edits[kind] || 0) + 1; });   // counted, for the tests
   Windows.restoreWindowPos(); Playback.start();
   const embedded = JSON.parse($('data').textContent || 'null');
-  // both lists first (they race on a slow connection), then the demo: the first bundled avatar doing its own walk
-  Promise.all([Files.loadBundledAvatars(), Files.loadBundledSeqs()]).then(async () => {
+  // the demo: an avatar from the official object path doing its own walk
+  (async () => {
     $('avatar-meta').textContent = $('avatar-select').value ? 'Loads with the first animation.' : 'A stick figure of the Second Life skeleton stands in for the avatar.';
     if (embedded) { Splash.splashEnd(); S.direction = 'embedded'; Clip.show(embedded); $('cap-aw').textContent = embedded.avatar ? 'Active Worlds result on the avatar' : 'Active Worlds result on a stick figure'; return; }
     try {
@@ -30,6 +30,6 @@
     if (!S.source) await Files.showIdle();
     if (!$('splash-go').hidden) return;   // a failure: the splash waits for Continue
     Splash.splashEnd();
-  });
+  })();
 
 })();

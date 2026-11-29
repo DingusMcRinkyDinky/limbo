@@ -1,13 +1,13 @@
 /* limbo: the object library: avatars, sequences and textures from the mirror; the picker. */
 (function () {
   'use strict';
-  const { $, versioned, status, el } = limbo.Core;
+  const { $, status, el } = limbo.Core;
   const { S } = limbo.State;
   const { V } = limbo.Viewer;
   const { Py, Files } = limbo;   // the other parts this one uses
 
   const LIB_BASE = 'https://dingusmcrinkydinky.github.io/limbo-objects/';
-  const LIB_SOURCES = [{ id: 'aw', label: 'Official', dir: 'aw/' }, { id: 'mega', label: 'Megapath', dir: 'megapath/' }, { id: 'bundled', label: 'OCM (bundled)' }];
+  const LIB_SOURCES = [{ id: 'aw', label: 'Official', dir: 'aw/' }, { id: 'mega', label: 'Megapath', dir: 'megapath/' }];
   const LIB = {};   // source id -> { sections: [{ name, avatars: [...] }], seqs: [names] } once loaded
   const LIB_CACHE = 'limbo-objects-v1';
   async function libFetch(url) {   // the browser's own storage first; a file comes over the network once
@@ -40,26 +40,13 @@
   }
   async function loadRegistry(src) {
     if (LIB[src.id]) return LIB[src.id];
-    if (src.id === 'bundled') {
-      const avatars = (S.bundledAvatars || []).map(a => ({ name: a.label, geometry: a.file, imp: [['walk', a.walk], ['wait', a.wait]].filter(x => x[1]), exp: [], bundled: true }));
-      const seqs = await (await fetch(versioned('seqs/index.json'))).json();
-      return (LIB.bundled = { sections: [{ name: '', avatars }], seqs: seqs.map(q => q.file), seqLabels: Object.fromEntries(seqs.map(q => [q.file, q.label])) });
-    }
     const w = await Py.python();
     const r = await libFetch(LIB_BASE + src.dir + 'avatars/avatars.zip'); if (!r.ok) throw new Error('could not reach the object library (' + r.status + ')');
     const text = w.unzip_text(Py.pyodide.toPy(new Uint8Array(await r.arrayBuffer())));
     return (LIB[src.id] = parseRegistry(text));
   }
-  // choosing: library and bundled entries go through the hidden selects the rest of the page reads
+  // choosing: library entries go through the hidden selects the rest of the page reads
   function setOption(sel, value, label) { let o = [...sel.options].find(x => x.value === value); if (!o) { o = document.createElement('option'); o.value = value; sel.appendChild(o); } o.textContent = label; sel.value = value; }
-  // a bundled avatar that is also on the official path gets that path's full list of motions and gestures
-  async function officialEntryFor(a) {
-    try {
-      const reg = await loadRegistry(LIB_SOURCES[0]), g = (a.geometry || '').toLowerCase();
-      for (const sec of reg.sections) for (const x of sec.avatars) if (x.geometry.toLowerCase() === g) return { src: 'aw', ...x, name: a.name };
-    } catch (e) { /* offline: keep the bundled list */ }
-    return null;
-  }
   // the avatar's images: from its own object path, then the official one, then the megapath; kept in the cache like the models
   let texUrls = {};
   function resetTextureCache() { texUrls = {}; V.clearTextures(); }
@@ -69,8 +56,6 @@
       if (!S.avatarEntry) {   // a model you added: the images given with it first (by name, or by name without its extension)
         if (local[lower]) return local[lower];
         const k = Object.keys(local).find(x => x.replace(/\.[^.]+$/, '') === stem); if (k) return local[k];
-      } else if (S.avatarEntry.src === 'bundled') {   // the bundled OCM avatars carry their images
-        try { const r = await fetch('avatars/textures/' + encodeURIComponent(name)); if (r.ok) return URL.createObjectURL(await r.blob()); } catch (e) { /* then online */ }
       }
       const own = LIB_SOURCES.find(x => x.dir && S.avatarEntry && x.id === S.avatarEntry.src);
       const order = [own, ...LIB_SOURCES.filter(x => x.dir)].filter((x, i, a) => x && a.indexOf(x) === i);
@@ -94,13 +79,11 @@
   async function chooseAvatar(src, a) {
     resetTextureCache();
     S.avatarEntry = { src: src.id, ...a };
-    if (src.id === 'bundled') { const off = await officialEntryFor(a); if (off) S.avatarEntry = off; }
-    const value = src.id === 'bundled' ? 'bundled:' + a.geometry : 'lib:' + src.id + ':' + a.geometry.replace(/\.[^.]+$/, '');
+    const value = 'lib:' + src.id + ':' + a.geometry.replace(/\.[^.]+$/, '');
     setOption($('avatar-select'), value, a.name); $('avatar-pick').textContent = a.name; closePicker(); await Files.onAvatarChange();
   }
   async function chooseSeq(src, name, label) {
     closePicker(); S.pendingSeqLabel = label || name;
-    if (src.id === 'bundled') return Files.loadBundledSeq(name);
     try {
       status('Loading ' + name + ' from the object library…');
       const r = await libFetch(LIB_BASE + src.dir + 'seqs/' + name + '.zip'); if (!r.ok) throw new Error(name + ' is not on the ' + src.label.toLowerCase() + ' object path (' + r.status + ')');
@@ -140,14 +123,14 @@
       const a = S.avatarEntry;   // this avatar's own sequences, as its registry entry lists them
       if (a && (a.imp.length || a.exp.length)) {
         const asrc = LIB_SOURCES.find(x => x.id === a.src) || src;
-        const imp = a.imp.filter(([k, v]) => match(k, v)).map(([k, v]) => itemBtn(k, v, false, () => chooseSeq(asrc, asrc.id === 'bundled' ? v + '.seq' : v, a.name + ': ' + k)));
+        const imp = a.imp.filter(([k, v]) => match(k, v)).map(([k, v]) => itemBtn(k, v, false, () => chooseSeq(asrc, v, a.name + ': ' + k)));
         const groups = {}; for (const [g, k, v] of a.exp) if (match(k, v, g)) (groups[g || 'gestures'] = groups[g || 'gestures'] || []).push(itemBtn(k, v, false, () => chooseSeq(asrc, v, a.name + ': ' + k)));
         const nGroups = Object.keys(groups).length;
         const kids = [...imp, ...Object.entries(groups).map(([g, bs]) => section(g, bs.length, !!q || nGroups === 1 || bs.length <= 6, bs))];   // short groups start open
         if (kids.length) list.append(section('This avatar: ' + a.name, imp.length + Object.values(groups).reduce((n, b) => n + b.length, 0), true, kids));
       }
-      const all = reg.seqs.filter(n => match(n, reg.seqLabels && reg.seqLabels[n]));
-      const btns = all.slice(0, q ? 400 : 1000).map(n => itemBtn(reg.seqLabels ? reg.seqLabels[n] : n, reg.seqLabels ? '' : '', false, () => chooseSeq(src, n, reg.seqLabels ? reg.seqLabels[n] : n)));
+      const all = reg.seqs.filter(n => match(n));
+      const btns = all.slice(0, q ? 400 : 1000).map(n => itemBtn(n, '', false, () => chooseSeq(src, n, n)));
       list.append(section('All sequences (' + src.label.toLowerCase() + ')', all.length, !!q || !a, btns));
     }
     if (!list.children.length) list.append(el('div', { className: 'note' }, 'Nothing matches "' + q + '".'));

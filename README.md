@@ -50,4 +50,4 @@ limbo serve          # the browser app, locally
 
 ## Licence
 
-limbo's own code is [MIT](LICENSE). The Active Worlds avatars, sequences and images it loads, including the OCM files bundled in `app/`, belong to their makers.
+limbo's own code is [MIT](LICENSE). The Active Worlds avatars, sequences and images it loads belong to their makers.

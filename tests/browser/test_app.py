@@ -21,14 +21,6 @@ def test_skinned_avatar_on_a_turned_node_is_upright(app):
     assert "1.79 m tall" in app.page.inner_text("#avatar-meta")
 
 
-def test_bundled_ocm_avatar_uses_its_own_images(app):
-    got = []
-    app.page.on("response", lambda r: got.append(r.url) if "avatars/textures/" in r.url and r.status == 200 else None)
-    app.pick("avatar", "OCM", "horse")
-    assert app.page.input_value("#texture") == "image"
-    assert {u.rsplit("/", 1)[-1] for u in got} >= {"sile_horse.jpg", "sile_horseeye.jpg", "sile_horsetail.png"}
-
-
 # ---------------------------------------------------------------- This key: the joint's actual pose
 
 def _key_setup(app, limb="lfankle", ts=0.4):

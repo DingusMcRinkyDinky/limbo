@@ -25,10 +25,24 @@ mkdir -p "$OUT" && cp -r "$STABLE/app/." "$OUT/"
 
 if build "$ALPHA" browser; then
   mkdir -p "$OUT/alpha" && cp -r "$ALPHA/app/." "$OUT/alpha/"
-  # the alpha says what it is: in the tab title and in a small corner label
-  sed -i 's#<title>\(.*\)</title>#<title>\1 (alpha)</title>#' "$OUT/alpha/index.html"
-  sed -i 's#<body\([^>]*\)>#<body\1><div style="position:fixed;right:10px;bottom:6px;z-index:200;font:600 11px system-ui,sans-serif;color:\#1b1407;background:\#f2b134;border-radius:999px;padding:2px 9px;pointer-events:none">alpha</div>#' "$OUT/alpha/index.html"
-  grep -q '<title>.*(alpha)</title>' "$OUT/alpha/index.html" && grep -q '>alpha</div>' "$OUT/alpha/index.html" \
+  # the alpha says what it is, and when it was built: in the tab title and a small corner label, in the viewer's own
+  # time (UTC until the page's script has run)
+  python - "$OUT/alpha/index.html" <<'PY'
+import datetime, re, sys
+p = sys.argv[1]; html = open(p, encoding="utf-8").read()
+now = datetime.datetime.now(datetime.timezone.utc)
+utc, iso = now.strftime("%Y-%m-%d %H:%M UTC"), now.strftime("%Y-%m-%dT%H:%M:%SZ")
+html = re.sub(r"<title>(.*?)</title>", lambda m: f"<title>{m.group(1)} (alpha, built {utc})</title>", html, count=1)
+label = ('<div id="alpha-built" style="position:fixed;right:10px;bottom:6px;z-index:200;font:600 11px system-ui,sans-serif;'
+         f'color:#1b1407;background:#f2b134;border-radius:999px;padding:2px 9px;pointer-events:none">alpha, built {utc}</div>'
+         '<script>(function () { var t = new Date("' + iso + '"), p = function (n) { return String(n).padStart(2, "0"); };'
+         ' var s = t.getFullYear() + "-" + p(t.getMonth() + 1) + "-" + p(t.getDate()) + " " + p(t.getHours()) + ":" + p(t.getMinutes());'
+         ' document.title = document.title.replace(/built [^)]*/, "built " + s);'
+         ' document.getElementById("alpha-built").textContent = "alpha, built " + s; })();</script>')
+html = re.sub(r"<body([^>]*)>", lambda m: f"<body{m.group(1)}>{label}", html, count=1)
+open(p, "w", encoding="utf-8").write(html)
+PY
+  grep -q '<title>.*(alpha, built .*)</title>' "$OUT/alpha/index.html" && grep -q 'id="alpha-built"' "$OUT/alpha/index.html" \
     || { echo "::error::the alpha's title or label was not added (index.html changed shape?)"; exit 1; }
 else
   echo "::warning::the alpha (main) failed its tests or build: /alpha/ is left out of this deploy"

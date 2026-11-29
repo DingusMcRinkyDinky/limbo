@@ -347,7 +347,7 @@ model, which makes it a good in-world calibration case for the floor reference
    (chest, collars) should be held at rest rather than left to the animation underneath.
 5. Textures: classic .rwx textures and masks; the megapath's zipped textures.
 6. Loose ends: the single-file build (tools/build_single.py) builds again but stops at
-   'Starting the converter' when opened from disk (start-up expects the online library); the "Using N images" note is overwritten; check the OCM micro avatars
+   'Starting the converter' when opened from disk (start-up expects the online library); the "Using N images" note is overwritten
    (m_ versions) after the frame fix; more Actions (fits for idles, dances).
 7. Later, not soon: configurable keybindings and gestures (a shortcut per tool, for power users).
 11. Later: a turtle mode for building clips, as in the children's programming exercise: every move goes along the

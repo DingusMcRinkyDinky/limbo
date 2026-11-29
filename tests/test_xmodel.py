@@ -1,4 +1,5 @@
 import io
+import os
 import zipfile
 
 import pytest
@@ -9,24 +10,29 @@ from limbo.xmodel import (ModelFormatError, mat_mul, mszip_compress, mszip_decom
 from pathlib import Path
 
 _DATA = Path(__file__).resolve().parent / "data"                          # official files the tests need
-_APP = Path(__file__).resolve().parent.parent / "app" / "avatars"          # OCM files that ship with the app
+# OCM files (DirectX .x avatars and a DirectX .seq, from other makers): the only real-world DirectX files we have,
+# kept outside the repo (~/src/limbo-ocm, or the folder in LIMBO_OCM); the tests that need them skip without them
+_OCM = Path(os.environ.get("LIMBO_OCM", Path.home() / "src" / "limbo-ocm"))
 
 
 class _Fixtures:
-    """BUNDLED / name: tests/data first, then the app's bundled avatars."""
+    """FILES / name: tests/data first, then the OCM folder's avatars (skipped when it is not there)."""
     def __truediv__(self, name):
-        return _DATA / name if (_DATA / name).exists() else _APP / name
+        for d in (_DATA, _OCM / "avatars"):
+            if (d / name).exists():
+                return d / name
+        pytest.skip(f"{name} is an OCM file, kept outside the repo (LIMBO_OCM)")
 
     @property
-    def parent(self):
-        return _APP.parent
+    def ocm(self):
+        return _OCM
 
 
-BUNDLED = _Fixtures()
+FILES = _Fixtures()
 
 
 def _assbin(name):
-    z = zipfile.ZipFile(io.BytesIO((BUNDLED / name).read_bytes()))
+    z = zipfile.ZipFile(io.BytesIO((FILES / name).read_bytes()))
     return z.read(z.namelist()[0])
 
 
@@ -150,7 +156,10 @@ def test_ocm_directx_sit_reads_as_a_sit():
     import math
     from limbo import quat as Q
     from limbo.seq_dx import read_dx_seq
-    z = zipfile.ZipFile(io.BytesIO((BUNDLED.parent / "seqs" / "ocm_sit001.zip").read_bytes()))
+    f = FILES.ocm / "seqs" / "ocm_sit001.zip"
+    if not f.exists():
+        pytest.skip("ocm_sit001 is an OCM file, kept outside the repo (LIMBO_OCM)")
+    z = zipfile.ZipFile(io.BytesIO(f.read_bytes()))
     anim, info = read_dx_seq(z.read(z.namelist()[0]))
     assert info["ticks_per_second"] == 60 and anim.duration_ms > 400_000
     k = anim.limb("aw_lfhip").keys[len(anim.limb("aw_lfhip").keys) // 2]
@@ -162,7 +171,7 @@ def test_ocm_directx_sit_reads_as_a_sit():
 def test_every_skinned_avatar_faces_forward_with_left_at_plus_x(name):
     """Official files (Assimp dumps) and DirectX exports from other tools end up the same way round."""
     from limbo.avatar import load_avatar
-    p = load_avatar(BUNDLED / name).limb_pivots()
+    p = load_avatar(FILES / name).limb_pivots()
     head = p.get("head") or p.get("neck")
     if abs(head[2] - p["pelvis"][2]) > abs(head[1] - p["pelvis"][1]):      # four legs: head ahead
         assert head[2] > p["pelvis"][2]
@@ -175,8 +184,11 @@ def test_exact_bone_name_wins_over_an_alias():
     from limbo import aw_names
     names = ["aw_pelvis", "aw_back", "spine1", "spine2", "aw_back2", "Hips"]
     assert aw_names.assign_limbs(names) == ["pelvis", "back", None, None, "back2", None]
+
+
+def test_exact_bone_name_wins_in_a_real_file():
     from limbo.avatar import load_avatar
-    av = load_avatar(BUNDLED / "ocm_sile_oblhorse.zip")
+    av = load_avatar(FILES / "ocm_sile_oblhorse.zip")
     assert av.model.nodes[av.limb_nodes()["back2"]].name == "aw_back2"
 
 
@@ -224,15 +236,19 @@ ModelEnd
 
 def test_skinned_avatars_keep_texture_coordinates_and_image_names():
     from limbo.avatar import load_avatar
-    av = load_avatar(BUNDLED / "sile_abby.zip")
+    av = load_avatar(FILES / "sile_abby.zip")
     m = av.model
     assert ("sile_abby_body.jpg", "") in m.textures
     assert all(len(mesh.uvs) == len(mesh.positions) for mesh in m.meshes)
-    xs = load_avatar(BUNDLED / "ocm_shadowgirl1.zip").model          # text .x: MeshTextureCoords, TextureFilename
-    assert xs.textures[0][0] == "logogirl_body2.jpg" and xs.meshes[0].uvs
     from limbo.preview import avatar_json
     skin = avatar_json(av)["skins"][0]
     assert skin["texture"] and len(skin["uvs"]) * 3 == len(skin["positions"]) * 2
+
+
+def test_text_x_keeps_texture_coordinates_and_image_names():
+    from limbo.avatar import load_avatar
+    xs = load_avatar(FILES / "ocm_shadowgirl1.zip").model          # text .x: MeshTextureCoords, TextureFilename
+    assert xs.textures[0][0] == "logogirl_body2.jpg" and xs.meshes[0].uvs
 
 
 def test_skinned_mesh_hung_on_a_turned_node():
@@ -241,7 +257,7 @@ def test_skinned_mesh_hung_on_a_turned_node():
     rest pose must come out upright and the skin must agree with the skeleton."""
     from limbo.avatar import load_avatar
     from limbo.xmodel import mat_point
-    av = load_avatar(BUNDLED / "sile_femaletourist.zip")
+    av = load_avatar(FILES / "sile_femaletourist.zip")
     m = av.model
     assert abs(av.height_m() - 1.79) < 0.03
     holders = m.mesh_nodes()
@@ -254,9 +270,9 @@ def test_skinned_mesh_hung_on_a_turned_node():
                 assert max(abs(a[i] - c[i]) for i in range(3)) < 1e-6
 
 
-def test_skinned_models_keep_their_normals():
+@pytest.mark.parametrize("name", ["sile_femaletourist.zip", "ocm_shadowgirl1.zip"])
+def test_skinned_models_keep_their_normals(name):
     """The author's normals (smooth across mesh seams) are read from assbin and DirectX .x."""
     from limbo.avatar import load_avatar
-    for name in ("sile_femaletourist.zip", "ocm_shadowgirl1.zip"):
-        m = load_avatar(BUNDLED / name).model
-        assert all(len(x.normals) == len(x.positions) for x in m.meshes), name
+    m = load_avatar(FILES / name).model
+    assert all(len(x.normals) == len(x.positions) for x in m.meshes), name
