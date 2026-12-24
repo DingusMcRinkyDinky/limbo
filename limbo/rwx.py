@@ -209,7 +209,9 @@ def parse_rwx(text: str) -> RwxModel:
     ctm_stack: list[Mat4] = []        # saved by clumpbegin, restored by clumpend
     tbegin_stack: list[Mat4] = []     # saved by transformbegin, restored by transformend
     clump_stack: list[Clump] = []
-    proto_stack: list[tuple] = []     # (ctm, transformbegin depth) at each prototype instance
+    first_stack: list[int] = []       # saved by clumpbegin, restored by clumpend
+    proto_stack: list[tuple] = []     # (ctm, transformbegin depth, first vertex) at each prototype instance
+    first = 0                         # faces count their vertices from here
 
     _num = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
 
@@ -231,15 +233,19 @@ def parse_rwx(text: str) -> RwxModel:
                    "randomuvs", "seamless", "texturedithering", "trace", "blockbegin", "blockend"):
             continue
         if cmd == "__protopush":
-            proto_stack.append((list(ctm), len(tbegin_stack)))
+            # a prototype numbers its vertices from 1, also when others came before it in the clump
+            proto_stack.append((list(ctm), len(tbegin_stack), first))
+            first = len(current.vertices)
             continue
         if cmd == "__protopop":
             if proto_stack:
-                ctm, depth = proto_stack.pop()
+                ctm, depth, first = proto_stack.pop()
                 del tbegin_stack[depth:]
             continue
         if cmd == "clumpbegin":
             clump = Clump(matrix=list(ctm), parent=current)
+            first_stack.append(first)
+            first = 0
             current.children.append(clump)
             clump_stack.append(current)
             current = clump
@@ -251,6 +257,7 @@ def parse_rwx(text: str) -> RwxModel:
             if not clump_stack:
                 raise RwxError("clumpend without clumpbegin")
             current = clump_stack.pop()
+            first = first_stack.pop()
             state = state_stack.pop()
             ctm = ctm_stack.pop()
         elif cmd == "transformbegin":
@@ -310,7 +317,8 @@ def parse_rwx(text: str) -> RwxModel:
             else:
                 n = 3 if cmd == "triangle" else 4
                 idx = [int(x) - 1 for x in row[1:1 + n]]
-            if any(k < 0 or k >= len(current.vertices) for k in idx):
+            idx = [first + k for k in idx]
+            if any(k < first or k >= len(current.vertices) for k in idx):
                 raise RwxError(f"face index out of range: {' '.join(row)}")
             current.faces.append(idx)
             current.face_colors.append(state.color)

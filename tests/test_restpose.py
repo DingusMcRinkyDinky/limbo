@@ -132,3 +132,29 @@ def test_helmut_rest_pose_is_sane():
     assert 60 < deg["lfshoulder"] < 95 and 60 < deg["rtshoulder"] < 95
     assert 80 < deg["lfelbow"] < 100
     assert deg["lfhip"] < 15 and deg["lfknee"] < 10
+
+
+def test_each_prototype_instance_numbers_its_own_vertices():
+    # two prototypes in one clump, as the megapath's pines have: the second one's faces are its own
+    m = parse_rwx("""modelbegin
+protobegin low
+vertex 0 0 0
+vertex 1 0 0
+vertex 0 1 0
+triangle 1 2 3
+protoend
+protobegin high
+vertex 0 5 0
+vertex 1 5 0
+vertex 0 6 0
+triangle 1 2 3
+protoend
+clumpbegin
+protoinstance low
+protoinstance high
+clumpend
+modelend
+""")
+    clump = next(c for c in m.clumps() if c.faces)
+    assert clump.faces == [[0, 1, 2], [3, 4, 5]]
+    assert [clump.vertices[k][1] for k in clump.faces[1]] == [5, 5, 6]
