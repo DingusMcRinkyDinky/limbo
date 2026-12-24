@@ -141,3 +141,163 @@ def test_corners_in_a_line_give_fewer_triangles_and_each_its_colour():
 def test_a_face_with_a_picture_and_no_colour_is_not_drawn_black():
     m = model(CORNERS + FACE + "texture brick\n" + FACE)
     assert _rwx_json(m)["clumps"][1]["colors"] == [0, 0, 0, 1, 1, 1]
+
+
+# --- .seq ------------------------------------------------------------------------------
+
+def text(joints, head="AWSQ Version=1 Limbs={n} Duration=1000"):
+    out = [head.format(n=len(joints))]
+    for name, times in joints:
+        out.append(f"{name} frames={len(times)}")
+        out += [f"{t} 0 0 1 {10 * i} 0 {i} 0" for i, t in enumerate(times)]
+    return "\n".join(out) + "\n"
+
+
+def times(anim, name="pelvis"):
+    return [k.t_ms for k in anim.limb(name).keys]
+
+
+@pytest.mark.parametrize("written, played", [
+    ([0, 300, 600], [0, 300, 1000]), ([0, 300, 600, 700], [0, 300, 600, 1000]), ([0, 500, 5000], [0, 500, 1000]),
+    ([200, 500, 1000], [0, 500, 1000]), ([0, 500], [0, 1000]),
+])
+def test_the_first_key_begins_and_the_last_one_ends_the_sequence(written, played):
+    from limbo.seq_text import parse_text_seq
+    assert times(parse_text_seq(text([("pelvis", written)]))) == played
+
+
+def binary(joints, blocks=(), frames=31, promised=None):
+    import struct
+    s = lambda t: struct.pack(">H", len(t) + 1) + t.encode() + b"\0"
+    out = struct.pack(">IHI", 0x7F7F7F7A, frames, promised or len(joints)) + s("m") + s("pelvis")
+    for name, keys in joints:
+        out += s(name) + struct.pack(">II", 16, len(keys))
+        out += b"".join(struct.pack(">Iffff", f, math.cos(a / 2), 0, 0, math.sin(a / 2)) for f, a in keys)
+    out += struct.pack(">I", len(blocks))
+    for b in blocks:
+        out += struct.pack(">II", 4, len(b)) + b"".join(struct.pack(">If", *k) for k in b)
+    return out
+
+
+def read_binary(data):
+    from limbo.seq_binary import binary_to_text, read_binary_seq
+    return binary_to_text(read_binary_seq(data))
+
+
+def test_the_last_key_of_a_binary_sequence_ends_it_too():
+    a = read_binary(binary([("back", [(1, 0), (11, 1)]), ("neck", [(4, 1)])], [[(1, 0), (21, 9)]] * 3))
+    assert times(a, "back") == [0, 1000]
+    assert [(k.t_ms, k.trans[1]) for k in a.limb("pelvis").keys] == [(0, 0), (1000, 9)]
+    assert a.limb("neck").keys == []                       # one key alone does nothing
+
+
+def test_binary_movement_is_paired_by_order():
+    x, y = [(1, 1), (16, 2), (31, 3)], [(1, 10), (31, 30)]
+    a = read_binary(binary([("back", [(1, 0), (31, 1)])], [x, y, x]))
+    assert [k.trans for k in a.limb("pelvis").keys] == [(1, 10, -1), (2, 30, -2), (3, 0, -3)] and not a.warnings
+    x, y = [(1, 0), (31, 0)], [(1, 0), (6, 1), (11, 0), (16, 1), (31, 0)]
+    a = read_binary(binary([("back", [(1, 0), (31, 1)])], [x, y, x]))
+    assert "mixes up" in a.warnings[0]
+
+
+def test_a_cut_binary_sequence_plays_what_is_whole():
+    data = binary([("back", [(1, 0), (31, 1)]), ("neck", [(1, 0), (31, 1)])])
+    a = read_binary(data[:-30])
+    assert [lb.name for lb in a.limbs] == ["back"] and "cut short" in a.warnings[0]
+    assert not any("refuses" in w for w in a.warnings)     # one of two is half
+    a = read_binary(binary([("back", [(1, 0), (31, 1)])], promised=4)[:-4])
+    assert any("refuses" in w for w in a.warnings)
+
+
+@pytest.mark.parametrize("promised, there, plays", [(3, 1, True), (7, 3, True), (4, 1, False), (2, 1, True)])
+def test_half_the_joints_rounded_down_are_enough(promised, there, plays):
+    from limbo.seq_text import parse_text_seq
+    names = ["pelvis", "back", "neck"][:there]
+    a = parse_text_seq(text([(n, [0, 1000]) for n in names], f"AWSQ Version=1 Limbs={promised} Duration=1000"))
+    assert len(a.limbs) == there and (not a.warnings) == plays
+
+
+@pytest.mark.parametrize("version, plays", [(1, True), (7, True), (128, True), (8, False), (127, False), (256, False)])
+def test_a_version_number_that_is_taken_for_directx_is_told(version, plays):
+    from limbo.seq_text import parse_text_seq
+    a = parse_text_seq(text([("pelvis", [0, 1000])], f"AWSQ Version={version} Limbs=1 Duration=1000"))
+    assert (not a.warnings) == plays
+
+
+def test_a_joint_with_too_few_keys_takes_the_next_ones():
+    from limbo.seq_text import parse_text_seq
+    a = parse_text_seq(text([("pelvis", [0, 300]), ("back", [0, 500, 900])]).replace("pelvis frames=2", "pelvis frames=4"))
+    assert [lb.name for lb in a.limbs] == ["pelvis"]
+    assert [k.angle_deg for k in a.limb("pelvis").keys] == [0, 10, 0, 10]
+    a = parse_text_seq(text([("pelvis", [0, 300, 600])]).replace("frames=3", "frames=4"))   # and at the end of the file
+    assert times(a) == [0, 300, 1000] and "3 of 4 keys" in a.warnings[0]
+
+
+def test_the_same_joint_twice_overwrites_only_as_many_keys_as_it_has():
+    from limbo.seq_text import parse_text_seq
+    a = parse_text_seq(text([("lfhip", [0, 400, 1000]), ("aw_hipl", [0, 700])]).replace("700 0 0 1 10", "700 0 0 1 50"))
+    assert len(a.limbs) == 1
+    assert [(k.t_ms, k.angle_deg) for k in a.limbs[0].keys] == [(0, 0), (700, 50), (1000, 20)]
+
+
+def test_which_lines_are_keys():
+    from limbo.seq_text import parse_text_seq
+    rows = ["0 0 0 1 0 0 0 0", ".5 0 0 1 9 0 0 0", "-1 0 0 1 9 0 0 0", " 7 0 0 1 9 0 0 0", "300 0 0 1 9", "400,0,0,1,20,0,0,0",
+            "500 1 1 1 80 0 0 0", "1000 0 0 1 0 0 0 0"]
+    a = parse_text_seq("AWSQ Version=1 Limbs=1 Duration=1000\npelvis frames=4\n" + "\n".join(rows))
+    assert [(k.t_ms, k.angle_deg) for k in a.limbs[0].keys] == [(0, 0), (400, 20), (500, 0), (1000, 0)]
+
+
+def dx(joints, ticks="AnimTicksPerSecond {\n30;\n}\n"):
+    out = f"xof 0303txt 0032\n{ticks}AnimationSet {{\n"
+    for name, blocks in joints:
+        out += f"Animation {{\n{{ {name} }}\n"
+        for kind, keys in blocks:
+            rows = [f"{t};{len(v)};{','.join(map(str, v))};;" for t, v in keys]
+            out += f"AnimationKey {{\n{kind};\n{len(rows)};\n" + ",\n".join(rows) + ";\n}\n"
+        out += "}\n"
+    return (out + "}\n").encode()
+
+
+REST, TURN = (1, 0, 0, 0), (0.7, 0.1, 0.2, 0.3)
+
+
+def test_directx_ticks():
+    from limbo.seq_dx import read_dx_seq
+    j = [("pelvis", [(0, [(0, REST), (15, TURN), (30, REST)])])]
+    one = lambda ticks: (lambda a: (a.duration_ms, times(a)))(read_dx_seq(dx(j, ticks))[0])
+    assert one("") == (1000, [0, 500, 1000])                                      # nothing said: 30
+    assert one("AnimTicksPerSecond {\n60;\n}\n") == (500, [0, 250, 500])
+    assert one("AnimTicksPerSecond {\n1;\n}\n") == (15000, [0, 7500, 15000])      # 2 at least
+    assert one("AnimTicksPerSecond { 60; }\n") == (15000, [0, 7500, 15000])       # on one line it is not seen
+    assert one("AnimTicksPerSecond {\n4800;\n}\n") == (15000, [0, 75, 15000])     # 200 at most, and then 2 for the length
+
+
+def test_directx_keys_are_paired_by_order_and_positions_count_from_the_first():
+    from limbo.seq_dx import read_dx_seq
+    rot = (0, [(0, REST), (15, TURN), (30, REST)])
+    pos = (2, [(0, (1, 2, 3)), (15, (2, 4, 6)), (30, (3, 6, 9))])
+    a, _ = read_dx_seq(dx([("pelvis", [rot, pos]), ("armature_back", [rot, pos])]))
+    assert [k.trans for k in a.limb("pelvis").keys] == [(1, 2, 3), (2, 4, 6), (3, 6, 9)]
+    assert [k.trans for k in a.limb("back").keys] == [(0, 0, 0), (1, 2, 3), (2, 4, 6)]
+    a, _ = read_dx_seq(dx([("back", [rot, (2, [(0, (1, 2, 3)), (30, (3, 6, 9))])])]))
+    assert [(k.t_ms, k.trans) for k in a.limb("back").keys] == [(0, (0, 0, 0)), (1000, (2, 4, 6)), (1000, (0, 0, 0))]
+
+
+def test_directx_matrix_keys_turn_the_joint():
+    from limbo.seq_dx import read_dx_seq
+    still = (1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 2, 3, 1)
+    turned = (0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 2, 4, 6, 1)
+    a, _ = read_dx_seq(dx([("back", [(4, [(0, still), (15, turned), (30, still)])])]))
+    k = a.limb("back").keys[1]
+    assert k.angle_deg == pytest.approx(90) and k.axis == pytest.approx((0, 0, 1)) and k.trans == (1, 2, 3)
+
+
+def test_directx_files_the_original_passes_over_open_and_say_so():
+    from limbo.seq_dx import read_dx_seq
+    good = dx([("pelvis", [(0, [(0, REST), (30, TURN)])])])
+    assert read_dx_seq(good)[0].warnings == []
+    for bad in (good.replace(b"Animation {", b"Animation{"), good.replace(b"Animation {", b"Animation a {"),
+                good.replace(b"xof", b"XOF"), good.replace(b"\n0;\n2;", b"\n5;\n2;")):
+        a, _ = read_dx_seq(bad)
+        assert len(a.limbs) == 1 and "Active Worlds" in a.warnings[0]

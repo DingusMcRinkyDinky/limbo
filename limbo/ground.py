@@ -182,6 +182,8 @@ def _seq_pose(anim: SeqAnimation | None, t_ms: float) -> dict[str, tuple[Quat, V
     if anim is None:
         return pose
     for lb in anim.limbs:
+        if not lb.keys:
+            continue              # the sequence leaves this joint as it stands
         classic = aw_names.to_classic(lb.name) or lb.name
         q, tr = _sample_limb(lb.keys, t_ms)
         pose[classic] = (seq_to_file_quat(q), seq_to_file_vec(tr))

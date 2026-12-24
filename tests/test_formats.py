@@ -99,9 +99,11 @@ def test_text_seq_roundtrip():
     assert again.limb("lfhip").keys[3].angle_deg == pytest.approx(345.7601)
 
 
-def test_text_seq_rejects_bad_count():
+def test_text_seq_with_fewer_keys_than_promised_opens_and_says_so():
+    a = parse_text_seq("AWSQ Version=1 Limbs=1 Duration=100\npelvis frames=3\n0 0 0 1 0 0 0 0\n100 0 0 1 0 0 0 0\n")
+    assert len(a.limb("pelvis").keys) == 2 and "2 of 3 keys" in a.warnings[0]
     with pytest.raises(SeqFormatError):
-        parse_text_seq("AWSQ Version=1 Limbs=1 Duration=100\npelvis frames=3\n0 0 0 1 0 0 0 0\n100 0 0 1 0 0 0 0\n")
+        parse_text_seq("AWSQ Version=1 Limbs=1 Duration=100\n")
 
 
 # --- binary .seq ---------------------------------------------------------------

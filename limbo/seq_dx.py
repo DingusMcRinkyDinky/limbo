@@ -13,9 +13,11 @@ quaternion (w, -x, -y, -z). Whether the AW browser expects that is not documente
 from __future__ import annotations
 
 import math
+import re
 
+from . import aw_names
 from . import quat as Q
-from .seq_text import SeqAnimation
+from .seq_text import SeqAnimation, end_key
 
 TICKS_PER_SECOND = 30
 
@@ -86,21 +88,45 @@ def _read_tokens(data: bytes):
     raise ModelFormatError(f"unsupported DirectX format {fmt!r}")
 
 
+def _matrix_quat(m: list[float]) -> tuple[float, float, float, float]:
+    """The rotation (w, x, y, z) in a 4x4 matrix with rows as axes."""
+    from .ground import _quat_from_rowmajor3
+    return _quat_from_rowmajor3(m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10])
+
+
+def _is_pelvis(name: str | None) -> bool:
+    return name is not None and name.lower().removeprefix("armature_").replace("aw_", "") == "pelvis"
+
+
+def _tick_rates(tps: float) -> tuple[float, float]:
+    """(for the keys, for the length) as the original program takes a number of ticks per second."""
+    if tps > 200:
+        return 200.0, 2.0
+    return max(2.0, tps), max(2.0, tps)
+
+
 def read_dx_seq(data: bytes, reading: str = "file") -> tuple[SeqAnimation, dict]:
     """A DirectX animation .seq -> SeqAnimation (avatar file frame, like the text format).
 
-    Keys are absolute local transforms, as DirectX players use them. For the skinned
-    avatars seen so far every bone's rest rotation is identity and the pelvis rests at
-    the origin, so absolute rotations are the rest-relative ones the text format stores,
-    and the pelvis position is its offset. Position keys of the other bones only repeat
-    their fixed bone offsets and are left out (reported in info).
+    Read as the original program does: rotation and movement keys are paired by their order, with the
+    times of the block that comes last; the first key begins the sequence and the last one ends it. The
+    pelvis moves by its position as it stands, the other bones by how far they are from their first one.
+    For the skinned avatars seen so far every bone's rest rotation is identity and the pelvis rests at
+    the origin, so absolute rotations are the rest-relative ones the text format stores.
     reading: 'file' (keys already in the avatar file frame) or 'conjugate' (inverse
     quaternions, as some DirectX tools write them)."""
-    from .seq_text import SeqKey, SeqLimb
+    from .seq_text import SeqKey, SeqLimb, overlay, play_times, same_joint
     toks = _read_tokens(data)
     i, n = 0, len(toks)
-    tps = 4800.0                        # the DirectX default when no AnimTicksPerSecond is given
-    anims: list = []                    # (frame name, {type: [(tick, values)]})
+    warn: list[str] = []
+    if data[:4] != b"xof " or data[8:12] != b"txt ":
+        warn.append("Active Worlds refuses it: it reads DirectX sequences in text form only")
+    elif re.search(rb"\bAnimation\{", data):
+        warn.append("Active Worlds passes over a joint written Animation{: there must be a space before the {")
+    one_line = re.search(rb"AnimTicksPerSecond[ \t]*\{[ \t]*[0-9]", data) if data[8:12] == b"txt " else None
+    tps = float(TICKS_PER_SECOND)       # when the file says nothing
+    anims: list = []                    # (joint name, [[second, rotation or None, position or None], ...])
+    last_tick = 0.0
 
     def num():
         nonlocal i
@@ -118,12 +144,22 @@ def read_dx_seq(data: bytes, reading: str = "file") -> tuple[SeqAnimation, dict]
             i += 1
             depth += 1 if k == "{" else (-1 if k == "}" else 0)
 
+    def ticks():
+        nonlocal i, tps
+        i += 2                                             # name, {
+        given = num()
+        tps = 2.0 if one_line else given
+        if one_line:
+            warn.append("Active Worlds plays it at 2 ticks a second: the number after AnimTicksPerSecond "
+                        "must stand on a line of its own")
+        elif given > 200:
+            warn.append(f"Active Worlds plays it wrong: {given:g} ticks a second, and it takes 200 at most")
+        skip_block()
+
     while i < n:
         k, v = toks[i]
         if k == "name" and v == "AnimTicksPerSecond":
-            i += 2                                         # name, {
-            tps = num()
-            skip_block()
+            ticks()
         elif k == "name" and v == "AnimationSet":
             i += 1
             if toks[i][0] in ("name", "str"):
@@ -132,16 +168,15 @@ def read_dx_seq(data: bytes, reading: str = "file") -> tuple[SeqAnimation, dict]
             while i < n and toks[i][0] != "}":
                 k2, v2 = toks[i]
                 if k2 == "name" and v2 == "AnimTicksPerSecond":
-                    i += 2
-                    tps = num()
-                    skip_block()
+                    ticks()
                     continue
                 if k2 == "name" and v2 == "Animation":
                     i += 1
-                    if toks[i][0] in ("name", "str"):
+                    named = toks[i][0] in ("name", "str")
+                    if named:
                         i += 1
                     i += 1                                 # {
-                    frame, keys = None, {}
+                    frame, keys = None, []
                     while i < n and toks[i][0] != "}":
                         k3, v3 = toks[i]
                         if k3 == "{":                      # {frame reference}
@@ -150,13 +185,23 @@ def read_dx_seq(data: bytes, reading: str = "file") -> tuple[SeqAnimation, dict]
                         elif k3 == "name" and v3 == "AnimationKey":
                             i += 2
                             ktype = int(num())
+                            if ktype > 4:
+                                warn.append(f"Active Worlds refuses it: it has keys of type {ktype} (0 to 4 are fine)")
                             count = int(num())
-                            lst = []
-                            for _ in range(count):
+                            keys.extend([0.0, None, None] for _ in range(count - len(keys)))
+                            for key in keys[:count]:
                                 tick = num()
-                                nv = int(num())
-                                lst.append((tick, [num() for _ in range(nv)]))
-                            keys[ktype] = lst
+                                last_tick = max(last_tick, tick)
+                                key[0] = tick / _tick_rates(tps)[0]
+                                values = [num() for _ in range(int(num()))]
+                                if ktype == 0 and len(values) >= 4:
+                                    key[1] = values[:4]
+                                elif ktype == 2 and len(values) >= 3:
+                                    key[2] = values[:3]
+                                elif ktype in (3, 4) and len(values) >= 16:
+                                    key[2] = values[12:15]
+                                    if not _is_pelvis(frame):      # its turn is not taken from a matrix
+                                        key[1] = _matrix_quat(values)
                             skip_block()
                         elif k3 == "name":                 # AnimationOptions and the like
                             i += 1
@@ -168,6 +213,10 @@ def read_dx_seq(data: bytes, reading: str = "file") -> tuple[SeqAnimation, dict]
                             i += 1
                     i += 1                                 # } of Animation
                     if frame:
+                        if frame.lower().startswith("armature_"):
+                            frame = frame[len("armature_"):]
+                        if named and aw_names.client_knows(frame):
+                            warn.append(f"{frame}: Active Worlds passes over it, because its Animation has a name")
                         anims.append((frame, keys))
                     continue
                 if k2 == "name":
@@ -183,39 +232,27 @@ def read_dx_seq(data: bytes, reading: str = "file") -> tuple[SeqAnimation, dict]
             i += 1
     if not anims:
         raise ValueError("no Animation blocks found in the DirectX sequence")
-    last_tick = max(t for _, keys in anims for lst in keys.values() for t, _ in lst)
-    anim = SeqAnimation(duration_ms=max(1, int(round(last_tick / tps * 1000.0))))
-    dropped_pos = []
+    frames = math.ceil(last_tick * TICKS_PER_SECOND / _tick_rates(tps)[1] - 1e-6)
+    anim = SeqAnimation(duration_ms=max(1, int(round(frames / TICKS_PER_SECOND * 1000.0))), warnings=warn)
+    known: dict = {}
     for frame, keys in anims:
-        rots = {int(round(t / tps * 1000.0)): v for t, v in keys.get(0, [])}
-        poss = {int(round(t / tps * 1000.0)): v for t, v in keys.get(2, [])}
-        for t, m in keys.get(4, []):                       # full matrices: rotation part and translation
-            pass
-        classic = frame.lower().replace("aw_", "")
-        is_pelvis = classic == "pelvis"
-        if poss and not is_pelvis:
-            dropped_pos.append(frame)
-        times = sorted(set(rots) | (set(poss) if is_pelvis else set()))
-        lb = SeqLimb(frame)
-        for t in times:
-            q = rots.get(t)
-            if q is None:                                  # interpolate rotation onto a position-only time
-                ts = sorted(rots)
-                prev = max([x for x in ts if x <= t], default=ts[0]) if ts else None
-                q = rots[prev] if prev is not None else [1.0, 0.0, 0.0, 0.0]
-            qq = Q.normalize((q[0], q[1], q[2], q[3]))
+        joint = same_joint(frame)
+        origin = (0.0, 0.0, 0.0) if _is_pelvis(frame) else next((p for _, _, p in keys[:1] if p), (0.0, 0.0, 0.0))
+        out = []
+        for second, q, p in keys:
+            qq = Q.normalize((q[0], q[1], q[2], q[3])) if q else Q.IDENTITY
             if reading == "conjugate":
                 qq = Q.conj(qq)
             axis, ang = Q.to_axis_angle(Q.canonical(qq))
-            p = poss.get(t)
-            if is_pelvis and p is None and poss:
-                ts = sorted(poss)
-                p = poss[max([x for x in ts if x <= t], default=ts[0])]
-            trans = (p[0], p[1], p[2]) if (is_pelvis and p) else (0.0, 0.0, 0.0)
-            lb.keys.append(SeqKey(t, axis, math.degrees(ang), trans))
-        if lb.keys:
-            if lb.keys[-1].t_ms < anim.duration_ms:
-                k = lb.keys[-1]
-                lb.keys.append(SeqKey(anim.duration_ms, k.axis, k.angle_deg, k.trans))
+            trans = Q.vsub((p[0], p[1], p[2]), origin) if p else (0.0, 0.0, 0.0)
+            out.append(SeqKey(int(round(second * 1000.0)), axis, math.degrees(ang), trans))
+        if joint in known:
+            known[joint].keys = overlay(known[joint].keys, out)
+        elif out:
+            lb = SeqLimb(frame, out)
             anim.limbs.append(lb)
-    return anim, {"ticks_per_second": tps, "positions_left_out": dropped_pos}
+            if joint is not None:
+                known[joint] = lb
+    for lb in anim.limbs:
+        lb.keys = play_times(lb.keys, anim.duration_ms)
+    return anim, {"ticks_per_second": tps}

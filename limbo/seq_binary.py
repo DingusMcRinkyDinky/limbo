@@ -17,12 +17,15 @@ apply the mirror, so everything else works in the text frame.
 """
 from __future__ import annotations
 
+import math
 import struct
 from dataclasses import dataclass, field
 
+from . import aw_names
 from . import quat as Q
 from .quat import Quat
-from .seq_text import SeqAnimation, SeqKey, SeqLimb, IDENTITY_AXIS
+from .seq_text import (MAX_FRAMES, MAX_JOINTS, MAX_KEYS, MIN_KEYS, SeqAnimation, SeqKey, SeqLimb, end_key, few_joints_warning,
+                       overlay, same_joint)
 
 MAGICS = (0x7F7F7F79, 0x7F7F7F7A)
 FPS = 30.0
@@ -56,21 +59,23 @@ class BinSeq:
     joints: list[BinJoint] = field(default_factory=list)
     blocks: list[BinBlock] = field(default_factory=list)
     magic: int = 0x7F7F7F7A
+    warnings: list[str] = field(default_factory=list)  # where Active Worlds reads less of the file, or nothing
 
     def location_keys(self) -> list[tuple[int, tuple[float, float, float]]]:
-        """Merge blocks 1-3 into (frame, (x, y, z)), holding missing components."""
+        """Blocks 1-3 as (frame, (x, y, z)). They share one list of keys, matched by order and not by
+        time: the times are those of the last block; where y or z has fewer keys than x it is 0."""
         if len(self.blocks) < 3:
             return []
-        comps = [dict((f, v[0]) for f, v in b.floats()) for b in self.blocks[:3]]
-        frames = sorted(set().union(*[c.keys() for c in comps]))
-        out = []
-        last = [next((c[f] for f in frames if f in c), 0.0) for c in comps]  # before its first key a component stands still
-        for f in frames:
-            for i in range(3):
-                if f in comps[i]:
-                    last[i] = comps[i][f]
-            out.append((f, (last[0], last[1], last[2])))
-        return out
+        out: list = []
+        for axis, b in enumerate(self.blocks[:3]):
+            if b.data_len != 4:
+                continue
+            last = out[-1][1] if out else [0.0, 0.0, 0.0]
+            out.extend([0, list(last)] for _ in range(len(b.keys) - len(out)))
+            for slot, (frame, value) in zip(out, b.floats()):
+                slot[0] = frame
+                slot[1][axis] = value[0]
+        return [(frame, (v[0], v[1], v[2])) for frame, v in out]
 
 
 class _R:
@@ -87,11 +92,15 @@ class _R:
         self.o += size
         return v
 
+    def skip(self, n: int) -> bytes:
+        if self.o + n > len(self.d):
+            raise BinarySeqError(f"truncated at offset {self.o}")
+        self.o += n
+        return self.d[self.o - n:self.o]
+
     def s(self) -> str:
         (n,) = self.u("H")
-        raw = self.d[self.o:self.o + n]
-        self.o += n
-        return raw.split(b"\0", 1)[0].decode("latin-1")
+        return self.skip(n).split(b"\0", 1)[0].decode("latin-1")
 
 
 def looks_like_binary_seq(data: bytes) -> bool:
@@ -107,27 +116,56 @@ def read_binary_seq(data: bytes) -> BinSeq:
     (njoints,) = r.u("I")
     if njoints > 10_000:
         raise BinarySeqError(f"implausible joint count {njoints}")
-    seq = BinSeq(total_frames=total_frames, model_name=r.s(), root_name=r.s(), magic=magic)
+    seq = BinSeq(total_frames=total_frames, model_name="", root_name="", magic=magic)
+    warn = seq.warnings
+    if not 1 <= total_frames <= MAX_FRAMES or not 1 <= njoints <= MAX_JOINTS:
+        warn.append(f"Active Worlds refuses it: {total_frames} frames and {njoints} joints "
+                    f"(1 to {MAX_FRAMES} and 1 to {MAX_JOINTS} are fine)")
+    names = []
+    for _ in range(2):
+        if r.d[r.o:r.o + 2] == b"\0\0":
+            warn.append("Active Worlds refuses it: the model or the root has no name")
+        names.append(r.s())
+    seq.model_name, seq.root_name = names
+    read = 0
+    whole, stopped = True, False
     for _ in range(njoints):
-        name = r.s()
-        (dlen, nframes) = r.u("II")
-        if dlen != 16:
-            raise BinarySeqError(f"joint {name}: data length {dlen}, expected 16")
-        j = BinJoint(name)
-        for _ in range(nframes):
-            frame, w, x, y, z = r.u("Iffff")
-            j.keys.append((frame, (w, x, y, z)))
+        try:
+            name = r.s()
+            (dlen, nframes) = r.u("II")
+            if dlen != 16:                 # not a rotation: passed over
+                r.skip(nframes * (4 + dlen))
+                read += not stopped
+                continue
+            j = BinJoint(name)
+            for _ in range(nframes):
+                frame, w, x, y, z = r.u("Iffff")
+                j.keys.append((frame, (w, x, y, z)))
+        except BinarySeqError:
+            whole = False
+            warn.append(f"the file is cut short: {len(seq.joints)} of {njoints} joints are whole")
+            break
+        if nframes > MAX_KEYS:
+            warn.append(f"{name}: {nframes} keys; Active Worlds stops reading there ({MAX_KEYS} are fine)")
+            stopped = True
+        read += not stopped
         seq.joints.append(j)
-    if r.o < len(data):
-        (nblocks,) = r.u("I")
-        for _ in range(nblocks):
-            (dlen, n) = r.u("II")
-            b = BinBlock(dlen)
-            for _ in range(n):
-                (frame,) = r.u("I")
-                b.keys.append((frame, data[r.o:r.o + dlen]))
-                r.o += dlen
-            seq.blocks.append(b)
+    if njoints and not seq.joints:
+        raise BinarySeqError("no joint could be read; " + "; ".join(warn))
+    warn.extend(few_joints_warning(read, njoints))
+    if whole and r.o < len(data):
+        try:
+            (nblocks,) = r.u("I")
+            for _ in range(nblocks):
+                (dlen, n) = r.u("II")
+                b = BinBlock(dlen)
+                seq.blocks.append(b)
+                for _ in range(n):
+                    (frame,) = r.u("I")
+                    b.keys.append((frame, r.skip(dlen)))
+        except BinarySeqError:
+            if 0 < len(seq.blocks) <= 4:   # those after the fourth are never looked at
+                warn.append("Active Worlds refuses it: the file is cut short in the root's movement")
     return seq
 
 
@@ -187,12 +225,31 @@ def _root_keys(rot, loc):
     return [(f, at[f] if f in at else _between(rot, f, Q.slerp), _between(loc, f, Q.vlerp)) for f in frames]
 
 
+def _play_frames(keys: list, total_frames: int) -> list:
+    """Keys at the frames they are played: the first begins the sequence and the last ends it. One alone does nothing."""
+    if len(keys) < MIN_KEYS:
+        return []
+    return [(1, keys[0][1])] + list(keys[1:-1]) + [(max(1, total_frames), keys[-1][1])]
+
+
 def binary_to_text(seq: BinSeq) -> SeqAnimation:
     duration_ms = max(1, int(round((max(1, seq.total_frames) - 1) / FPS * 1000.0)))
-    anim = SeqAnimation(duration_ms=duration_ms)
+    anim = SeqAnimation(duration_ms=duration_ms, warnings=list(seq.warnings))
     anim.comments.append(f"# converted from binary seq: model={seq.model_name!r} root={seq.root_name!r} frames={seq.total_frames}")
-    loc = seq.location_keys()
-    joints = list(seq.joints)
+    loc = _play_frames(seq.location_keys(), seq.total_frames)
+    if any(b[0] < a[0] for a, b in zip(loc, loc[1:-1])) and len({v for _, v in loc}) > 1:
+        anim.warnings.append("Active Worlds mixes up the root's movement: up/down has more keys than the other "
+                             "directions, and it pairs them by order instead of by time")
+    joints: list[BinJoint] = []
+    known: dict[str, BinJoint] = {}
+    for j in seq.joints:
+        joint = same_joint(j.name)
+        if joint in known:
+            known[joint].keys = overlay(known[joint].keys, j.keys)
+            continue
+        joints.append(BinJoint(j.name, list(j.keys)))
+        if joint is not None:
+            known[joint] = joints[-1]
 
     def is_root(j):
         return j.name.lower() in (seq.root_name.lower() or "pelvis", "pelvis")
@@ -200,11 +257,11 @@ def binary_to_text(seq: BinSeq) -> SeqAnimation:
         joints.insert(0, BinJoint("pelvis"))  # movement without any root rotation
     for j in joints:
         limb = SeqLimb(j.name)
-        for frame, q, move in _root_keys(j.keys, loc if is_root(j) else []):
+        for frame, q, move in _root_keys(_play_frames(j.keys, seq.total_frames), loc if is_root(j) else []):
             axis, ang = Q.to_axis_angle(_mirror_q(q))
-            t_ms = int(round((frame - 1) / FPS * 1000.0))
+            t_ms = min(duration_ms, int(round((frame - 1) / FPS * 1000.0)))
             trans = _mirror_v(move)
-            limb.keys.append(SeqKey(t_ms, axis, __import__("math").degrees(ang), trans))
+            limb.keys.append(SeqKey(t_ms, axis, math.degrees(ang), trans))
         anim.limbs.append(limb)
     return anim
 

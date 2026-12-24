@@ -118,7 +118,7 @@ def inspect_seq_text(path: Path, verbose: bool) -> None:
     for c in anim.comments:
         print(f"  {c}")
     problems = validate(anim)
-    for p in problems:
+    for p in anim.warnings + problems:
         print(f"  PROBLEM: {p}")
     print(f"  {'limb':16s} {'classic':12s} {'keys':>5s}  max angle  translation range")
     for lb in anim.limbs:
@@ -141,6 +141,8 @@ def inspect_seq_binary(path: Path, verbose: bool) -> None:
     print(f"Active Worlds binary .seq (LifeForms)  {path.name}")
     print(f"  magic {seq.magic:#x}  total frames {seq.total_frames} (30 fps -> {(seq.total_frames - 1) / 30:.3f} s)  "
           f"model {seq.model_name!r}  root {seq.root_name!r}")
+    for p in seq.warnings:
+        print(f"  PROBLEM: {p}")
     print(f"  joints {len(seq.joints)}  blocks {len(seq.blocks)}")
     for j in seq.joints:
         max_ang = max((math.degrees(Q.to_axis_angle(q)[1]) for _, q in j.keys), default=0.0)

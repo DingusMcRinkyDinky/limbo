@@ -99,7 +99,8 @@ def load_source(name: str, data) -> dict:
     else:
         seq = entry["seq"]
         out.update(duration_ms=seq.duration_ms, limbs=[lb.name for lb in seq.limbs],
-                   unknown_limbs=[lb.name for lb in seq.limbs if not aw_names.client_knows(lb.name)])
+                   unknown_limbs=[lb.name for lb in seq.limbs if not aw_names.client_knows(lb.name)],
+                   warnings=list(seq.warnings))
     return out
 
 

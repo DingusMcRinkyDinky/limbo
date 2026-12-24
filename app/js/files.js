@@ -22,7 +22,7 @@
       const badge = $('source-badge'); badge.textContent = info.side === 'sl' ? 'Second Life' : 'Active Worlds'; badge.className = 'badge ' + info.side;
       $('source-meta').textContent = info.side === 'sl'
         ? `${(info.duration_ms / 1000).toFixed(2)} s, ${info.joints} joints, ${info.moving} moving${info.loop ? ', looped' : ''}${info.unmapped && info.unmapped.length ? `, ${info.unmapped.length} unknown joints ignored` : ''}`
-        : `${(info.duration_ms / 1000).toFixed(2)} s, ${info.limbs.length} limbs${info.unknown_limbs.length ? ` (Active Worlds does not know ${info.unknown_limbs.slice(0, 4).join(', ')}${info.unknown_limbs.length > 4 ? ` and ${info.unknown_limbs.length - 4} more` : ''})` : ''}`;
+        : `${(info.duration_ms / 1000).toFixed(2)} s, ${info.limbs.length} limbs${info.unknown_limbs.length ? ` (Active Worlds does not know ${info.unknown_limbs.slice(0, 4).join(', ')}${info.unknown_limbs.length > 4 ? ` and ${info.unknown_limbs.length - 4} more` : ''})` : ''}${info.warnings.length ? '. Note: ' + info.warnings.join('; ') : ''}`;
       $('step-source').classList.add('done'); $('fit-convert').hidden = info.side !== 'sl';
 
       status('');

@@ -98,6 +98,10 @@ Formats: `text` (AWSQ, AW 3.3+), `binary` (LifeForms, 30 fps, pelvis translation
 `dx` (DirectX-text, AW 5.1+ skinned avatars; the first key is always neutral; try
 `--dx-conjugate` if rotations come out mirrored in-world).
 
+Files are read as the original Active Worlds program reads them. Where that program would refuse a
+sequence or play it wrong, Limbo opens it all the same and says why: beside the file's name in the
+app, and as `PROBLEM` in `limbo inspect`.
+
 Frame: avatar files face +Z with the left arm at +X, and text sequences use that same
 frame. Binary (LifeForms) sequences are left-handed, z mirrored; they are converted
 when read and written. This was established on 14 official walks: only this reading
