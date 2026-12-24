@@ -179,3 +179,36 @@ def test_name_styles():
     for tag, name in TAG_TO_CLASSIC.items():
         assert to_classic(style_name(name, "cav")) == name, name
         assert to_classic(style_name(name, "dx")) == name, name
+
+
+def _binary(joints, move):
+    import struct
+    from limbo.seq_binary import BinBlock, BinJoint, BinSeq
+    seq = BinSeq(total_frames=11, model_name="m", root_name="pelvis", joints=[BinJoint(n, k) for n, k in joints])
+    for axis in range(3):
+        seq.blocks.append(BinBlock(4, [(f, struct.pack(">f", v[axis])) for f, v in move]))
+    return read_binary_seq(write_binary_seq(seq))
+
+
+def test_binary_root_movement_has_its_own_keys():
+    # a rotation key without a movement key stays on the path, a movement key without a rotation key is kept
+    still = (1.0, 0.0, 0.0, 0.0)
+    a = binary_to_text(_binary([("pelvis", [(1, still), (6, still), (11, still)])],
+                               [(1, (0, 1, 0)), (3, (0, 2, 0)), (11, (0, 10, 0))]))
+    keys = {round(k.t_ms * 30 / 1000) + 1: k.trans[1] for k in a.limb("pelvis").keys}
+    assert keys == pytest.approx({1: 1, 3: 2, 6: 5, 11: 10})
+
+
+def test_binary_movement_without_a_root_joint_is_kept():
+    a = binary_to_text(_binary([("back", [(1, (1.0, 0.0, 0.0, 0.0))])], [(1, (0, 0, 0)), (11, (0, 0, 3))]))
+    assert [k.trans[2] for k in a.limb("pelvis").keys] == pytest.approx([0, -3])   # z mirrored
+    assert all(k.trans == (0.0, 0.0, 0.0) for k in a.limb("back").keys)
+
+
+def test_names_the_original_program_knows():
+    from limbo.aw_names import client_knows
+    for style in ("classic", "aw_classic", "cav", "dx"):
+        for limb in ("pelvis", "obj1", "obj2", "rtshoulder", "lf2finger2", "lfbrow"):
+            assert client_knows(style_name(limb, style)), (limb, style)
+            assert to_classic(style_name(limb, style)) == limb
+    assert not any(client_knows(n) for n in ("obj1", "lf2finger3", "spine0", "spine2", "hips", "root", "11"))

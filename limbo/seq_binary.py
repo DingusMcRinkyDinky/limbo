@@ -64,7 +64,7 @@ class BinSeq:
         comps = [dict((f, v[0]) for f, v in b.floats()) for b in self.blocks[:3]]
         frames = sorted(set().union(*[c.keys() for c in comps]))
         out = []
-        last = [0.0, 0.0, 0.0]
+        last = [next((c[f] for f in frames if f in c), 0.0) for c in comps]  # before its first key a component stands still
         for f in frames:
             for i in range(3):
                 if f in comps[i]:
@@ -166,18 +166,44 @@ def _mirror_v(v):
     return (v[0], v[1], -v[2])
 
 
+def _between(keys, frame, mix):
+    """The value of a track at a frame: mixed between its keys, held before the first and after the last."""
+    if frame <= keys[0][0]:
+        return keys[0][1]
+    for (f0, a), (f1, b) in zip(keys, keys[1:]):
+        if frame <= f1:
+            return b if f1 <= f0 else mix(a, b, (frame - f0) / (f1 - f0))
+    return keys[-1][1]
+
+
+def _root_keys(rot, loc):
+    """Rotation and movement of the root are two tracks with keys of their own. The text format has one
+    list for both, so it gets a key wherever either has one, as the original program plays them."""
+    if not loc:
+        return [(f, q, (0.0, 0.0, 0.0)) for f, q in rot]
+    rot = sorted(rot, key=lambda k: k[0]) or [(loc[0][0], Q.IDENTITY)]
+    frames = sorted({f for f, _ in rot} | {f for f, _ in loc})
+    at = dict(rot)
+    return [(f, at[f] if f in at else _between(rot, f, Q.slerp), _between(loc, f, Q.vlerp)) for f in frames]
+
+
 def binary_to_text(seq: BinSeq) -> SeqAnimation:
     duration_ms = max(1, int(round((max(1, seq.total_frames) - 1) / FPS * 1000.0)))
     anim = SeqAnimation(duration_ms=duration_ms)
     anim.comments.append(f"# converted from binary seq: model={seq.model_name!r} root={seq.root_name!r} frames={seq.total_frames}")
-    loc = {f: v for f, v in seq.location_keys()}
-    for j in seq.joints:
+    loc = seq.location_keys()
+    joints = list(seq.joints)
+
+    def is_root(j):
+        return j.name.lower() in (seq.root_name.lower() or "pelvis", "pelvis")
+    if loc and not any(is_root(j) for j in joints):
+        joints.insert(0, BinJoint("pelvis"))  # movement without any root rotation
+    for j in joints:
         limb = SeqLimb(j.name)
-        is_root = j.name.lower() == (seq.root_name.lower() or "pelvis") or j.name.lower() == "pelvis"
-        for frame, q in j.keys:
+        for frame, q, move in _root_keys(j.keys, loc if is_root(j) else []):
             axis, ang = Q.to_axis_angle(_mirror_q(q))
             t_ms = int(round((frame - 1) / FPS * 1000.0))
-            trans = _mirror_v(loc.get(frame, (0.0, 0.0, 0.0))) if is_root else (0.0, 0.0, 0.0)
+            trans = _mirror_v(move)
             limb.keys.append(SeqKey(t_ms, axis, __import__("math").degrees(ang), trans))
         anim.limbs.append(limb)
     return anim

@@ -69,11 +69,12 @@ for _side in ("lf", "rt"):
 _CAV_IRREGULAR = {
     "lfliplower": "aw_lipdownl", "rtliplower": "aw_liplowerr",
     "lflipupper": "aw_lipupperl", "rtlipupper": "aw_lipupperr",
-    "obj1": "aw_obj",
 }
 # Extra input aliases accepted on top of the regular rules (lowercase -> classic).
 _EXTRA_ALIASES = {
     "aw_obj": "obj1", "obj": "obj1", "aw_lipdownl": "lfliplower", "aw_liplowerl": "lfliplower",
+    "lflipdown": "lfliplower", "lipdownl": "lfliplower",
+    "lips2": "rtlipupper", "lips3": "lflipupper", "lips4": "liplower", "lips5": "rtliplower", "lips6": "lfliplower",
     "hips": "pelvis", "hip": "pelvis", "root": "pelvis", "spine1": "back", "spine2": "back2",
 }
 
@@ -89,6 +90,8 @@ def _split_side(classic: str) -> tuple[str | None, str]:
 def style_name(classic: str, style: str) -> str:
     """Render a classic limb name in the requested style."""
     classic = classic.lower()
+    if classic == "obj1":
+        classic = "obj"  # the program knows obj, obj2 and obj3, not obj1
     if style == "classic":
         return classic
     if style == "aw_classic":
@@ -128,6 +131,28 @@ def to_classic(name: str) -> str | None:
             if cand in _KNOWN_CLASSIC:
                 return cand
     return None
+
+
+# The joint names the original program looks up (its table has 82 joints), without the aw_ prefix.
+# A joint with a side has three spellings: rtshoulder, shoulderr and shoulder_r. Any other name in a
+# sequence is read past without a word, such as spine2, hips and the third joint of a finger.
+_CLIENT_ONE = {
+    "pelvis", "back", "back2", "chest", "neck", "neck2", "head", "tail", "tail2", "tail3", "tail4",
+    "obj", "obj2", "obj3", "hair", "hair2", "hair3", "hair4", "nose", "chin", "muscle", "mandible",
+    "lips", "lipupper", "lips2", "lips3", "lips4", "liplower", "lips5", "lips6", "moveall", "rotateall",
+}
+_CLIENT_SIDED = {
+    "sternum", "shoulder", "elbow", "wrist", "fingers", "hip", "knee", "ankle", "toes", "breast", "eye", "ear",
+    "brow", "browouter", "lid", "cheek", "lipupper", "liplower",
+} | {f"{f}finger{j}" for f in range(1, 6) for j in (1, 2)}
+_CLIENT_NAMES = _CLIENT_ONE | {"lflipdown", "lipdownl", "lipdown_l"} | {
+    s for b in _CLIENT_SIDED for s in (f"rt{b}", f"{b}r", f"{b}_r", f"lf{b}", f"{b}l", f"{b}_l")}
+
+
+def client_knows(name: str) -> bool:
+    """Whether Active Worlds itself moves a joint by this name. Limbo understands more names than that."""
+    n = name.strip().lower()
+    return 3 <= len(n) <= 16 and (n[3:] if n.startswith("aw_") else n) in _CLIENT_NAMES
 
 
 def name_rank(name: str) -> int:

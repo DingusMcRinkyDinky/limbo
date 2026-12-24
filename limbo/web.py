@@ -99,7 +99,7 @@ def load_source(name: str, data) -> dict:
     else:
         seq = entry["seq"]
         out.update(duration_ms=seq.duration_ms, limbs=[lb.name for lb in seq.limbs],
-                   unknown_limbs=[lb.name for lb in seq.limbs if aw_names.to_classic(lb.name) is None])
+                   unknown_limbs=[lb.name for lb in seq.limbs if not aw_names.client_knows(lb.name)])
     return out
 
 
