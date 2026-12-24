@@ -103,6 +103,7 @@ class RwxModel:
     root: Clump
     protos: dict[str, list[list[str]]] = field(default_factory=dict)
     unknown_commands: dict[str, int] = field(default_factory=dict)
+    skipped_faces: int = 0  # faces that name a vertex the clump does not have
 
     def clumps(self) -> list[Clump]:
         return list(self.root.iter_all())
@@ -224,6 +225,8 @@ def parse_rwx(text: str) -> RwxModel:
 
     for row in expanded:
         cmd = row[0].lower()
+        if cmd in ("vertexext", "triangleext", "quadext", "polygonext", "textureext"):
+            cmd = cmd[:-3]  # older exporters write these; the original program reads them alike
         if cmd in ("modelbegin", "modelend", "identityjoint", "jointtransformbegin",
                    "jointtransformend", "addhint", "removehint", "lightsampling",
                    "geometrysampling", "texturemodes", "materialmodes", "surface",
@@ -319,7 +322,8 @@ def parse_rwx(text: str) -> RwxModel:
                 idx = [int(x) - 1 for x in row[1:1 + n]]
             idx = [first + k for k in idx]
             if any(k < first or k >= len(current.vertices) for k in idx):
-                raise RwxError(f"face index out of range: {' '.join(row)}")
+                model.skipped_faces += 1  # as the original program: the face is dropped, the rest of the model is read
+                continue
             current.faces.append(idx)
             current.face_colors.append(state.color)
             current.face_opacity.append(state.opacity)

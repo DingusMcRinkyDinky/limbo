@@ -172,6 +172,8 @@ def inspect_rwx(path: Path, verbose: bool) -> None:
         print(f"  standard limbs missing: {', '.join(missing)}")
     if model.unknown_commands:
         print(f"  unhandled commands: {dict(model.unknown_commands)}")
+    if model.skipped_faces:
+        print(f"  faces skipped, they name vertices that do not exist: {model.skipped_faces}")
     if verbose:
         def show(c, depth):
             if c.parent is None:

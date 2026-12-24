@@ -158,3 +158,42 @@ modelend
     clump = next(c for c in m.clumps() if c.faces)
     assert clump.faces == [[0, 1, 2], [3, 4, 5]]
     assert [clump.vertices[k][1] for k in clump.faces[1]] == [5, 5, 6]
+
+
+def test_a_face_with_a_missing_vertex_is_skipped_and_the_model_still_loads():
+    # as the original program does
+    m = parse_rwx("""modelbegin
+clumpbegin
+vertex 0 0 0
+vertex 1 0 0
+vertex 0 1 0
+triangle 1 2 4
+triangle 0 1 2
+triangle 1 2 3
+clumpend
+modelend
+""")
+    clump = next(c for c in m.clumps() if c.faces)
+    assert clump.faces == [[0, 1, 2]]
+    assert m.skipped_faces == 2
+
+
+def test_the_ext_commands_read_like_the_plain_ones():
+    # VertexExt, QuadExt and so on: some 230 models on the megapath are written that way
+    m = parse_rwx("""ModelBegin
+ClumpBegin
+TextureExt brick1
+VertexExt 0 0 0 UV 0 1
+VertexExt 1 0 0 UV 1 1
+VertexExt 1 1 0 UV 1 0
+VertexExt 0 1 0 UV 0 0
+QuadExt 1 2 3 4
+TriangleExt 1 2 3
+PolygonExt 4 1 2 3 4
+ClumpEnd
+ModelEnd
+""")
+    clump = next(c for c in m.clumps() if c.faces)
+    assert clump.faces == [[0, 1, 2, 3], [0, 1, 2], [0, 1, 2, 3]]
+    assert clump.uvs[2] == (1.0, 0.0) and clump.face_textures[0] == "brick1"
+    assert not m.skipped_faces and not m.unknown_commands
