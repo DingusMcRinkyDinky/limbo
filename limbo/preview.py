@@ -12,6 +12,7 @@ from .retarget import DEFAULT_MAP, SL_TO_AW
 from .rwx import RwxModel
 from .seq_text import SeqAnimation
 from .sl_skeleton import Skeleton, default_skeleton
+from .triangles import triangulate
 
 THREE_URL = "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
 
@@ -68,13 +69,13 @@ def _rwx_json(model: RwxModel) -> dict:
     for i, c in enumerate(model.root.iter_all()):
         ids[id(c)] = i
     for c in model.root.iter_all():
-        tri = []
-        for f in c.faces:
-            for k in range(1, len(f) - 1):
-                tri.extend((f[0], f[k], f[k + 1]))
-        colors = []
-        for fi, f in enumerate(c.faces):
-            colors.extend([c.face_colors[fi]] * (len(f) - 2))
+        tri, colors = [], []
+        for f, color, texture in zip(c.faces, c.face_colors, c.face_textures):
+            if texture and not any(color):
+                color = (1.0, 1.0, 1.0)       # a picture on black, the start colour: the picture is not shown here
+            for t in triangulate([c.vertices[k] for k in f]):
+                tri.extend(f[k] for k in t)
+                colors.append(color)
         clumps.append({
             "id": ids[id(c)],
             "parent": ids[id(c.parent)] if c.parent is not None else None,

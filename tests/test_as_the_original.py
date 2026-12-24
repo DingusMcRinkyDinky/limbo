@@ -4,7 +4,9 @@ import math
 
 import pytest
 
+from limbo.preview import _rwx_json
 from limbo.rwx import RwxError, parse_rwx, texture_name, transform_point
+from limbo.triangles import triangulate
 
 CORNERS = "vertex 0 0 1\nvertex 1 0 0\nvertex 1 1 0\nvertex 0 1 0\n"
 FACE = "triangle 1 2 3\n"
@@ -112,3 +114,30 @@ def test_texture_names_are_cut_twice(written, name):
 def test_no_texture():
     m = model(CORNERS + "texture a\n" + FACE + "texture b foo\n" + FACE + "texture null.jpg\n" + FACE)
     assert m.clumps()[1].face_textures == ["a", "a", None]
+
+
+# --- polygons cut into triangles --------------------------------------------------------
+
+def test_a_hollow_polygon_keeps_its_hollow():
+    # an L: cut as a fan from the first corner it would cover the corner that is not there
+    ell = [(2, 0, 0), (2, 1, 0), (1, 1, 0), (1, 2, 0), (0, 2, 0), (0, 0, 0)]
+    tris = triangulate(ell)
+    area = sum(abs((ell[b][0] - ell[a][0]) * (ell[c][1] - ell[a][1]) - (ell[b][1] - ell[a][1]) * (ell[c][0] - ell[a][0])) / 2 for a, b, c in tris)
+    assert len(tris) == 4 and area == pytest.approx(3, abs=1e-3)
+
+
+def test_a_bent_square_folds_along_the_originals_diagonal():
+    assert triangulate([(0, 0, 1), (1, 0, 0), (1, 1, 0), (0, 1, 0)]) == [(3, 0, 1), (3, 1, 2)]
+
+
+def test_corners_in_a_line_give_fewer_triangles_and_each_its_colour():
+    line = "".join(f"vertex {x} 0 5\n" for x in range(4))
+    m = model(line + "color 1 0 0\npolygon 4 1 2 3 4\n" + CORNERS + "color 0 1 0\nquad 5 6 7 8\n")
+    c = _rwx_json(m)["clumps"][1]
+    assert c["indices"] == [3, 1, 2, 7, 4, 5, 7, 5, 6]
+    assert c["colors"] == [1, 0, 0] + [0, 1, 0] * 2
+
+
+def test_a_face_with_a_picture_and_no_colour_is_not_drawn_black():
+    m = model(CORNERS + FACE + "texture brick\n" + FACE)
+    assert _rwx_json(m)["clumps"][1]["colors"] == [0, 0, 0, 1, 1, 1]
