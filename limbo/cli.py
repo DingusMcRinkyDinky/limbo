@@ -174,6 +174,9 @@ def inspect_rwx(path: Path, verbose: bool) -> None:
         print(f"  unhandled commands: {dict(model.unknown_commands)}")
     if model.skipped_faces:
         print(f"  faces skipped, they name vertices that do not exist: {model.skipped_faces}")
+    if model.ignored_lines:
+        shown = "; ".join(f"line {n} ({why})" for n, why in model.ignored_lines[:5])
+        print(f"  lines passed over, as Active Worlds does: {len(model.ignored_lines)}: {shown}")
     if verbose:
         def show(c, depth):
             if c.parent is None:
