@@ -1,5 +1,6 @@
 import re
 
+from limbo import aw_names
 from limbo.retarget import RetargetOptions, retarget
 from limbo.seq_dx import format_dx_seq, looks_like_dx_seq
 from limbo.sl_anim import read_anim
@@ -13,7 +14,9 @@ def test_dx_seq_structure():
     assert text.startswith("xof 0303txt 0032\r\n")
     assert looks_like_dx_seq(text.encode())
     assert "AnimTicksPerSecond {\r\n 30;" in text
-    assert text.count(" Animation {") == len(anim.limbs)
+    # the joints Active Worlds does not know have a name, so that it passes over them
+    known = sum(aw_names.client_knows(lb.name) for lb in anim.limbs)
+    assert text.count(" Animation {") == known and text.count(" Animation carried {") == len(anim.limbs) - known
     assert "{aw_pelvis}" in text and "{aw_shoulderl}" in text
     assert max(len(l) for l in text.split("\r\n")) <= 250
     # first rotation key of every limb is the neutral pose (w=1)

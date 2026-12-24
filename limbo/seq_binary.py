@@ -267,14 +267,17 @@ def binary_to_text(seq: BinSeq) -> SeqAnimation:
 
 
 def text_to_binary(anim: SeqAnimation, model_name: str = "pelvis", root_name: str = "pelvis") -> BinSeq:
-    import math
     total_frames = max(2, int(round(anim.duration_ms / 1000.0 * FPS)) + 1)
     seq = BinSeq(total_frames=total_frames, model_name=model_name, root_name=root_name)
     pelvis_frames: dict[int, tuple[float, float, float]] = {}
-    for limb in anim.limbs:
+    limbs = [lb for lb in anim.limbs if lb.keys]
+    if len(limbs) > MAX_JOINTS:   # Active Worlds refuses more: those it does not know anyway give way
+        spare = [lb for lb in limbs if not aw_names.client_knows(lb.name)][:len(limbs) - MAX_JOINTS]
+        limbs = [lb for lb in limbs if not any(lb is s for s in spare)]
+    for limb in limbs:
         j = BinJoint(limb.name)
         per_frame: dict[int, SeqKey] = {}
-        for k in limb.keys:
+        for k in end_key(limb.keys, anim.duration_ms):
             frame = int(round(k.t_ms / 1000.0 * FPS)) + 1
             frame = min(max(frame, 1), total_frames)
             per_frame[frame] = k  # keys closer than 1/30 s collapse onto the later one (lossy, as documented)

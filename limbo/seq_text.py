@@ -228,6 +228,8 @@ def validate(anim: SeqAnimation) -> list[str]:
         if lb.name.lower() in seen:
             problems.append(f"{lb.name}: duplicate limb")
         seen.add(lb.name.lower())
+        if not lb.keys:
+            continue                             # left out when written: the joint stays as it stands
         if len(lb.keys) < 2:
             problems.append(f"{lb.name}: needs at least 2 keys")
             continue
@@ -246,17 +248,25 @@ def format_text_seq(anim: SeqAnimation, strict: bool = True) -> str:
     problems = validate(anim)
     if problems and strict:
         raise SeqFormatError("; ".join(problems))
-    lines = [f"AWSQ Version={anim.version} Limbs={len(anim.limbs)} Duration={int(anim.duration_ms)}"]
+    # Limbs counts the joints Active Worlds knows. It passes over the others (those carried along for
+    # Second Life), and refuses a file where it finds fewer than half of what is promised.
+    limbs = [lb for lb in anim.limbs if lb.keys]
+    promised = sum(aw_names.client_knows(lb.name) for lb in limbs) or len(limbs)
+    lines = [f"AWSQ Version={anim.version} Limbs={promised} Duration={int(anim.duration_ms)}"]
     for c in anim.comments:
         c = c.strip()
         if not c.startswith(("#", "//")):
             c = "# " + c
         lines.append(c)
-    for lb in anim.limbs:
-        lines.append(f"{lb.name} frames={len(lb.keys)}")
-        for k in lb.keys:
+    for lb in limbs:
+        keys = end_key(lb.keys, anim.duration_ms)
+        lines.append(f"{lb.name} frames={len(keys)}")
+        for k in keys:
+            x, y, z = (f"{c:.6f}" for c in k.axis)
+            if x == y == z:                      # three equal numbers would count as no axis
+                z = f"{k.axis[2] + 0.000002:.6f}"
             row = (
-                f"{int(k.t_ms)} {k.axis[0]:.6f} {k.axis[1]:.6f} {k.axis[2]:.6f} "
+                f"{int(k.t_ms)} {x} {y} {z} "
                 f"{k.angle_deg:.4f} {k.trans[0]:.4f} {k.trans[1]:.4f} {k.trans[2]:.4f}"
             )
             if k.scale is not None:

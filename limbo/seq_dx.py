@@ -27,8 +27,11 @@ def format_dx_seq(anim: SeqAnimation, set_name: str = "limbo", conjugate: bool =
     """write_positions: 'pelvis' (default), 'all' or 'none'."""
     tps = TICKS_PER_SECOND
     lines = ["xof 0303txt 0032", "", f"AnimTicksPerSecond {{", f" {tps};", "}", "", f"AnimationSet {set_name} {{"]
+    any_known = any(aw_names.client_knows(lb.name) for lb in anim.limbs)
     for lb in anim.limbs:
-        keys = lb.keys
+        if not lb.keys:
+            continue
+        keys = end_key(lb.keys, anim.duration_ms)
         # collapse keys that fall on the same tick (30 fps grid); tick 0 keeps its first
         # key so a neutral key at 0 ms survives the pose at 1 ms
         ticks: dict[int, object] = {}
@@ -38,7 +41,9 @@ def format_dx_seq(anim: SeqAnimation, set_name: str = "limbo", conjugate: bool =
                 continue
             ticks[t] = k
         ordered = [ticks[t] for t in sorted(ticks)]
-        lines.append(f" Animation {{")
+        # Active Worlds counts every nameless Animation as a joint, and refuses a file where it knows fewer
+        # than half of them. It passes over those with a name: the ones carried along for Second Life.
+        lines.append(" Animation {" if aw_names.client_knows(lb.name) or not any_known else " Animation carried {")
         lines.append(f"  {{{lb.name}}}")
         lines.append("  AnimationKey {")
         lines.append("   0;")

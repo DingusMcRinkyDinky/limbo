@@ -86,12 +86,19 @@ pelvis frames=4
 - Per key: `time_ms  axis_x axis_y axis_z  angle_deg  tx ty tz  [sx sy sz]`.
   Rotation is axis-angle, relative to the limb's rest rotation, applied about
   the limb's own pivot; translation moves the pivot relative to the parent.
-- Every limb needs ≥ 2 keys, a key at 0 ms and the last key at 0 < t ≤ Duration.
+- Every limb needs ≥ 2 keys (1000 at most), a key at 0 ms and the last key at 0 < t ≤ Duration.
+  The original program moves the first key to 0 and the **last key to the end**, in all three
+  formats, so a joint that is done early needs one more key at the end (Limbo writes it).
+- `Limbs=` counts the joints Active Worlds knows. It passes over other names, and refuses the file
+  when it finds fewer than half (rounded down) of the number promised.
   Limbs may have different key counts and times. CRLF line endings, ASCII,
   comments `#`/`//`, separators space/tab/comma. Scale is parsed but ignored by AW.
 - Axes (DeltaWorldsTools calibration, confirmed by Helmut's geometry):
   **+X = avatar's left, +Y = up, +Z = forward.** Translation unit: metres
   (xelagot says metres for binary; DWT's 0.5 "metre" hop test worked. Verify once in-world.)
+  The original's own code takes the numbers as they stand, in units of 10 m, on classic `.rwx`
+  bodies, and as metres on skinned ones; binary files are in metres on both. Limbo reads and writes
+  metres everywhere, see the open questions.
 - Working convention from DWT: key at 0 ms is the neutral pose, first real pose at 1 ms.
 - Limb names, classic standard (no prefix): `pelvis back neck head rtsternum rtshoulder
   rtelbow rtwrist rtfingers lfsternum lfshoulder lfelbow lfwrist lffingers rthip rtknee
@@ -406,7 +413,11 @@ Ideas, not agreed:
 
 - Axis permutation and composition order are hypotheses until the Phase 1
   in-world test. The preview reduces but does not remove this risk.
-- Text `.seq` translation unit (metres vs decametres) — settle with the hop test.
+- Text `.seq` translation unit on classic `.rwx` bodies: the original's code reads units of 10 m, Limbo
+  metres, so a body would move ten times too far there. Binary files are right. Settle with the hop test
+  before changing it: files already saved would look different.
+- Binary `.seq` timing: the original plays frame n at n/30 s and the whole for frames/30 s; Limbo takes
+  (n - 1)/30, so there a file is 1/30 s longer and its first step twice as long.
 - Target (answered 2026-11-27): a modern-ish AW browser, post-CAV. So CAV names and
   the DirectX-text format matter; classic tagged avatars (Helmut) still use classic names.
   DX writer exists; the quaternion sign convention of DX keys needs the in-world test.

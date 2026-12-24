@@ -301,3 +301,52 @@ def test_directx_files_the_original_passes_over_open_and_say_so():
                 good.replace(b"xof", b"XOF"), good.replace(b"\n0;\n2;", b"\n5;\n2;")):
         a, _ = read_dx_seq(bad)
         assert len(a.limbs) == 1 and "Active Worlds" in a.warnings[0]
+
+
+# --- writing .seq files that play in Active Worlds as they do here ----------------------
+
+def clip(*limbs):
+    from limbo.seq_text import SeqAnimation, SeqKey, SeqLimb
+    return SeqAnimation(duration_ms=1000, limbs=[
+        SeqLimb(n, [SeqKey(t, (0, 0, 1), 10.0 * i) for i, t in enumerate(ts)]) for n, ts in limbs])
+
+
+def written(anim):
+    from limbo.seq_binary import binary_to_text, read_binary_seq, text_to_binary, write_binary_seq
+    from limbo.seq_dx import format_dx_seq, read_dx_seq
+    from limbo.seq_text import format_text_seq, parse_text_seq
+    yield parse_text_seq(format_text_seq(anim))
+    yield binary_to_text(read_binary_seq(write_binary_seq(text_to_binary(anim))))
+    yield read_dx_seq(format_dx_seq(anim).encode())[0]
+
+
+def test_a_joint_that_is_done_early_is_held_to_the_end():
+    for a in written(clip(("pelvis", [0, 300, 600]))):
+        assert [(k.t_ms, round(k.angle_deg, 2)) for k in a.limbs[0].keys] == [(0, 0), (300, 10), (600, 20), (1000, 20)]
+
+
+def test_joints_carried_along_for_second_life_are_not_promised():
+    # most of a dance's joints can be of that kind, and Active Worlds refuses a file with too few it knows
+    from limbo.seq_dx import format_dx_seq
+    from limbo.seq_text import format_text_seq
+    a = clip(("pelvis", [0, 1000]), *((f"mHand{i}", [0, 1000]) for i in range(5)), ("back", [0, 1000]))
+    assert "Limbs=2 " in format_text_seq(a).split("\r\n")[0]
+    dx_text = format_dx_seq(a)
+    assert dx_text.count(" Animation {") == 2 and dx_text.count(" Animation carried {") == 5
+    for back in written(a):
+        assert [lb.name for lb in back.limbs] == [lb.name for lb in a.limbs] and not back.warnings
+
+
+def test_a_binary_file_holds_99_joints():
+    from limbo.seq_binary import text_to_binary
+    a = clip(*((f"mFace{i}", [0, 1000]) for i in range(110)), ("pelvis", [0, 1000]))
+    joints = text_to_binary(a).joints
+    assert len(joints) == 99 and joints[-1].name == "pelvis"
+
+
+def test_an_axis_of_three_equal_numbers_is_not_written():
+    from limbo.seq_text import format_text_seq, parse_text_seq
+    a = clip(("back", [0, 1000]))
+    for k in a.limbs[0].keys:
+        k.axis = (3 ** -0.5,) * 3
+    assert parse_text_seq(format_text_seq(a)).limbs[0].keys[1].angle_deg == 10
